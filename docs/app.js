@@ -13,7 +13,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
 const TIER_FILE = ['common', 'rare', 'epic', 'mythic', 'legendary'];
 
-let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER;
+let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {};
+// art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
+const artUrl = path => ARTV[path] ? `${path}?v=${ARTV[path]}` : path;
 
 // ---------------------------------------------------------------- data
 async function getJSON(url, bust) {
@@ -23,7 +25,8 @@ async function getJSON(url, bust) {
 }
 async function load() {
   [CFG, ROSTER, STATE, GAMES] = await Promise.all([getJSON('config.json', true), getJSON('roster.json', true),
-    getJSON('state/game.json', true), getJSON('state/games.json', true)]);
+    getJSON('state/game.json', true), getJSON('state/games.json', true),
+    getJSON('art/versions.json', true).then(v => { ARTV = v; }, () => {})]);
   ROSTER.by = Object.fromEntries(ROSTER.pets.map(p => [p.id, p]));
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
@@ -143,8 +146,8 @@ const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 
 // ---------------------------------------------------------------- pet stage (art on a pedestal)
 const SIL = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 30 L22 10 L40 22 Z M73 30 L78 10 L60 22 Z"/><circle cx="50" cy="38" r="25"/><ellipse cx="50" cy="72" rx="22" ry="19"/><ellipse cx="38" cy="91" rx="8" ry="5"/><ellipse cx="62" cy="91" rx="8" ry="5"/></svg>`;
 function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
-  const full = `art/pets/${encodeURIComponent(pet.id)}.png`;
-  const src = size === 'sm' ? `art/pets/sm/${encodeURIComponent(pet.id)}.png` : full;   // grids use small thumbnails
+  const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
+  const src = size === 'sm' ? artUrl(`art/pets/sm/${encodeURIComponent(pet.id)}.png`) : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
   const spk = pet.finish === 'Shiny' || pet.finish === 'Golden' || pet.size === 'Titanic'
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
@@ -175,7 +178,7 @@ document.addEventListener('pointerout', e => { const st = e.target.closest?.('.p
 document.addEventListener('pointerup', e => { const st = e.target.closest?.('.pstage'); if (st && e.pointerType !== 'mouse') { st.classList.remove('tilting'); setTilt(st, 0, 0); } });
 
 function eggArt(tier, cls = '') {
-  return `<div class="eggart ${cls}" style="--tc:${tierColor(tier)}"><img src="art/eggs/${TIER_FILE[tier]}.png" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
+  return `<div class="eggart ${cls}" style="--tc:${tierColor(tier)}"><img src="${artUrl(`art/eggs/${TIER_FILE[tier]}.png`)}" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
 }
 
 // ---------------------------------------------------------------- animation helpers (respect replay speed / skip)
