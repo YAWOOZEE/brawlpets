@@ -375,7 +375,7 @@ function musicHTML(pet) {
   return `<div class="music" data-song="${esc(a.song)}"><button class="playbtn">▶ Play ${esc(a.name)}</button></div>`;
 }
 // An artist's newest upload can be unplayable in embeds (preview-only releases), which stops auto_play cold.
-// SoundCloud's widget API lets us press play and skip ahead (up to 3 tracks) until something is actually playing.
+// SoundCloud's widget API picks a random track, presses play, and skips ahead (up to 3 tracks) until something is actually playing.
 let scApi = null;
 const loadSC = () => scApi ||= new Promise((res, rej) => {
   const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js';
@@ -389,7 +389,13 @@ function kickPlayer(iframe) {
       if (!iframe.isConnected || started) return;   // pet closed, or music is going
       w.isPaused(paused => { if (paused && skips++ < 3) { w.next(); w.play(); check(); } });
     }, 2500);
-    w.bind(SC.Widget.Events.READY, () => { w.play(); check(); });
+    w.bind(SC.Widget.Events.READY, () => {
+      w.getSounds(list => {   // start on a random track from the artist's list (single-track links just play that one)
+        const n = (list || []).length;
+        if (n > 1) w.skip(Math.floor(Math.random() * n));
+        w.play(); check();
+      });
+    });
   }).catch(() => { });   // without the API the plain player still works
 }
 // autoplay: start the player right away (opening a pet is a tap, so browsers allow sound; if a phone still
@@ -397,7 +403,7 @@ function kickPlayer(iframe) {
 function wireMusic(root, autoplay = false) {
   const m = $('.music[data-song]', root); if (!m) return;
   const play = () => {
-    const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.dataset.song)}&auto_play=true&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%23ff5500`;
+    const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.dataset.song)}&auto_play=false&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%23ff5500`;
     m.innerHTML = `<iframe allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
     kickPlayer($('iframe', m));
   };
