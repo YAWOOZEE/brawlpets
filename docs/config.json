@@ -65,8 +65,11 @@
     "sizes": { "Huge": 0.08, "Titanic": 0.02 },
     "_sizesHelp": "Chance of each size per pet (at most one). Stacks with a finish: a Rainbow Titanic is possible.",
     "boostByTier": [1.0, 1.1, 1.25, 1.4, 1.6],
-    "_boostHelp": "Finish and size chances are multiplied by this for each egg tier.",
-    "partnerSpoilerHours": 48,
-    "_partnerHelp": "Your partner's newest pets show as mystery eggs on your device for this long, so they can hatch them first."
-  }
+    "_boostHelp": "Finish and size chances are multiplied by this for each egg tier."
+  },
+
+  "sync": {
+    "url": ""
+  },
+  "_syncHelp": "Shared hatch sync: the address of your Firebase Realtime Database (like https://brawlpets-xxxx-default-rtdb.firebaseio.com). With it, each of you sees which eggs the other has hatched. Empty = the other player's eggs always stay hidden. Setup steps are in SYNC_SETUP.md."
 }

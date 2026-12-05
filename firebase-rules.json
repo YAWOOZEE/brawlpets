@@ -1,0 +1,16 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "hatched": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$egg": {
+          ".write": "!data.exists()",
+          ".validate": "$egg.matches(/^b[0-9]+-[0-9]+$/) && newData.isString() && newData.val().length <= 40"
+        }
+      }
+    }
+  }
+}

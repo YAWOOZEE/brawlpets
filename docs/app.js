@@ -38,7 +38,47 @@ const petTags = pet => [pet.kind === 'artist' ? 'artist' : null, pet.finish, pet
 const tagHTML = pet => petTags(pet).map(t => `<span class="tag ${t}">${t === 'artist' ? '★ Artist' : t}</span>`).join('');
 const bossName = b => b.type === 'random' ? b.name : b.brawlers.map(x => title(x.name)).join(' · ');
 const opened = tag => LS.get('opened_' + tag, {});
+function markOpened(tag, id, t) { const o = opened(tag); if (o[id]) return false; o[id] = t; LS.set('opened_' + tag, o); return true; }
 const myEggs = () => STATE.eggs[ME] || [];
+
+// ---------------------------------------------------------------- shared hatch sync
+// Hatches are saved to a Firebase Realtime Database (config.json "sync.url") through its plain REST API,
+// so each player sees what the other has actually hatched (and your own hatches follow you across devices).
+// Layout: /hatched/<tag without #>/<egg id> = hatch time. Without a url, the partner's eggs simply stay hidden.
+const SYNC = { url: '', ok: false };
+const syncKey = tag => tag.replace(/[^A-Za-z0-9]/g, '');
+async function syncPull() {
+  if (!SYNC.url) return false;
+  try {
+    const r = await fetch(`${SYNC.url}/hatched.json`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = (await r.json()) || {};
+    let changed = false;
+    for (const p of CFG.players) {
+      const remote = d[syncKey(p.tag)] || {};
+      for (const [id, t] of Object.entries(remote)) changed = markOpened(p.tag, id, String(t)) || changed;
+      if (p.tag === ME) { const sent = LS.get('synced_' + ME, {}); Object.keys(remote).forEach(id => sent[id] = 1); LS.set('synced_' + ME, sent); }
+    }
+    SYNC.ok = true;
+    return changed;
+  } catch (e) { SYNC.ok = false; console.warn('Hatch sync unavailable:', e); return false; }
+}
+async function syncPush() {   // send any of my hatches the database doesn't have yet (retried on next visit if offline)
+  if (!SYNC.url || !ME) return;
+  const sent = LS.get('synced_' + ME, {});
+  for (const [id, t] of Object.entries(opened(ME))) {
+    if (sent[id]) continue;
+    try {
+      const r = await fetch(`${SYNC.url}/hatched/${syncKey(ME)}/${encodeURIComponent(id)}.json`, { method: 'PUT', body: JSON.stringify(t) });
+      if (!r.ok) break;
+      sent[id] = 1; LS.set('synced_' + ME, sent);
+    } catch { break; }
+  }
+}
+async function syncNow() {
+  await syncPush();
+  if (await syncPull()) { updateEggBadge(); if (!$('#v-pets').hidden) renderPets(); if (!$('#v-eggs').hidden) renderEggs(); }
+}
 function unopened() { const o = opened(ME); return myEggs().filter(e => !o[e.id]); }
 function timeLeft(ms) {
   if (ms <= 0) return 'time up';
@@ -399,7 +439,7 @@ function hatchFlow(eggs) {
     });
     ov.onclick = null;
     const fl = document.createElement('div'); fl.className = 'flash'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 800);
-    const o = opened(ME); o[egg.id] = new Date().toISOString(); LS.set('opened_' + ME, o); updateEggBadge();
+    markOpened(ME, egg.id, new Date().toISOString()); updateEggBadge(); syncPush();
     stage.innerHTML = petStage(pet, { tier: egg.tier, size: 'lg', tilt: true });
     ov.classList.add('open');
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
@@ -438,10 +478,10 @@ function renderEggs() {
 // ---------------------------------------------------------------- pets view
 const PV = { owner: null, filter: 'all' };
 function petsOf(tag) {
-  const o = opened(tag), cutoff = Date.now() - CFG.eggs.partnerSpoilerHours * 3600e3;
+  const o = opened(tag);
   const eggs = (STATE.eggs[tag] || []).slice().reverse();
   if (tag === ME) return eggs.filter(e => o[e.id]).map(e => ({ egg: e }));
-  return eggs.map(e => ({ egg: e, mystery: new Date(e.t) > cutoff && !o[e.id] }));
+  return eggs.map(e => ({ egg: e, mystery: !o[e.id] }));   // only pets they've actually hatched (known via sync)
 }
 function renderPets() {
   const el = $('#v-pets');
@@ -472,8 +512,8 @@ function renderPets() {
     <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${variants}</b><small>variants</small></div></div>
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     ${body}
-    ${PV.owner !== ME ? `<p class="note">Their newest pets stay hidden as eggs for ${CFG.eggs.partnerSpoilerHours}h, so they get to see them first.</p>` : ''}`;
-  $$('[data-owner]', el).forEach(b => b.onclick = () => { PV.owner = b.dataset.owner; renderPets(); });
+    ${PV.owner !== ME ? `<p class="note">${!SYNC.url ? 'Hatch sharing isn\'t set up yet, so their eggs stay hidden.' : SYNC.ok ? 'Eggs they haven\'t hatched yet show as eggs.' : 'Couldn\'t reach hatch sharing right now, so some of their pets may still show as eggs.'}</p>` : ''}`;
+  $$('[data-owner]', el).forEach(b => b.onclick = () => { PV.owner = b.dataset.owner; renderPets(); if (PV.owner !== ME) syncNow(); });
   $$('[data-f]', el).forEach(b => b.onclick = () => { PV.filter = b.dataset.f; renderPets(); });
   $$('[data-pet]', el).forEach(b => b.onclick = () => viewPet((STATE.eggs[PV.owner] || []).find(e => e.id === b.dataset.pet), PV.owner));
 }
@@ -546,6 +586,9 @@ async function boot() {
   ME = LS.get('me', null);
   if (!player(ME)) ME = await pickPlayer();
   PARTNER = CFG.players.find(p => p.tag !== ME)?.tag;
+  SYNC.url = (CFG.sync?.url || '').trim().replace(/\/+$/, '');
+  await Promise.race([syncNow(), new Promise(r => setTimeout(r, 2500))]);   // don't hold the page if the database is slow
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   setWho(); updateEggBadge();
   const start = location.hash.slice(1);
   showBossState(); go(VIEWS[start] ? start : 'boss');

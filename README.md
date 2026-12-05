@@ -69,7 +69,7 @@ python3 engine/simulate.py
   - Sizes, at most one per pet: Huge 8%, Titanic 2%.
   - All variant odds are multiplied by 1.0 / 1.1 / 1.25 / 1.4 / 1.6 for Common through Legendary eggs.
   - A finish and a size can stack, for example a Rainbow Titanic.
-- **Your partner's newest pets** show as mystery eggs for 48 hours, so they can hatch them first.
+- **Your partner's pets** show as eggs until they hatch them. Hatches are shared through a free Firebase database (`sync.url` in the config). Without it, their eggs always stay hidden. Setup: `SYNC_SETUP.md`.
 
 ## Editing
 
