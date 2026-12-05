@@ -472,7 +472,8 @@ function hatchFlow(eggs) {
     ov.classList.add('open');
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
     const r = rosterPet(pet);
-    const headline = pet.size === 'Titanic' ? 'TITANIC!!' : pet.kind === 'artist' ? 'ARTIST PET!' : pet.finish || pet.size ? `${pet.finish || pet.size}!` : 'New pet!';
+    const vname = [pet.finish, pet.size].filter(Boolean).join(' ');
+    const headline = pet.size === 'Titanic' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
     $('.htext', ov).innerHTML = `<div class="sub">${headline}</div><div class="lilita">${esc(r.name)}</div><div class="tags">${tagHTML(pet)}</div>`;
     const btns = $('.hbtns', ov);
     if (pet.kind === 'artist' && ROSTER.artists[r.base]?.song) {
