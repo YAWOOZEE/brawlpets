@@ -2,7 +2,7 @@
 
 A co-op pet-hatching boss game, powered by our real Brawl Stars ranked games.
 
-- **Live site:** https://yawoozee.github.io/brawl-pets/
+- **Live site:** https://yawoozee.github.io/brawl-pets2/
 - **Game data:** read from the stats site's public `battles.json`. This site never calls the Brawl Stars API.
 
 ## How it works
