@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120f24">
+<title>Brawl Pets</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Brawl <b>Pets</b></div>
+  <button id="who" class="who" hidden></button>
+</header>
+
+<main>
+  <section id="v-boss" class="view">
+    <div class="arena">
+      <canvas id="arena"></canvas>
+      <div class="hud">
+        <div class="bossline"><span id="b-tier" class="tier"></span><span id="b-type" class="btype"></span><span id="b-timer" class="timer"></span></div>
+        <div id="b-name" class="bname"></div>
+        <div class="hp"><div id="hp-fill" class="hpfill"></div><div id="hp-ghost" class="hpghost"></div><span id="hp-text"></span></div>
+      </div>
+      <div id="fx" class="fx"></div>
+      <div id="gamecard" class="gamecard" hidden></div>
+      <div id="banner" class="banner" hidden></div>
+      <div id="replaybar" class="replaybar" hidden>
+        <span id="rp-count"></span>
+        <button id="rp-speed">1×</button>
+        <button id="rp-skip">Skip ⏭</button>
+      </div>
+    </div>
+    <div id="boss-info" class="panel"></div>
+  </section>
+
+  <section id="v-eggs" class="view" hidden></section>
+  <section id="v-pets" class="view" hidden></section>
+  <section id="v-log" class="view" hidden></section>
+</main>
+
+<nav class="tabs">
+  <button data-v="boss" class="on"><i>⚔️</i>Boss</button>
+  <button data-v="eggs"><i>🥚</i>Eggs<em id="eggcount" hidden></em></button>
+  <button data-v="pets"><i>🐾</i>Pets</button>
+  <button data-v="log"><i>📜</i>History</button>
+</nav>
+
+<div id="modal" class="modal" hidden></div>
+<div id="loading" class="loading">Loading the arena…</div>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>

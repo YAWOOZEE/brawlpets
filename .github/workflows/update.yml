@@ -1,0 +1,77 @@
+name: Update pets
+
+on:
+  schedule:
+    # Every 15 min, 5 min after the stats site polls (it runs at :07/:22/:37/:52 and deploys ~2 min later).
+    # Hours are UTC; 08-13 UTC is always overnight in PT.
+    - cron: "12,27,42,57 0-7,14-23 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["docs/**", "engine/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  actions: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pets
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Advance bosses from new ranked games
+        run: python3 engine/engine.py
+      - name: Commit state
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/state docs/config.json
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Update pets"
+            for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No changes"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      # GitHub turns off schedules after 60 days without repo activity; this keeps it on.
+      - name: Keep schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable" || echo "::warning::Could not re-enable workflow"
+
+  deploy:
+    needs: update
+    if: ${{ !cancelled() && (needs.update.outputs.changed == 'true' || github.event_name != 'schedule') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: first_try
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: ${{ steps.first_try.outcome == 'failure' }}
+        run: sleep 30
+      - id: retry
+        if: ${{ steps.first_try.outcome == 'failure' }}
+        uses: actions/deploy-pages@v5
+      - id: deployment
+        run: echo "page_url=${{ steps.first_try.outputs.page_url || steps.retry.outputs.page_url }}" >> "$GITHUB_OUTPUT"

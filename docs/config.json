@@ -1,0 +1,72 @@
+{
+  "_help": "Every number that tunes the game lives here. Edit, commit and push; the next update uses it. Already-dropped eggs and hatched pets never change. Keys starting with _ are notes. Test changes first with: python3 engine/simulate.py",
+
+  "source": "https://yawoozee.github.io/brawl-ranked2/battles.json",
+  "_sourceHelp": "The stats site's public battle file. The game copies each new game into docs/state/games.json, so a stats-site reset never loses anything.",
+
+  "players": [
+    { "tag": "#QUJL8CLUC", "name": "YAWOOZEE", "key": "Y", "color": "#4dc3ff" },
+    { "tag": "#2QL9URJRV", "name": "cozzlo", "key": "C", "color": "#ff7ad9" }
+  ],
+  "startAt": "2026-11-28T00:00:00Z",
+  "_startAtHelp": "Games before this time are ignored. The boss chain starts at the first game after it.",
+  "seed": "brawl-pets-1",
+  "_seedHelp": "Changing this changes every future roll (bosses, pets). Leave it alone.",
+
+  "timer": { "hours": 78 },
+  "_timerHelp": "How long a boss stays after the first game against it. When it runs out the boss escapes: no penalty, the next boss arrives with your next game. Simulated: 78h beats ~90% of bosses at 20 games/day, ~99% at our real pace.",
+
+  "tiers": ["Common", "Rare", "Epic", "Mythic", "Legendary"],
+  "tierColors": ["#9be15d", "#4dc3ff", "#b57bff", "#ff5d6c", "#ffc93c"],
+  "hp": {
+    "gamesByTier": [20, 28, 37, 47, 57],
+    "_gamesByTierHelp": "Boss HP for each tier (Common..Legendary), in average games of damage. One average game deals damage.perGame.",
+    "jitter": 0.05,
+    "_jitterHelp": "Random +/- spread on HP so two bosses of the same tier aren't identical."
+  },
+
+  "bosses": {
+    "typeWeights": { "rival": 50, "random": 30, "team": 20 },
+    "eggs": { "rival": 1, "random": 1, "team": 3 },
+    "teamTierBonus": 1,
+    "_teamTierBonusHelp": "Rival teams roll this many tiers harder (they drop 3 eggs).",
+    "swingChance": 0.35,
+    "_swingChanceHelp": "Chance a boss rolls one tier easier or harder than its record says, so any type can be easy or hard.",
+    "rivalMinFaced": 5,
+    "rivalShrink": 6,
+    "_rivalHelp": "Rivals are enemy brawlers faced at least rivalMinFaced times. Strength = how often they beat us, pulled toward our average by rivalShrink games so small samples don't swing it.",
+    "randomShrink": 1,
+    "_randomHelp": "Random teammates' strength = their average grade with us, pulled toward the average random by randomShrink games.",
+    "noRepeat": 6,
+    "_noRepeatHelp": "A boss can't come back until this many other bosses have spawned."
+  },
+
+  "damage": {
+    "perGame": 1000,
+    "_perGameHelp": "Damage numbers are scaled so an average past game deals this much in total.",
+    "scale": 264.4895,
+    "_scaleHelp": "Set automatically the first time the engine runs (so the average game = perGame). 0 = compute it again.",
+    "letters": { "S": 1.5, "A": 1.3, "B": 1.0, "C": 0.75, "D": 0.5 },
+    "ovrSwing": 0.25,
+    "_ovrSwingHelp": "Extra +/- damage from the exact grade number within a letter.",
+    "critMult": 1.8,
+    "_critHelp": "S grades are critical hits.",
+    "floor": 0.35,
+    "_floorHelp": "Minimum hit per player, so every game does something.",
+    "result": { "v": 1.4, "d": 1.15, "l": 1.0 },
+    "shortGame": 0.6
+  },
+
+  "eggs": {
+    "artistChanceByTier": [0.10, 0.15, 0.20, 0.25, 0.30],
+    "_artistHelp": "Chance a pet is an artist hybrid instead of a brawler hybrid, by egg tier (Common..Legendary).",
+    "finishes": { "Shiny": 0.13, "Rainbow": 0.09, "Golden": 0.08, "Shadow": 0.08, "Glitch": 0.06 },
+    "_finishesHelp": "Chance of each finish per pet (at most one finish). The rest are Normal.",
+    "sizes": { "Huge": 0.08, "Titanic": 0.02 },
+    "_sizesHelp": "Chance of each size per pet (at most one). Stacks with a finish: a Rainbow Titanic is possible.",
+    "boostByTier": [1.0, 1.1, 1.25, 1.4, 1.6],
+    "_boostHelp": "Finish and size chances are multiplied by this for each egg tier.",
+    "partnerSpoilerHours": 48,
+    "_partnerHelp": "Your partner's newest pets show as mystery eggs on your device for this long, so they can hatch them first."
+  }
+}

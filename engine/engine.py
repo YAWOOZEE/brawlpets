@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Brawl Pets engine.
+
+Reads the stats site's battles.json, copies new games into docs/state/games.json,
+then advances the boss chain: spawns bosses, applies damage game by game, handles
+kills / escapes and rolls the eggs. Everything it decides is saved in
+docs/state/game.json, so hatched pets never change.
+
+  python3 engine/engine.py                 # normal run (fetch + advance)
+  python3 engine/engine.py --file X.json   # read games from a local file instead
+  python3 engine/engine.py --rebuild       # throw away the boss chain and replay all games
+"""
+import argparse, datetime as dt, hashlib, json, os, random, re, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(ROOT, "docs")
+CONFIG = os.path.join(DOCS, "config.json")
+POOLS = os.path.join(DOCS, "pools.json")
+LEDGER = os.path.join(DOCS, "state", "games.json")
+STATE = os.path.join(DOCS, "state", "game.json")
+
+
+def load(path, default=None):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def save(path, obj, compact=False):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        if compact:
+            json.dump(obj, f, separators=(",", ":"), ensure_ascii=False)
+        else:
+            json.dump(obj, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def ts(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def iso(d):
+    return d.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def rng_for(cfg, *parts):
+    h = hashlib.sha256(":".join([cfg["seed"], *map(str, parts)]).encode()).hexdigest()
+    return random.Random(int(h[:16], 16))
+
+
+# ---------------------------------------------------------------- ledger
+
+def compact_game(g, cfg):
+    keys = {p["tag"]: p["key"] for p in cfg["players"]}
+    res = {"victory": "v", "defeat": "l", "draw": "d"}.get(g.get("result"), "d")
+    ours = []
+    for p in g.get("ours", []):
+        gr = p.get("grade") or {}
+        ours.append({
+            "w": keys.get(p.get("tag"), "R"), "n": p.get("name"), "tag": p.get("tag"),
+            "b": (p.get("brawler") or {}).get("id"), "bn": (p.get("brawler") or {}).get("name"),
+            "g": gr.get("letter"), "o": gr.get("ovr"),
+        })
+    ours.sort(key=lambda p: "YCR".index(p["w"]) if p["w"] in "YCR" else 3)
+    enemies = [{"n": e.get("name"), "tag": e.get("tag"), "b": (e.get("brawler") or {}).get("id"),
+                "bn": (e.get("brawler") or {}).get("name")} for e in g.get("enemies", [])]
+    return {"t": g["time"], "r": res, "mode": g.get("mode"), "map": g.get("map"),
+            "s": bool(g.get("short")), "p": ours, "e": enemies}
+
+
+def merge_ledger(ledger, battles, cfg):
+    have = {g["t"] for g in ledger}
+    start = cfg.get("startAt") or "1970"
+    added = 0
+    for g in battles.get("games", []):
+        if g["time"] in have or g["time"] < start:
+            continue
+        if len(g.get("ours", [])) != 3:
+            continue
+        ledger.append(compact_game(g, cfg))
+        have.add(g["time"])
+        added += 1
+    ledger.sort(key=lambda g: g["t"])
+    return added
+
+
+# ---------------------------------------------------------------- damage
+
+def raw_damage(g, cfg):
+    d = cfg["damage"]
+    mult = d["result"].get(g["r"], 1.0) * (d["shortGame"] if g.get("s") else 1.0)
+    parts = []
+    for p in g["p"]:
+        letter = p.get("g") or "C"
+        base = d["letters"].get(letter, d["letters"]["C"])
+        ovr = p.get("o") if p.get("o") is not None else 65
+        base *= 1 + d["ovrSwing"] * (ovr - 70) / 30
+        crit = letter == "S"
+        if crit:
+            base *= d["critMult"]
+        parts.append((p["w"], max(d["floor"], base) * mult, crit))
+    return parts
+
+
+def ensure_scale(cfg, ledger):
+    """damage.scale makes the average past game deal damage.perGame. Frozen once set."""
+    d = cfg["damage"]
+    if d.get("scale"):
+        return d["scale"], False
+    if not ledger:
+        return 0, False
+    avg = sum(sum(x[1] for x in raw_damage(g, cfg)) for g in ledger) / len(ledger)
+    d["scale"] = round(d["perGame"] / avg, 4)
+    return d["scale"], True
+
+
+def game_hit(g, cfg):
+    sc = cfg["damage"]["scale"]
+    parts = [[w, max(1, round(v * sc)), 1 if c else 0] for w, v, c in raw_damage(g, cfg)]
+    return {"t": g["t"], "d": sum(p[1] for p in parts), "p": parts}
+
+
+# ---------------------------------------------------------------- boss choice
+
+def pct_ranks(vals):
+    """value -> percentile 0..1 (ties share)."""
+    s = sorted(vals)
+    n = len(s)
+    if n <= 1:
+        return lambda v: 0.5
+    def f(v):
+        lo = sum(1 for x in s if x < v)
+        eq = sum(1 for x in s if x == v)
+        return (lo + (eq - 1) / 2) / (n - 1)
+    return f
+
+
+def rival_pool(history, cfg):
+    bc = cfg["bosses"]
+    faced = {}
+    for g in history:
+        for bid, bn in {(e["b"], e["bn"]) for e in g["e"] if e.get("b")}:
+            f = faced.setdefault(bid, {"id": bid, "name": bn, "n": 0, "lost": 0, "won": 0})
+            f["n"] += 1
+            f["lost"] += g["r"] == "l"
+            f["won"] += g["r"] == "v"
+    if not faced:
+        return []
+    base = sum(g["r"] == "l" for g in history) / max(1, len(history))
+    k = bc["rivalShrink"]
+    for f in faced.values():
+        f["str"] = (f["lost"] + k * base) / (f["n"] + k)
+    need = bc["rivalMinFaced"]
+    pool = []
+    while need >= 1 and len(pool) < 6:
+        pool = [f for f in faced.values() if f["n"] >= need]
+        need -= 1
+    rank = pct_ranks([f["str"] for f in pool])
+    for f in pool:
+        f["pct"] = rank(f["str"])
+    return pool
+
+
+def random_pool(history, cfg):
+    k = cfg["bosses"]["randomShrink"]
+    ppl = {}
+    for g in history:
+        for p in g["p"]:
+            if p["w"] != "R" or not p.get("tag"):
+                continue
+            r = ppl.setdefault(p["tag"], {"tag": p["tag"], "name": p["n"], "n": 0, "sum": 0, "graded": 0,
+                                          "won": 0, "lost": 0, "brawlers": {}, "best": None})
+            r["n"] += 1
+            r["name"] = p["n"] or r["name"]
+            r["won"] += g["r"] == "v"
+            r["lost"] += g["r"] == "l"
+            if p.get("o") is not None:
+                r["sum"] += p["o"]
+                r["graded"] += 1
+            if p.get("b"):
+                key = (p["b"], p["bn"])
+                r["brawlers"][key] = r["brawlers"].get(key, 0) + 1
+    graded = [r for r in ppl.values() if r["graded"]]
+    if not graded:
+        return []
+    mean = sum(r["sum"] for r in graded) / sum(r["graded"] for r in graded)
+    for r in graded:
+        r["str"] = (r["sum"] + k * mean) / (r["graded"] + k)
+        r["avg"] = r["sum"] / r["graded"]
+        (bid, bn), _ = max(r["brawlers"].items(), key=lambda kv: kv[1])
+        r["b"], r["bn"] = bid, bn
+    rank = pct_ranks([r["str"] for r in graded])
+    for r in graded:
+        r["pct"] = rank(r["str"])
+    return graded
+
+
+def tier_from(pct, rng, cfg, bonus=0):
+    n = len(cfg["tiers"])
+    t = min(n - 1, int(pct * n)) + bonus
+    if rng.random() < cfg["bosses"]["swingChance"]:
+        t += rng.choice((-1, 1))
+    return max(0, min(n - 1, t))
+
+
+def letter_for(ovr, cfg_letters={"S": 88, "A": 80, "B": 68, "C": 58}):
+    for L, cut in cfg_letters.items():
+        if ovr >= cut:
+            return L
+    return "D"
+
+
+def choose_boss(n, history, recent, cfg):
+    rng = rng_for(cfg, "boss", n)
+    bc = cfg["bosses"]
+    rivals = [r for r in rival_pool(history, cfg) if ("rival", r["id"]) not in recent]
+    randoms = [r for r in random_pool(history, cfg) if ("random", r["tag"]) not in recent]
+    weights = dict(bc["typeWeights"])
+    if len(rivals) < 1:
+        weights["rival"] = 0
+    if len(rivals) < 3:
+        weights["team"] = 0
+    if len(randoms) < 1:
+        weights["random"] = 0
+    if not sum(weights.values()):
+        return None
+    kinds = list(weights)
+    kind = rng.choices(kinds, [weights[k] for k in kinds])[0]
+
+    if kind == "rival":
+        r = rng.choice(rivals)
+        tier = tier_from(r["pct"], rng, cfg)
+        boss = {"type": "rival", "name": r["name"], "key": r["id"],
+                "brawlers": [{"id": r["id"], "name": r["name"]}],
+                "facts": {"faced": r["n"], "beatUs": r["lost"], "weWon": r["won"]}}
+    elif kind == "random":
+        r = rng.choice(randoms)
+        tier = tier_from(r["pct"], rng, cfg)
+        boss = {"type": "random", "name": r["name"], "key": r["tag"],
+                "brawlers": [{"id": r["b"], "name": r["bn"]}],
+                "facts": {"games": r["n"], "avg": round(r["avg"]), "letter": letter_for(r["avg"]),
+                          "won": r["won"], "lost": r["lost"]}}
+    else:
+        picks = []
+        pool = list(rivals)
+        for _ in range(3):
+            w = [p["n"] for p in pool]
+            p = rng.choices(pool, w)[0]
+            picks.append(p)
+            pool.remove(p)
+        pct = sum(p["pct"] for p in picks) / 3
+        tier = tier_from(pct, rng, cfg, bc["teamTierBonus"])
+        boss = {"type": "team", "name": " · ".join(p["name"] for p in picks), "key": tuple(p["id"] for p in picks),
+                "brawlers": [{"id": p["id"], "name": p["name"]} for p in picks],
+                "facts": {"members": [{"name": p["name"], "faced": p["n"], "beatUs": p["lost"]} for p in picks]}}
+    games = cfg["hp"]["gamesByTier"][tier]
+    hp = round(games * cfg["damage"]["perGame"] * (1 + rng.uniform(-1, 1) * cfg["hp"]["jitter"]))
+    boss.update({"id": n, "tier": tier, "hp": hp, "eggs": bc["eggs"][boss["type"]]})
+    return boss
+
+
+def recent_keys(bosses, cfg):
+    out = set()
+    for b in bosses[-cfg["bosses"]["noRepeat"]:]:
+        if b["type"] == "rival":
+            out.add(("rival", b["key"]))
+        elif b["type"] == "random":
+            out.add(("random", b["key"]))
+        else:
+            for x in b["brawlers"]:
+                out.add(("rival", x["id"]))
+    return out
+
+
+# ---------------------------------------------------------------- eggs / pets
+
+def roll_pet(cfg, pools, egg_id, tag, tier):
+    rng = rng_for(cfg, "pet", egg_id, tag)
+    e = cfg["eggs"]
+    boost = e["boostByTier"][tier]
+    if rng.random() < e["artistChanceByTier"][tier]:
+        kind, base = "artist", rng.choice(pools["artists"])["key"]
+    else:
+        kind, base = "brawler", rng.choice(pools["brawlers"])["id"]
+    animal = rng.choice(pools["animals"])["key"]
+    def pick(table):
+        r, acc = rng.random(), 0.0
+        for name, p in table.items():
+            acc += p * boost
+            if r < acc:
+                return name
+        return None
+    finish = pick(e["finishes"])
+    size = pick(e["sizes"])
+    return {"kind": kind, "base": base, "animal": animal, "finish": finish, "size": size}
+
+
+def drop_eggs(state, boss, cfg, pools):
+    for p in cfg["players"]:
+        lst = state["eggs"].setdefault(p["tag"], [])
+        for k in range(boss["eggs"]):
+            eid = f"b{boss['id']}-{k + 1}"
+            lst.append({"id": eid, "boss": boss["id"], "tier": boss["tier"], "t": boss["end"],
+                        "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"])})
+
+
+# ---------------------------------------------------------------- chain
+
+def strip(boss):
+    b = dict(boss)
+    if isinstance(b.get("key"), tuple):
+        b["key"] = list(b["key"])
+    return b
+
+
+def advance(state, ledger, cfg, pools, now):
+    bosses = state["bosses"]
+    done = {g["t"] for b in bosses for g in b.get("hits", [])}
+    last_t = state.get("processed") or ""
+    history = [g for g in ledger if g["t"] <= last_t]
+    hours = dt.timedelta(hours=cfg["timer"]["hours"])
+
+    def spawn():
+        nb = choose_boss(len(bosses) + 1, history, recent_keys(bosses, cfg), cfg)
+        if nb:
+            nb.update({"status": "waiting", "dealt": 0, "hits": []})
+            bosses.append(strip(nb))
+
+    for g in ledger:
+        if g["t"] <= last_t or g["t"] in done:
+            continue
+        cur = bosses[-1] if bosses else None
+        if cur and cur["status"] == "alive" and ts(g["t"]) > ts(cur["deadline"]):
+            cur["status"], cur["end"] = "escaped", cur["deadline"]
+        if not cur or cur["status"] in ("dead", "escaped"):
+            spawn()
+            cur = bosses[-1] if bosses else None
+        if cur and cur["status"] == "waiting":
+            cur["status"], cur["start"] = "alive", g["t"]
+            cur["deadline"] = iso(ts(g["t"]) + hours)
+        if cur and cur["status"] == "alive":
+            hit = game_hit(g, cfg)
+            cur["hits"].append(hit)
+            cur["dealt"] += hit["d"]
+            if cur["dealt"] >= cur["hp"]:
+                cur["status"], cur["end"] = "dead", g["t"]
+                drop_eggs(state, cur, cfg, pools)
+        history.append(g)
+        state["processed"] = g["t"]
+
+    cur = bosses[-1] if bosses else None
+    if cur and cur["status"] == "alive" and now > ts(cur["deadline"]):
+        cur["status"], cur["end"] = "escaped", cur["deadline"]
+    if history and (not cur or cur["status"] in ("dead", "escaped")):
+        spawn()
+
+
+def summary(state, cfg):
+    bs = [b for b in state["bosses"] if b["status"] in ("dead", "escaped")]
+    dead = sum(b["status"] == "dead" for b in bs)
+    return f"{len(bs)} bosses finished, {dead} beaten ({dead / max(1, len(bs)):.0%}), " \
+           f"{sum(len(v) for v in state['eggs'].values())} eggs total"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--file")
+    ap.add_argument("--rebuild", action="store_true")
+    ap.add_argument("--now")
+    a = ap.parse_args()
+    cfg = load(CONFIG)
+    pools = load(POOLS)
+    ledger = load(LEDGER, [])
+    if a.file:
+        battles = load(a.file)
+    else:
+        req = urllib.request.Request(cfg["source"] + f"?t={int(dt.datetime.now().timestamp())}",
+                                     headers={"User-Agent": "brawl-pets"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            battles = json.load(r)
+    added = merge_ledger(ledger, battles, cfg)
+    scale, new_scale = ensure_scale(cfg, ledger)
+    if new_scale:
+        with open(CONFIG) as f:
+            text = f.read()
+        with open(CONFIG, "w") as f:
+            f.write(re.sub(r'"scale":\s*0(\.0)?\s*,', f'"scale": {scale},', text, count=1))
+        print(f"damage.scale set to {scale}")
+    state = load(STATE) if not a.rebuild else None
+    if not state:
+        state = {"version": 1, "bosses": [], "eggs": {}, "processed": None}
+    now = ts(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
+    before = json.dumps(state, sort_keys=True)
+    advance(state, ledger, cfg, pools, now)
+    changed = added or json.dumps(state, sort_keys=True) != before
+    if changed:
+        state["updated"] = iso(now)
+        save(LEDGER, ledger, compact=True)
+        save(STATE, state, compact=True)
+    print(f"{added} new games; {len(ledger)} in ledger; {summary(state, cfg)}")
+
+
+if __name__ == "__main__":
+    main()

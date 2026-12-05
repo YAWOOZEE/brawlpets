@@ -1,0 +1,94 @@
+# Brawl Pets
+
+A co-op 3D pet-hatching boss game, powered by our real Brawl Stars ranked games.
+
+- **Live site:** https://yawoozee.github.io/brawl-pets/
+- **Game data:** read from the stats site's public `battles.json`. This site never calls the Brawl Stars API.
+
+## How it works
+
+1. Every 15 minutes, `.github/workflows/update.yml` runs `engine/engine.py`.
+2. The engine copies any new games into `docs/state/games.json`. That's our own permanent copy, so stats-site resets don't matter.
+3. It then advances the boss chain and writes `docs/state/game.json`. That file holds every boss, every hit and every egg, including what's inside each egg.
+4. The site (`docs/`) is static three.js.
+   - Each device remembers the last game it showed, so it can replay new games as attacks.
+   - It also remembers which player you are and which eggs you've opened.
+
+### Bosses
+
+When a boss dies or escapes, the next one is picked right away. Its timer starts with your next ranked game.
+
+| Type | Chance | Who | Strength from | Eggs |
+|---|---|---|---|---|
+| Rival | 50% | An enemy brawler we've faced 5+ times | How often it beat us, adjusted for small samples | 1 |
+| Random | 30% | A past random teammate (shown with their most-played brawler) | Their average grade with us | 1 |
+| Rival Team | 20% | 3 rivals (frequent ones more likely) | Their average strength, +1 tier | 3 |
+
+- **Tier from strength:** strength is ranked against the other candidates; bottom 20% = Common, then Rare, Epic, Mythic, top 20% = Legendary.
+- **Random swing:** there's a 35% chance the tier moves one step up or down, so any type can be easy or hard.
+- **No repeats:** the same boss can't come back within 6 bosses.
+- **HP:** 20 / 28 / 37 / 47 / 57 average games of damage (Common to Legendary). Every boss runs on a 78-hour timer.
+
+### Damage
+
+Each game, all three of us (you two plus the random) attack.
+
+- **By grade:** S 1.5 (a critical hit, then ×1.8), A 1.3, B 1.0, C 0.75, D 0.5.
+- **By exact score:** plus or minus a bit for the exact grade number.
+- **By result:** wins ×1.4, draws ×1.15, losses ×1.
+- **Floor:** every player always deals at least 0.35, so every game chips.
+- **Scale:** everything is scaled so that an average past game deals 1,000 damage.
+
+### Difficulty (simulated on our real games)
+
+| Scenario | Bosses beaten | Avg kill |
+|---|---|---|
+| Our real history | 5/5 | 46 games |
+| Real pace (~34 games/day, real days reshuffled) | 99.6% | 1.1 days |
+| ~20 games/day | **90.7%** | 1.9 days |
+| ~20/day with 1 day in 5 off | 76% | 1.9 days |
+
+Rerun it after changing the config:
+
+```bash
+python3 engine/simulate.py
+```
+
+### Eggs and pets
+
+- **Both of you get every egg,** but each egg holds a different pet for each player.
+- **Egg tier = boss tier.** Pets are rolled when the egg drops and saved, so changing the config later never changes them.
+- **Pet types:**
+  - Brawler half + animal half.
+  - Artist half + animal half: 10% from Common eggs, rising to 30% from Legendary.
+- **Variants:**
+  - Finishes, at most one per pet: Shiny 13%, Rainbow 9%, Golden 8%, Shadow 8%, Glitch 6%.
+  - Sizes, at most one per pet: Huge 8%, Titanic 2%.
+  - All variant odds are multiplied by 1.0 / 1.1 / 1.25 / 1.4 / 1.6 for Common through Legendary eggs.
+  - A finish and a size can stack, for example a Rainbow Titanic.
+- **Your partner's newest pets** show as mystery eggs for 48 hours, so they can hatch them first.
+
+## Editing
+
+- **`docs/config.json`:** every number above (odds, HP, timer, boss mix, damage). Each value has a `_...Help` note next to it.
+- **`engine/make_pools.py`:**
+  - Brawler looks: colors, hats/hair, outfit, held item.
+  - Animals.
+  - Artist looks: hair, colors, chest symbol, accessories. Never faces.
+  - Song links: official SoundCloud pages or tracks. Swap any `song` for a track URL you like. Diamond has none yet.
+  - Rerun `python3 engine/make_pools.py` after editing.
+- **Parts:** the available hats, hair, outfit pieces and items are in `docs/models.js` (the `P` table).
+
+### Commands
+
+Run the engine locally against a file:
+
+```bash
+python3 engine/engine.py --file ../brawl-ranked/docs/battles.json
+```
+
+Rebuild the whole boss chain from every game. This rerolls all eggs, so only use it before anyone has hatched:
+
+```bash
+python3 engine/engine.py --rebuild
+```
