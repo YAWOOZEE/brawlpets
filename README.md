@@ -70,6 +70,7 @@ python3 engine/simulate.py
   - All variant odds are multiplied by 1.0 / 1.1 / 1.25 / 1.4 / 1.6 for Common through Legendary eggs.
   - A finish and a size can stack, for example a Rainbow Titanic.
 - **Your partner's pets** show as eggs until they hatch them. Hatches are shared through a free Firebase database (`sync.url` in the config). Without it, their eggs always stay hidden. Setup: `SYNC_SETUP.md`.
+- **Trading:** the 🔁 Trades button on the Pets tab lets you swap hatched pets, give gifts or ask for a pet. Offers live in the same Firebase database (`/trades`), and both phones replay accepted trades to work out who owns what. Turning it on needs the trade rules from `firebase-rules.json` published once (see `SYNC_SETUP.md`).
 
 ## Editing
 
