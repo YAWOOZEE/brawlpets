@@ -69,7 +69,7 @@
   },
 
   "sync": {
-    "url": ""
+    "url": "https://brawlpets-default-rtdb.firebaseio.com/"
   },
   "_syncHelp": "Shared hatch sync: the address of your Firebase Realtime Database (like https://brawlpets-xxxx-default-rtdb.firebaseio.com). With it, each of you sees which eggs the other has hatched. Empty = the other player's eggs always stay hidden. Setup steps are in SYNC_SETUP.md."
 }
