@@ -120,6 +120,10 @@
   "trippieredd": {
    "name": "Trippie Redd",
    "song": "https://soundcloud.com/trippie-hippie-2/me-likely"
+  },
+  "che": {
+   "name": "Che",
+   "song": "https://soundcloud.com/che"
   }
  },
  "pets": [
@@ -716,12 +720,12 @@
    "name": "RainingLol Duckling"
   },
   {
-   "id": "protect-owl",
+   "id": "protect-hog",
    "kind": "artist",
    "base": "protect",
    "baseName": "Protect",
-   "animal": "owl",
-   "name": "Protect Owl"
+   "animal": "hog",
+   "name": "Protect Hog"
   },
   {
    "id": "protect-armadillo",
@@ -1130,6 +1134,22 @@
    "baseName": "Trippie Redd",
    "animal": "fox kit",
    "name": "Trippie Redd Kit"
+  },
+  {
+   "id": "che-lion-cub",
+   "kind": "artist",
+   "base": "che",
+   "baseName": "Che",
+   "animal": "lion cub",
+   "name": "Che Cub"
+  },
+  {
+   "id": "che-skunk",
+   "kind": "artist",
+   "base": "che",
+   "baseName": "Che",
+   "animal": "skunk",
+   "name": "Che Skunk"
   }
  ]
 }

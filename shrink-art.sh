@@ -9,11 +9,12 @@ cd "$(dirname "$0")/docs/art"
 mkdir -p pets/sm
 for f in pets/*.png; do
   [ -e "$f" ] || continue
+  case "$f" in *" "[0-9]*.png) continue;; esac   # skip iCloud duplicate copies
   sips -Z 640 "$f" >/dev/null
   t="pets/sm/$(basename "$f")"
   if [ ! -e "$t" ] || [ "$f" -nt "$t" ]; then sips -Z 240 "$f" --out "$t" >/dev/null; fi
 done
 # remove thumbnails whose full image is gone
-for t in pets/sm/*.png; do [ -e "$t" ] && [ ! -e "pets/$(basename "$t")" ] && rm "$t"; done
+for t in pets/sm/*.png; do case "$t" in *" "[0-9]*.png) continue;; esac; [ -e "$t" ] && [ ! -e "pets/$(basename "$t")" ] && rm "$t"; done
 for f in eggs/*.png; do [ -e "$f" ] && sips -Z 400 "$f" >/dev/null; done
-echo "Done: $(ls pets/*.png 2>/dev/null | wc -l | tr -d ' ') pet images, $(du -sh pets | cut -f1) total"
+echo "Done: $(ls pets/*.png 2>/dev/null | grep -vE ' [0-9]+\.png' | wc -l | tr -d ' ') pet images, $(du -sh pets | cut -f1) total"

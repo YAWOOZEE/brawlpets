@@ -4,3 +4,6 @@ __pycache__/
 .claude/
 # iCloud/Finder duplicate copies
 * 2.png
+# iCloud duplicate copies ("name 2.png", "name 3.png", ...)
+* [0-9].png
+* [0-9]*.png

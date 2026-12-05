@@ -109,7 +109,7 @@ ARTISTS = {
    "oversized dark charcoal hoodie",
    "hugging a creepy-cute white teddy bear with a wide toothy grin, a tiny grey rain cloud drizzling above its head",
    "black, purple, white, rainy grey"),
- "protect": ("Protect", "https://soundcloud.com/protectx", ["owl", "armadillo"],
+ "protect": ("Protect", "https://soundcloud.com/protectx", ["hog", "armadillo"],
    "short black twists peeking out from under its hood",
    "calm, cool expression",
    "oversized royal-blue zip-up hoodie with the hood up, baggy dark jeans",
@@ -240,6 +240,11 @@ ARTISTS = {
    "head wrapped in a black paisley bandana scarf that leaves only its eyes showing, a small cross marking between its eyes",
    "black streetwear",
    "a little winged pegasus emblem and a small white heart", "black, red, white"),
+ "che": ("Che", "https://soundcloud.com/che", ["lion cub", "skunk"],
+   "long thick dark-brown dreads with lighter honey-brown ends, hanging down over its face",
+   "head tilted down moodily, dark smudged eyes, a small silver nose stud",
+   "black tee with a big silver face-pendant chain, a purple-and-white striped long-sleeve underneath, tattoo marks on its arms",
+   "gothic metal-rock vibe: a chrome skull with dreads, a little bass speaker, and a black-and-white paisley bandana tied around one wrist", "black, chrome silver, blood red"),
 }
 
 EGGS = {
