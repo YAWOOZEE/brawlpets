@@ -9,9 +9,9 @@
 3. Save it with the **exact filename** shown, into the folder shown:
    - pets: `brawl-pets/docs/art/pets/`
    - eggs: `brawl-pets/docs/art/eggs/`
-4. Optional, keeps the site fast on phones (shrinks every PNG in the folder to 640px):
+4. Run this after adding art. It shrinks the images and makes the small thumbnails the grids use (keeps the site fast on phones):
    ```bash
-   sips -Z 640 ~/Documents/brawl-pets/docs/art/pets/*.png
+   bash ~/Documents/brawl-pets/shrink-art.sh
    ```
 5. Commit and push in GitHub Desktop. Pets without art show a silhouette until you add theirs.
 

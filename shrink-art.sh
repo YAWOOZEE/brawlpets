@@ -1,0 +1,19 @@
+#!/bin/bash
+# Run after dropping new art in docs/art (Mac only, uses the built-in sips tool):
+#   bash shrink-art.sh
+# - pets: full image max 640px, plus a 240px thumbnail in docs/art/pets/sm/ for the grids
+# - eggs: max 400px
+# Transparency is kept. Safe to run again; already-small images are left alone.
+set -e
+cd "$(dirname "$0")/docs/art"
+mkdir -p pets/sm
+for f in pets/*.png; do
+  [ -e "$f" ] || continue
+  sips -Z 640 "$f" >/dev/null
+  t="pets/sm/$(basename "$f")"
+  if [ ! -e "$t" ] || [ "$f" -nt "$t" ]; then sips -Z 240 "$f" --out "$t" >/dev/null; fi
+done
+# remove thumbnails whose full image is gone
+for t in pets/sm/*.png; do [ -e "$t" ] && [ ! -e "pets/$(basename "$t")" ] && rm "$t"; done
+for f in eggs/*.png; do [ -e "$f" ] && sips -Z 400 "$f" >/dev/null; done
+echo "Done: $(ls pets/*.png 2>/dev/null | wc -l | tr -d ' ') pet images, $(du -sh pets | cut -f1) total"

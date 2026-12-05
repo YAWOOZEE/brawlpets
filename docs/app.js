@@ -50,7 +50,8 @@ const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 
 // ---------------------------------------------------------------- pet stage (art on a pedestal)
 const SIL = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 30 L22 10 L40 22 Z M73 30 L78 10 L60 22 Z"/><circle cx="50" cy="38" r="25"/><ellipse cx="50" cy="72" rx="22" ry="19"/><ellipse cx="38" cy="91" rx="8" ry="5"/><ellipse cx="62" cy="91" rx="8" ry="5"/></svg>`;
 function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
-  const src = `art/pets/${encodeURIComponent(pet.id)}.png`;
+  const full = `art/pets/${encodeURIComponent(pet.id)}.png`;
+  const src = size === 'sm' ? `art/pets/sm/${encodeURIComponent(pet.id)}.png` : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
   const spk = pet.finish === 'Shiny' || pet.finish === 'Golden' || pet.size === 'Titanic'
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
@@ -58,9 +59,18 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
   return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
     <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>
-      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="this.closest('.petimg').classList.add('missing')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div></div>${spk}</div>
+      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div></div>${spk}</div>
     </div>${pet.size === 'Titanic' ? '<div class="crown">👑</div>' : ''}</div>`;
 }
+// missing thumbnail -> try the full image -> silhouette
+window.petImgErr = (img, full) => {
+  const st = img.closest('.pstage');
+  if (!img.src.endsWith(full) && img.dataset.tried !== '1') {
+    img.dataset.tried = '1';
+    st.querySelectorAll('.petimg img').forEach(i => { i.src = full; });
+    st.style.setProperty('--mask', `url('${full}')`);
+  } else img.closest('.petimg').classList.add('missing');
+};
 // tilt + parallax: hover on desktop, drag on phone (only stages marked tiltable, so grids still scroll)
 function setTilt(st, x, y) { st.style.setProperty('--ry', (x * 22).toFixed(1) + 'deg'); st.style.setProperty('--rx', (-y * 16).toFixed(1) + 'deg'); st.style.setProperty('--px', (x * 10).toFixed(1) + 'px'); st.style.setProperty('--py', (y * 6).toFixed(1) + 'px'); }
 function rel(st, e) { const r = st.getBoundingClientRect(); return [Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)), Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1))]; }

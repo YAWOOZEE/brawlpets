@@ -2,3 +2,5 @@
 __pycache__/
 *.tmp
 .claude/
+# iCloud/Finder duplicate copies
+* 2.png

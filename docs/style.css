@@ -254,6 +254,9 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .sm .spks i { width: 8px; height: 8px; }
 .s-Huge .bob { left: -6%; right: -6%; height: 104%; }
 .s-Titanic .bob { left: -16%; right: -16%; height: 120%; }
+/* in small grid cards the art fills the cell edge to edge, so grow less and stay inside the card */
+.pstage.sm.s-Huge .bob { left: 0; right: 0; height: 96%; }
+.pstage.sm.s-Titanic .bob { left: -5%; right: -5%; height: 104%; }
 .s-Huge .aura, .s-Titanic .aura { width: 92%; height: 42%; left: 4%; bottom: 4%; border-radius: 50%;
   background: radial-gradient(ellipse, color-mix(in srgb, var(--tc) 55%, transparent) 0%, transparent 70%); animation: pulse 2.2s ease-in-out infinite; }
 .s-Titanic .aura { width: 130%; height: 80%; left: -15%; bottom: 0; background: radial-gradient(ellipse, rgba(255, 201, 60, .55) 0%, rgba(255, 42, 106, .25) 40%, transparent 70%); }

@@ -78,6 +78,7 @@ python3 engine/simulate.py
 - **Art:** see `PET_PROMPTS.md`.
   - Pet images: `docs/art/pets/<id>.png` (transparent PNG, e.g. `docs/art/pets/stu-cheetah.png`).
   - Egg images: `docs/art/eggs/<tier>.png` (`common`, `rare`, `epic`, `mythic`, `legendary`).
+  - After adding art, run `bash shrink-art.sh`: it caps pets at 640px, eggs at 400px, and makes 240px thumbnails in `docs/art/pets/sm/` for the grids.
   - Missing images show a silhouette (pets) or a drawn egg, so the site never breaks.
 
 ### Commands
