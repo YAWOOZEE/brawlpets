@@ -7,11 +7,11 @@
 1. For every image, paste the **master style** first, then the pet's line.
 2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).
 3. Save it with the **exact filename** shown, into the folder shown:
-   - pets: `brawl-pets/docs/art/pets/`
-   - eggs: `brawl-pets/docs/art/eggs/`
+   - pets: `brawlpets/docs/art/pets/`
+   - eggs: `brawlpets/docs/art/eggs/`
 4. Run this after adding art. It shrinks the images and makes the small thumbnails the grids use (keeps the site fast on phones):
    ```bash
-   bash ~/Documents/brawl-pets/shrink-art.sh
+   bash ~/Documents/brawl-pets/brawlpets/shrink-art.sh
    ```
 5. Commit and push in GitHub Desktop. Pets without art show a silhouette until you add theirs.
 
