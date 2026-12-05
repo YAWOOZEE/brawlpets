@@ -15,7 +15,7 @@ import argparse, datetime as dt, hashlib, json, os, random, re, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 CONFIG = os.path.join(DOCS, "config.json")
-POOLS = os.path.join(DOCS, "pools.json")
+POOLS = os.path.join(DOCS, "roster.json")
 LEDGER = os.path.join(DOCS, "state", "games.json")
 STATE = os.path.join(DOCS, "state", "game.json")
 
@@ -279,15 +279,13 @@ def recent_keys(bosses, cfg):
 
 # ---------------------------------------------------------------- eggs / pets
 
-def roll_pet(cfg, pools, egg_id, tag, tier):
+def roll_pet(cfg, roster, egg_id, tag, tier):
+    """Egg tier sets the artist chance and the variant boost; the pet is picked evenly from that half of the roster."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
     boost = e["boostByTier"][tier]
-    if rng.random() < e["artistChanceByTier"][tier]:
-        kind, base = "artist", rng.choice(pools["artists"])["key"]
-    else:
-        kind, base = "brawler", rng.choice(pools["brawlers"])["id"]
-    animal = rng.choice(pools["animals"])["key"]
+    kind = "artist" if rng.random() < e["artistChanceByTier"][tier] else "brawler"
+    pet = rng.choice([p for p in roster["pets"] if p["kind"] == kind])
     def pick(table):
         r, acc = rng.random(), 0.0
         for name, p in table.items():
@@ -297,7 +295,7 @@ def roll_pet(cfg, pools, egg_id, tag, tier):
         return None
     finish = pick(e["finishes"])
     size = pick(e["sizes"])
-    return {"kind": kind, "base": base, "animal": animal, "finish": finish, "size": size}
+    return {"kind": kind, "id": pet["id"], "finish": finish, "size": size}
 
 
 def drop_eggs(state, boss, cfg, pools):

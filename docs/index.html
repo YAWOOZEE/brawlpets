@@ -5,11 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#120f24">
 <title>Brawl Pets</title>
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://cdn.brawlify.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=1">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -20,7 +19,7 @@
 <main>
   <section id="v-boss" class="view">
     <div class="arena">
-      <canvas id="arena"></canvas>
+      <div class="floor"></div><div id="bossrow" class="bossrow"></div><div id="allyrow" class="allyrow"></div>
       <div class="hud">
         <div class="bossline"><span id="b-tier" class="tier"></span><span id="b-type" class="btype"></span><span id="b-timer" class="timer"></span></div>
         <div id="b-name" class="bname"></div>
@@ -52,6 +51,6 @@
 
 <div id="modal" class="modal" hidden></div>
 <div id="loading" class="loading">Loading the arena…</div>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

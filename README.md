@@ -1,6 +1,6 @@
 # Brawl Pets
 
-A co-op 3D pet-hatching boss game, powered by our real Brawl Stars ranked games.
+A co-op pet-hatching boss game, powered by our real Brawl Stars ranked games.
 
 - **Live site:** https://yawoozee.github.io/brawl-pets/
 - **Game data:** read from the stats site's public `battles.json`. This site never calls the Brawl Stars API.
@@ -10,7 +10,7 @@ A co-op 3D pet-hatching boss game, powered by our real Brawl Stars ranked games.
 1. Every 15 minutes, `.github/workflows/update.yml` runs `engine/engine.py`.
 2. The engine copies any new games into `docs/state/games.json`. That's our own permanent copy, so stats-site resets don't matter.
 3. It then advances the boss chain and writes `docs/state/game.json`. That file holds every boss, every hit and every egg, including what's inside each egg.
-4. The site (`docs/`) is static three.js.
+4. The site (`docs/`) is plain static HTML/CSS/JS. Pets are AI-generated images shown on a 3D-feeling pedestal (tilt, bob, shadow). Bosses use Brawlify portraits.
    - Each device remembers the last game it showed, so it can replay new games as attacks.
    - It also remembers which player you are and which eggs you've opened.
 
@@ -58,10 +58,13 @@ python3 engine/simulate.py
 
 - **Both of you get every egg,** but each egg holds a different pet for each player.
 - **Egg tier = boss tier.** Pets are rolled when the egg drops and saved, so changing the config later never changes them.
-- **Pet types:**
-  - Brawler half + animal half.
-  - Artist half + animal half: 10% from Common eggs, rising to 30% from Legendary.
-- **Variants:**
+- **Pet types:** a fixed roster in `docs/roster.json` (126 pets).
+  - 66 brawler × animal hybrids.
+  - 60 artist pets, 2 per artist: 10% chance from Common eggs, rising to 30% from Legendary. Each artist pet plays that artist's SoundCloud embed.
+  - Within its half, the pet is picked evenly.
+- **Variants** (drawn in code over the same image, no extra art):
+  - Shiny: color shift + sparkles. Rainbow: hue cycle. Golden: gold tint + sparkles. Shadow: dark with a glowing rim. Glitch: chromatic split + scanlines.
+  - Huge: bigger with an aura. Titanic: biggest, gold pedestal, aura and crown.
   - Finishes, at most one per pet: Shiny 13%, Rainbow 9%, Golden 8%, Shadow 8%, Glitch 6%.
   - Sizes, at most one per pet: Huge 8%, Titanic 2%.
   - All variant odds are multiplied by 1.0 / 1.1 / 1.25 / 1.4 / 1.6 for Common through Legendary eggs.
@@ -71,13 +74,11 @@ python3 engine/simulate.py
 ## Editing
 
 - **`docs/config.json`:** every number above (odds, HP, timer, boss mix, damage). Each value has a `_...Help` note next to it.
-- **`engine/make_pools.py`:**
-  - Brawler looks: colors, hats/hair, outfit, held item.
-  - Animals.
-  - Artist looks: hair, colors, chest symbol, accessories. Never faces.
-  - Song links: official SoundCloud pages or tracks. Swap any `song` for a track URL you like. Diamond has none yet.
-  - Rerun `python3 engine/make_pools.py` after editing.
-- **Parts:** the available hats, hair, outfit pieces and items are in `docs/models.js` (the `P` table).
+- **`engine/make_roster.py`:** the pet roster (brawler + animal + look, artist looks and animals), song links, and the image prompts. Rerun `python3 engine/make_roster.py` after editing; it rewrites `docs/roster.json` and `PET_PROMPTS.md`. Don't rename pets that have already dropped.
+- **Art:** see `PET_PROMPTS.md`.
+  - Pet images: `docs/art/pets/<id>.png` (transparent PNG, e.g. `docs/art/pets/stu-cheetah.png`).
+  - Egg images: `docs/art/eggs/<tier>.png` (`common`, `rare`, `epic`, `mythic`, `legendary`).
+  - Missing images show a silhouette (pets) or a drawn egg, so the site never breaks.
 
 ### Commands
 

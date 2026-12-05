@@ -33,9 +33,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
 @keyframes pop { 50% { transform: scale(1.15); } }
 
 /* arena */
-.arena { position: relative; height: min(58vh, 520px); min-height: 360px; overflow: hidden;
+.arena { position: relative; height: min(64vh, 560px); min-height: 430px; overflow: hidden;
   background: radial-gradient(90% 70% at 50% 75%, #3a2f7a 0%, #1d1840 60%, #120f24 100%); }
-.arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .hud { position: absolute; left: 10px; right: 10px; top: 10px; pointer-events: none; }
 .bossline { display: flex; gap: 6px; align-items: center; }
 .tier { background: var(--tc, #888); color: #15131c; border-radius: 8px; padding: 2px 8px; font-size: 14px; }
@@ -107,8 +106,6 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
 /* eggs */
 .eggs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .eggcard { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.eggicon { width: 52px; height: 66px; border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%; background: radial-gradient(circle at 35% 30%, #fff8, transparent 35%), var(--tc);
-  box-shadow: inset -6px -8px 0 rgba(0, 0, 0, .18), 0 0 18px var(--tc); animation: wob 2.4s ease-in-out infinite; }
 @keyframes wob { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(8deg); } 95% { transform: rotate(-4deg); } }
 .eggcard small { color: var(--muted); font-size: 11.5px; }
 .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
@@ -132,8 +129,6 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
   text-align: center; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
 .pcard.artist { border-color: #a06bff; background: linear-gradient(180deg, #33215e, var(--bg2)); }
 .pcard.Titanic, .pcard.Huge { box-shadow: 0 0 0 1px var(--gold) inset; }
-.pcard img.th { width: 92px; height: 92px; object-fit: contain; }
-.pcard .ph { width: 92px; height: 92px; display: grid; place-items: center; color: var(--muted); }
 .pcard b { font-size: 12px; line-height: 1.15; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; }
 .pcard small { font-size: 10.5px; color: var(--muted); }
 .tags { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; margin-top: 3px; }
@@ -144,14 +139,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
 .tag.Huge { background: #ff8a2e; color: #2a1200; } .tag.Titanic { background: #ff2a6a; color: #fff; }
 .tag.artist { background: #a06bff; color: #fff; }
 .tierdot { position: absolute; top: 6px; left: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 6px var(--tc); }
-.mystery .ph { font-size: 40px; }
-.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
 .ix { position: relative; background: var(--panel); border-radius: 10px; padding: 3px; text-align: center; font-size: 9.5px; color: var(--muted); }
-.ix img { width: 44px; height: 44px; object-fit: contain; }
-.ix.no img { filter: brightness(0) opacity(.35); }
 .ix.yes { color: var(--text); box-shadow: 0 0 0 1px #6b5fd0 inset; }
-.ix .an { height: 44px; display: grid; place-items: center; font-size: 26px; }
-.ix.no .an { filter: grayscale(1) opacity(.3); }
 .ix span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-size: 17px; color: var(--muted); }
 
@@ -161,8 +150,6 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   border-radius: 22px; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); position: relative; }
 @media (max-width: 520px) { .modal { align-items: flex-end; } .sheet { border-radius: 22px 22px 0 0; } }
 .x { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .1); font-size: 18px; z-index: 3; }
-.viewer { position: relative; height: 300px; margin: 0 -14px; }
-.viewer canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .vname { text-align: center; font-family: "Lilita One"; font-size: 28px; margin: 4px 0 0; }
 .vsub { text-align: center; color: var(--muted); font-size: 13.5px; }
 .vrows { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -173,7 +160,6 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .playbtn { width: 100%; border: 0; border-radius: 14px; padding: 12px; background: linear-gradient(90deg, #ff5500, #ff8a2e); color: #fff; font-family: "Lilita One"; font-size: 18px; }
 .hatch { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: radial-gradient(70% 55% at 50% 45%, var(--hc, #4a3aa0) 0%, #120f24 75%), #120f24; overflow: hidden; }
-.hatch canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rays { position: absolute; left: 50%; top: 45%; width: 200vmax; height: 200vmax; transform: translate(-50%, -50%); opacity: 0; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .13) 0 8deg, transparent 8deg 22deg); animation: spin 12s linear infinite; transition: opacity .6s; }
 .hatch.open .rays { opacity: 1; }
@@ -206,3 +192,127 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .pick .two button { border: 2px solid var(--pc); background: var(--bg2); border-radius: 16px; padding: 16px 8px; font-family: "Lilita One"; font-size: 20px; color: var(--pc); }
 .welcome p { color: var(--muted); }
 .welcome .stats { margin: 12px 0; }
+
+/* ================================================================ pet stage: art on a pedestal */
+.pstage { --w: 150px; --rx: 0deg; --ry: 0deg; --px: 0px; --py: 0px; position: relative; width: var(--w); height: calc(var(--w) * 1.12);
+  margin: 0 auto; perspective: 700px; user-select: none; -webkit-user-select: none; }
+.pstage.sm { --w: 96px; } .pstage.lg { --w: min(300px, 72vw); }
+.pstage.tiltable { touch-action: none; cursor: grab; }
+.pstage .tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s cubic-bezier(.2, .9, .3, 1.3); }
+.pstage.tilting .tilt { transition: transform .08s linear; }
+.ped { position: absolute; left: 16%; right: 16%; bottom: 3%; height: 15%; border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 45%, #2a2357) 0%, #1a1534 100%);
+  box-shadow: 0 6px 0 #110d24, 0 10px 18px rgba(0, 0, 0, .5); transform: translateZ(0); }
+.ped::before { content: ""; position: absolute; left: 0; right: 0; top: -22%; height: 70%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--tc) 60%, #fff) 0%, color-mix(in srgb, var(--tc) 50%, #3a3170) 55%, #2a2357 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25), 0 0 14px color-mix(in srgb, var(--tc) 55%, transparent); }
+.ped i { position: absolute; left: 10%; right: 10%; top: -12%; height: 40%; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
+.pshadow { position: absolute; left: 30%; right: 30%; bottom: 12.5%; height: 6%; border-radius: 50%; background: rgba(0, 0, 0, .45); filter: blur(3px);
+  transform: translateZ(1px); animation: shad 3.2s ease-in-out infinite; animation-delay: var(--bd); }
+.bob { position: absolute; left: 7%; right: 7%; bottom: 10%; height: 86%; transform: translateZ(36px) translate(var(--px), var(--py));
+  animation: bob 3.2s ease-in-out infinite; animation-delay: var(--bd); transform-origin: 50% 100%; }
+@keyframes bob { 0%, 100% { translate: 0 0; scale: 1 1; } 50% { translate: 0 -5%; scale: 1.015 .985; } }
+@keyframes shad { 0%, 100% { transform: translateZ(1px) scale(1); opacity: .9; } 50% { transform: translateZ(1px) scale(.82); opacity: .6; } }
+.petimg { position: absolute; inset: 0; }
+.petimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+.petimg .sil { display: none; position: absolute; inset: 6% 8% 0; }
+.petimg .sil svg { width: 100%; height: 100%; fill: #0c0a1c; filter: drop-shadow(0 0 1px color-mix(in srgb, var(--tc) 70%, #fff)) drop-shadow(0 0 8px color-mix(in srgb, var(--tc) 40%, transparent)); }
+.petimg.missing img { display: none; } .petimg.missing .sil { display: block; }
+.shine { position: absolute; inset: 0; pointer-events: none; display: none; -webkit-mask: var(--mask) 50% 100% / contain no-repeat; mask: var(--mask) 50% 100% / contain no-repeat;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .75) 48%, transparent 60%) 0 0 / 300% 100%; animation: sweep 2.8s ease-in-out infinite; }
+.petimg.missing .shine { display: none !important; }
+@keyframes sweep { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+.aura { position: absolute; left: 50%; bottom: 8%; width: 0; height: 0; pointer-events: none; }
+
+/* variants */
+.v-Shiny .petimg img.main { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.35) brightness(1.08) hue-rotate(-12deg); }
+.v-Shiny .shine, .v-Golden .shine { display: block; }
+.v-Golden .petimg img.main { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) sepia(.9) saturate(2.6) hue-rotate(-8deg) brightness(1.08) contrast(1.05); }
+.v-Golden .shine { background-image: linear-gradient(115deg, transparent 35%, rgba(255, 240, 180, .9) 48%, transparent 60%); }
+.v-Rainbow .petimg img.main { animation: hue 3s linear infinite; }
+@keyframes hue { from { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.6) hue-rotate(0deg); } to { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.6) hue-rotate(360deg); } }
+.v-Shadow .petimg img.main { filter: brightness(.5) saturate(.7) contrast(1.2) drop-shadow(0 0 6px #8a4dff) drop-shadow(0 0 14px #5a1dff); }
+.v-Shadow .ped::before { background: radial-gradient(ellipse at 50% 40%, #8a4dff 0%, #2a1458 60%, #140a2a 100%); }
+.v-Glitch .petimg img.gl-r, .v-Glitch .petimg img.gl-c { opacity: .75; mix-blend-mode: screen; animation: glr 1.6s steps(1) infinite; }
+.v-Glitch .petimg img.gl-r { filter: sepia(1) saturate(8) hue-rotate(-40deg) brightness(.9); }
+.v-Glitch .petimg img.gl-c { filter: sepia(1) saturate(8) hue-rotate(140deg) brightness(.9); animation-name: glc; }
+.v-Glitch .petimg.missing img { display: none; }
+.v-Glitch .petimg img.main { animation: gjit 1.6s steps(1) infinite; }
+@keyframes glr { 0%, 100% { transform: translate(-3px, 0); clip-path: inset(0 0 0 0); } 20% { transform: translate(-7px, 1px); clip-path: inset(20% 0 55% 0); } 40% { transform: translate(-2px, 0); clip-path: inset(0 0 0 0); } 62% { transform: translate(-9px, -1px); clip-path: inset(60% 0 10% 0); } 64% { transform: translate(-3px, 0); clip-path: inset(0 0 0 0); } }
+@keyframes glc { 0%, 100% { transform: translate(3px, 0); clip-path: inset(0 0 0 0); } 20% { transform: translate(8px, -1px); clip-path: inset(40% 0 30% 0); } 40% { transform: translate(2px, 0); clip-path: inset(0 0 0 0); } 62% { transform: translate(6px, 1px); clip-path: inset(5% 0 70% 0); } 64% { transform: translate(3px, 0); clip-path: inset(0 0 0 0); } }
+@keyframes gjit { 0%, 100% { transform: none; } 20% { transform: translateX(2px) skewX(-4deg); } 22% { transform: none; } 62% { transform: translateX(-3px); } 64% { transform: none; } }
+.v-Glitch::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; opacity: .35;
+  background: repeating-linear-gradient(0deg, rgba(0, 255, 213, .25) 0 2px, transparent 2px 5px); animation: scan 4s linear infinite; }
+@keyframes scan { from { background-position: 0 0; } to { background-position: 0 60px; } }
+.spks { position: absolute; inset: 0; pointer-events: none; }
+.spks i { position: absolute; left: var(--x); top: var(--y); width: 12px; height: 12px; scale: var(--s); opacity: 0;
+  background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 3px #fff); animation: spk 2.4s ease-in-out infinite; animation-delay: var(--d); }
+.v-Golden .spks i { background: #ffe9a0; filter: drop-shadow(0 0 3px #ffc93c); }
+@keyframes spk { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+.sm .spks i { width: 8px; height: 8px; }
+.s-Huge .bob { left: -6%; right: -6%; height: 104%; }
+.s-Titanic .bob { left: -16%; right: -16%; height: 120%; }
+.s-Huge .aura, .s-Titanic .aura { width: 92%; height: 42%; left: 4%; bottom: 4%; border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--tc) 55%, transparent) 0%, transparent 70%); animation: pulse 2.2s ease-in-out infinite; }
+.s-Titanic .aura { width: 130%; height: 80%; left: -15%; bottom: 0; background: radial-gradient(ellipse, rgba(255, 201, 60, .55) 0%, rgba(255, 42, 106, .25) 40%, transparent 70%); }
+.s-Titanic .ped::before { background: radial-gradient(ellipse at 50% 40%, #fff3c0 0%, #ffc93c 45%, #a0641a 100%); }
+@keyframes pulse { 0%, 100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+.crown { position: absolute; top: -4%; right: 4%; font-size: calc(var(--w) * .16); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); animation: bob 2s ease-in-out infinite; }
+
+/* eggs (art or CSS fallback) */
+.eggart { --glow: 0; position: relative; width: 64px; height: 80px; margin: 0 auto; }
+.eggart img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)) drop-shadow(0 0 calc(4px + var(--glow) * 30px) var(--tc)); }
+.eggart .eggcss { display: none; position: absolute; inset: 0; border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .7), transparent 30%), radial-gradient(circle at 70% 65%, rgba(255, 255, 255, .25) 0 10%, transparent 11%), radial-gradient(circle at 30% 70%, rgba(255, 255, 255, .25) 0 7%, transparent 8%), var(--tc);
+  box-shadow: inset -8px -10px 0 rgba(0, 0, 0, .18), 0 0 calc(10px + var(--glow) * 40px) var(--tc); }
+.eggart.missing img { display: none; } .eggart.missing .eggcss { display: block; }
+.eggart.wob { animation: wob 2.4s ease-in-out infinite; }
+.eggart.big { width: min(200px, 52vw); height: min(250px, 65vw); }
+.eggdrop { position: absolute; left: 0; right: 0; top: 30%; display: flex; justify-content: center; gap: 14px; }
+.eggdrop .eggart { width: 70px; height: 88px; }
+
+/* arena (DOM) */
+.floor { position: absolute; left: -10%; right: -10%; bottom: -8%; height: 52%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #4a3f96 0%, #2d2566 45%, transparent 70%); }
+.bossrow { position: absolute; left: 0; right: 0; top: 108px; display: flex; justify-content: center; align-items: flex-end; gap: 0; transform-origin: 50% 90%; }
+.bport { position: relative; width: min(190px, 48vw); animation: idle 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.7s); }
+.bossrow.team .bport { width: min(124px, 31vw); margin: 0 -6px; }
+.bossrow.team .bport:nth-child(2) { width: min(140px, 35vw); z-index: 1; }
+.bport img { position: relative; z-index: 2; display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 22%;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); }
+.bglow { position: absolute; inset: 6%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--tc) 70%, transparent), transparent 68%); animation: pulse 2s ease-in-out infinite; }
+.bped { position: absolute; left: 12%; right: 12%; bottom: -8%; height: 16%; border-radius: 50%; z-index: 1;
+  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--tc) 55%, #fff) 0%, color-mix(in srgb, var(--tc) 45%, #2a2357) 55%, #1a1534 100%); box-shadow: 0 6px 0 #110d24, 0 0 22px color-mix(in srgb, var(--tc) 50%, transparent); }
+@keyframes idle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+.allyrow { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; gap: 18px; }
+.aport { position: relative; width: 74px; text-align: center; }
+.aport img { width: 64px; height: 64px; object-fit: contain; border-radius: 18px; background: rgba(0, 0, 0, .25); border: 3px solid var(--pc);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pc) 45%, transparent), 0 5px 0 rgba(0, 0, 0, .35); }
+.aport span { display: block; font-size: 11px; color: var(--pc); text-shadow: 0 1px 2px #000; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, var(--c) 60%, transparent 72%); box-shadow: 0 0 14px var(--c); }
+.shot.crit { width: 30px; height: 30px; margin: -15px 0 0 -15px; background: radial-gradient(circle, #fff 0 25%, #ffc93c 55%, transparent 72%); box-shadow: 0 0 24px #ffc93c; }
+.pt { position: absolute; left: 0; top: 0; width: 8px; height: 8px; margin: -4px; background: var(--c); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.arena .gamecard { bottom: 162px; }
+@media (max-height: 700px) { .arena .gamecard { bottom: 150px; } }
+
+/* cards, index, viewer, hatch */
+.pcard { padding: 4px 4px 8px; }
+.pcard .pstage { margin-top: 2px; }
+.pcard.f-Rainbow { border-color: transparent; background: linear-gradient(var(--bg2), var(--bg2)) padding-box, linear-gradient(90deg, #ff5d6c, #ffd34d, #5fe39a, #4dc3ff, #b57bff) border-box; border: 2px solid transparent; }
+.pcard.f-Golden { border-color: var(--gold); box-shadow: 0 0 12px rgba(255, 201, 60, .35); }
+.pcard.f-Shiny { border-color: #bfe8ff; box-shadow: 0 0 12px rgba(191, 232, 255, .35); }
+.pcard.f-Shadow { border-color: #7a4dff; box-shadow: 0 0 14px rgba(122, 77, 255, .45); }
+.pcard.f-Glitch { border-color: #00ffd5; box-shadow: -2px 0 0 #ff00aa, 2px 0 0 #00ffd5; }
+.pcard.Titanic { box-shadow: 0 0 0 2px var(--gold) inset, 0 0 18px rgba(255, 201, 60, .5); }
+.mystery .eggart { margin: 14px auto 8px; }
+.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.ix { background: var(--panel); border-radius: 12px; padding: 2px 2px 5px; text-align: center; font-size: 10px; color: var(--muted); }
+.ix .pstage { --w: 72px; }
+.ix.no .petimg img { filter: brightness(0) opacity(.55); }
+.ix.no .ped::before, .ix.no .ped { filter: grayscale(1) brightness(.6); }
+.ix span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viewer { padding: 18px 0 4px; }
+.hstage { position: absolute; left: 0; right: 0; top: 44%; transform: translateY(-50%); display: grid; place-items: center; z-index: 1; }
