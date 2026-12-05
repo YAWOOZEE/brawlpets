@@ -374,12 +374,34 @@ function musicHTML(pet) {
   if (!a.song) return `<div class="music"><a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://soundcloud.com/search?q=${encodeURIComponent(a.name)}">Find ${esc(a.name)} on SoundCloud ↗</a></div>`;
   return `<div class="music" data-song="${esc(a.song)}"><button class="playbtn">▶ Play ${esc(a.name)}</button></div>`;
 }
-function wireMusic(root) {
+// An artist's newest upload can be unplayable in embeds (preview-only releases), which stops auto_play cold.
+// SoundCloud's widget API lets us press play and skip ahead (up to 3 tracks) until something is actually playing.
+let scApi = null;
+const loadSC = () => scApi ||= new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js';
+  s.onload = () => res(window.SC); s.onerror = () => { scApi = null; rej(); }; document.head.appendChild(s);
+});
+function kickPlayer(iframe) {
+  loadSC().then(SC => {
+    const w = SC.Widget(iframe); let skips = 0, started = false;
+    w.bind(SC.Widget.Events.PLAY_PROGRESS, e => { if (e.currentPosition > 0) started = true; });   // once sound plays, leave it alone (so your own pause sticks)
+    const check = () => setTimeout(() => {
+      if (!iframe.isConnected || started) return;   // pet closed, or music is going
+      w.isPaused(paused => { if (paused && skips++ < 3) { w.next(); w.play(); check(); } });
+    }, 2500);
+    w.bind(SC.Widget.Events.READY, () => { w.play(); check(); });
+  }).catch(() => { });   // without the API the plain player still works
+}
+// autoplay: start the player right away (opening a pet is a tap, so browsers allow sound; if a phone still
+// blocks it, the SoundCloud player shows its own play button)
+function wireMusic(root, autoplay = false) {
   const m = $('.music[data-song]', root); if (!m) return;
-  $('.playbtn', m).onclick = () => {
+  const play = () => {
     const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.dataset.song)}&auto_play=true&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%23ff5500`;
     m.innerHTML = `<iframe allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
+    kickPlayer($('iframe', m));
   };
+  if (autoplay) play(); else $('.playbtn', m).onclick = play;
 }
 
 // ---------------------------------------------------------------- modal + viewer
@@ -403,7 +425,7 @@ function viewPet(egg, ownerTag) {
       <div><small>Owner</small>${esc(player(ownerTag)?.name)}</div>
       <div><small>From boss</small>#${b?.id} ${esc(b ? bossName(b) : '?')}</div>
       <div><small>${when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}</div>
-    </div><p class="note" style="text-align:center">Drag the pet to tilt it.</p>`, m => wireMusic(m));
+    </div><p class="note" style="text-align:center">Drag the pet to tilt it.</p>`, m => wireMusic(m, true));
 }
 
 // ---------------------------------------------------------------- hatching
