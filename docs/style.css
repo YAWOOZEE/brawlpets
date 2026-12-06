@@ -230,10 +230,31 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .v-Shiny .shine, .v-Golden .shine { display: block; }
 .v-Golden .petimg img.main { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) sepia(.9) saturate(2.6) hue-rotate(-8deg) brightness(1.08) contrast(1.05); }
 .v-Golden .shine { background-image: linear-gradient(115deg, transparent 35%, rgba(255, 240, 180, .9) 48%, transparent 60%); }
-.v-Rainbow .petimg img.main { animation: hue 3s linear infinite; }
-@keyframes hue { from { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.6) hue-rotate(0deg); } to { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.6) hue-rotate(360deg); } }
-.v-Shadow .petimg img.main { filter: brightness(.5) saturate(.7) contrast(1.2) drop-shadow(0 0 6px #8a4dff) drop-shadow(0 0 14px #5a1dff); }
-.v-Shadow .ped::before { background: radial-gradient(ellipse at 50% 40%, #8a4dff 0%, #2a1458 60%, #140a2a 100%); }
+/* Rainbow: hue-cycle the art, plus a rainbow layer in the pet's shape so white/black/gray pets get color too */
+.v-Rainbow .petimg img.main { animation: hue 4s linear infinite; }
+@keyframes hue { from { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.8) hue-rotate(0deg); } to { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.8) hue-rotate(360deg); } }
+.v-Rainbow .shine { display: block; opacity: .55; mix-blend-mode: hard-light;
+  background: linear-gradient(125deg, #ff4d6d 0%, #ffb23f 17%, #ffe94d 33%, #3fe38a 50%, #3fc4ff 67%, #8a5cff 83%, #ff4dd2 100%); animation: rbw 3s linear infinite; }
+@keyframes rbw { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+/* Shadow: cold void energy. Colors drained and tinted violet, a glowing rim, darkness rising from the feet,
+   dark flames behind and embers floating up */
+.v-Shadow .petimg img.main { animation: voidglow 2.6s ease-in-out infinite; animation-delay: var(--bd); }
+@keyframes voidglow {
+  0%, 100% { filter: contrast(1.2) brightness(1.02) drop-shadow(0 0 1.5px #e0c8ff) drop-shadow(0 0 8px #8a4dff); }
+  50% { filter: contrast(1.2) brightness(1.08) drop-shadow(0 0 2.5px #f0e0ff) drop-shadow(0 0 16px #a05cff); } }
+.v-Shadow .shine { display: block; mix-blend-mode: color; opacity: .85; animation: voidrise 3.2s ease-in-out infinite; animation-delay: var(--bd);
+  background: linear-gradient(0deg, #3d10b0 0%, #7a3dff 40%, #b48cff 75%, #7fd6ff 100%) 0 0 / 100% 180%; }
+@keyframes voidrise { 0%, 100% { background-position: 0 100%; } 50% { background-position: 0 30%; } }
+.pstage.v-Shadow::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 10%; height: 82%; pointer-events: none; border-radius: 45% 45% 40% 40%;
+  background: radial-gradient(ellipse at 50% 85%, rgba(150, 90, 255, .6) 0%, rgba(70, 25, 170, .45) 35%, rgba(20, 5, 50, .3) 60%, transparent 72%);
+  filter: blur(6px); animation: voidflame 1.8s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes voidflame { from { transform: scale(.94, .9); opacity: .75; } to { transform: scale(1.04, 1.08); opacity: 1; } }
+.v-Shadow .ped::before { background: radial-gradient(ellipse at 50% 45%, #05010d 0%, #1a0a3d 45%, #6a3aff 80%, #b48cff 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .4), 0 0 18px rgba(138, 77, 255, .7); }
+.v-Shadow .spks i { width: 7px; height: 7px; clip-path: none; border-radius: 50%; background: #c9a6ff; top: auto; bottom: calc(var(--y) * .4);
+  filter: drop-shadow(0 0 4px #8a4dff) drop-shadow(0 0 2px #8a4dff); animation: ember 3s ease-out infinite; animation-delay: var(--d); }
+.sm.v-Shadow .spks i { width: 5px; height: 5px; }
+@keyframes ember { 0% { opacity: 0; transform: translateY(0) scale(.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(var(--w) * -.5)) translateX(6px) scale(1); } }
 .v-Glitch .petimg img.gl-r, .v-Glitch .petimg img.gl-c { opacity: .75; mix-blend-mode: screen; animation: glr 1.6s steps(1) infinite; }
 .v-Glitch .petimg img.gl-r { filter: sepia(1) saturate(8) hue-rotate(-40deg) brightness(.9); }
 .v-Glitch .petimg img.gl-c { filter: sepia(1) saturate(8) hue-rotate(140deg) brightness(.9); animation-name: glc; }

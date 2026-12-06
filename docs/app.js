@@ -149,7 +149,7 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
   const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
   const src = size === 'sm' ? artUrl(`art/pets/sm/${encodeURIComponent(pet.id)}.png`) : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
-  const spk = pet.finish === 'Shiny' || pet.finish === 'Golden' || pet.size === 'Titanic'
+  const spk = pet.finish === 'Shiny' || pet.finish === 'Golden' || pet.finish === 'Shadow' || pet.size === 'Titanic'
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : ''].join(' ');
   return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
