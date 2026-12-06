@@ -134,6 +134,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
 .tags { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; margin-top: 3px; }
 .tag { font-size: 10px; border-radius: 6px; padding: 1px 5px; background: rgba(255, 255, 255, .1); }
 .tag.Aqua { background: linear-gradient(90deg, #8ff7ff, #22c3e0, #0a6fb0); color: #fff; } .tag.Electric { background: linear-gradient(90deg, #fff, #8fe3ff, #3fa9ff); color: #0a2a6e; }
+.tag.Meteor { background: linear-gradient(90deg, #ffe066, #ff8a1c, #d4260f); color: #2a0600; box-shadow: 0 0 6px rgba(255, 110, 20, .8); }
+.tag.Toxic { background: linear-gradient(90deg, #e8ff5a, #7dff2a, #1fc93a); color: #0a2a0c; box-shadow: 0 0 6px rgba(130, 255, 40, .8); }
 .tag.Frost { background: linear-gradient(90deg, #e9fbff, #9fe0ff); color: #12406e; } .tag.Cosmic { background: linear-gradient(90deg, #3b2a9e, #7b5cff, #c05cff); color: #fff; }
 .tag.Rainbow { background: linear-gradient(90deg, #ff5d6c, #ffd34d, #5fe39a, #4dc3ff, #b57bff); color: #111; }
 .tag.Shadow { background: #2a1a4a; color: #c9b0ff; border: 1px solid #6a3aff; } .tag.Glitch { background: #00ffd5; color: #ff00aa; }
@@ -230,7 +232,8 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 /* Frost + Cosmic: a tint layer cut to the pet's shape keeps the art's own shading, and the effects live in 3D around the pet:
    layers behind (.fxb) and in front (.fxf) of it, so tilting the pet shows real depth */
 .v-Frost .petimg::before, .v-Cosmic .petimg::before, .v-Cosmic .petimg::after, .v-Aqua .petimg::before, .v-Aqua .petimg::after,
-.v-Electric .petimg::before, .v-Electric .petimg::after {
+.v-Electric .petimg::before, .v-Electric .petimg::after,
+.v-Meteor .petimg::before, .v-Meteor .petimg::after, .v-Toxic .petimg::before, .v-Toxic .petimg::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; -webkit-mask: var(--mask) 50% 100% / contain no-repeat; mask: var(--mask) 50% 100% / contain no-repeat; }
 .petimg.missing::before, .petimg.missing::after { display: none; }
 .fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
@@ -320,6 +323,81 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   filter: drop-shadow(0 0 1.5px #9fe6ff) drop-shadow(0 0 4px #3fa9ff); }
 .v-Electric .fxf i { width: calc(var(--w) * .17); height: calc(var(--w) * .5); }
 @keyframes zap { 0%, 100% { opacity: 0; } 4% { opacity: 1; } 7% { opacity: .2; } 9% { opacity: 1; } 13% { opacity: 0; } }
+
+/* Meteor (very rare): a molten, burning pet. Heat waves rise through it, fire flickers behind it, fireballs streak down past it
+   (behind and in front), embers float up and the cracked lava pedestal sends out impact shockwaves */
+.v-Meteor .petimg img.main { animation: molten 1.6s ease-in-out infinite alternate; animation-delay: var(--bd); }
+@keyframes molten {
+  from { filter: contrast(1.15) saturate(1.15) brightness(1.02) drop-shadow(0 0 1.5px #ffe3a0) drop-shadow(0 0 8px rgba(255, 110, 20, .8)); }
+  to { filter: contrast(1.2) saturate(1.25) brightness(1.1) drop-shadow(0 0 2.5px #fff0c8) drop-shadow(0 0 16px rgba(255, 70, 10, .95)); } }
+.v-Meteor .petimg::before { mix-blend-mode: color; opacity: .6; background: linear-gradient(180deg, #ffe066 0%, #ff8a1c 45%, #d4260f 80%, #5a0a00 100%); }
+.v-Meteor .petimg::after { z-index: 2; mix-blend-mode: screen; animation: heat 2.2s linear infinite;
+  background: linear-gradient(0deg, transparent 0%, rgba(255, 90, 0, 0) 30%, rgba(255, 150, 40, .75) 42%, rgba(255, 230, 140, .9) 47%, rgba(255, 120, 20, .6) 52%, transparent 64%) 0 0 / 100% 260%; }
+@keyframes heat { from { background-position: 0 0%; } to { background-position: 0 100%; } }
+.pstage.v-Meteor::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 10%; height: 80%; pointer-events: none; border-radius: 45% 45% 40% 40%;
+  background: radial-gradient(ellipse at 50% 88%, rgba(255, 200, 80, .75) 0%, rgba(255, 90, 20, .55) 30%, rgba(180, 20, 0, .3) 55%, transparent 72%);
+  filter: blur(7px); animation: fireflick .35s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes fireflick { from { transform: scale(.96, .92) skewX(-2deg); opacity: .8; } to { transform: scale(1.03, 1.06) skewX(2deg); opacity: 1; } }
+.v-Meteor .ped { background: linear-gradient(180deg, #3a1a10 0%, #140806 100%); }
+.v-Meteor .ped::before { background: radial-gradient(ellipse at 50% 42%, #fff1b0 0%, #ff9a1c 18%, #d4320f 38%, #3a1208 62%, #1a0804 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .45), 0 0 18px rgba(255, 90, 20, .85); animation: lavaglow 1.4s ease-in-out infinite alternate; }
+@keyframes lavaglow { from { filter: brightness(.9); } to { filter: brightness(1.25); } }
+.shock { position: absolute; left: 20%; right: 20%; bottom: 10.5%; height: 8%; border-radius: 50%; pointer-events: none; transform: translateZ(2px);
+  border: 2px solid rgba(255, 190, 90, .95); box-shadow: 0 0 10px rgba(255, 110, 20, .9), inset 0 0 8px rgba(255, 110, 20, .7); opacity: 0;
+  animation: shock 2.6s ease-out infinite; animation-delay: var(--bd); }
+.shock.s2 { animation-delay: calc(var(--bd) + .25s); border-width: 1px; }
+@keyframes shock { 0% { opacity: 0; transform: translateZ(2px) scale(.3); } 6% { opacity: 1; } 45% { opacity: 0; transform: translateZ(2px) scale(1.45); } 100% { opacity: 0; transform: translateZ(2px) scale(1.45); } }
+.v-Meteor .fx i.mt { width: calc(var(--w) * .42); height: calc(var(--w) * .045); margin: calc(var(--w) * -.0225) 0 0 calc(var(--w) * -.21); border-radius: 999px; opacity: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(160, 30, 0, .35) 30%, rgba(255, 90, 20, .8) 70%, #ffd36b 90%, #fff 97%, #fff 100%);
+  filter: drop-shadow(0 0 3px #ff8a1c) drop-shadow(0 0 8px rgba(255, 80, 10, .8)); scale: var(--s); animation: streak var(--t) linear infinite; animation-delay: var(--d); }
+.v-Meteor .fxf i.mt { height: calc(var(--w) * .065); filter: drop-shadow(0 0 4px #ff8a1c) drop-shadow(0 0 12px rgba(255, 80, 10, .9)) blur(.4px); }
+@keyframes streak { 0% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--w) * -.7)); } 5% { opacity: 1; }
+  30% { opacity: 1; } 38% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--w) * .45)); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--w) * .45)); } }
+.v-Meteor .fx i.em { width: calc(var(--w) * .025); height: calc(var(--w) * .025); border-radius: 50%; background: #ffd36b; opacity: 0; scale: var(--s);
+  box-shadow: 0 0 4px #ff8a1c, 0 0 8px rgba(255, 60, 0, .8); animation: emrise var(--t) ease-out infinite; animation-delay: var(--d); }
+@keyframes emrise { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 60% { transform: translate(calc(var(--w) * .04), calc(var(--w) * -.3)); background: #ff8a1c; }
+  100% { opacity: 0; transform: translate(calc(var(--w) * -.02), calc(var(--w) * -.55)) scale(.4); background: #c0200a; } }
+
+/* Toxic (rarest): radioactive neon-green pet with glowing slime dripping down it and a pulsing glow, a bubbling toxic puddle,
+   green fumes and radioactive sparks rising behind and in front */
+.v-Toxic .petimg img.main { animation: rad 1.8s ease-in-out infinite; animation-delay: var(--bd); }
+@keyframes rad {
+  0%, 100% { filter: contrast(1.15) saturate(1.1) drop-shadow(0 0 1.5px #eaffb0) drop-shadow(0 0 8px rgba(120, 255, 40, .75)); }
+  50% { filter: contrast(1.2) saturate(1.2) brightness(1.08) drop-shadow(0 0 3px #f4ffc8) drop-shadow(0 0 18px rgba(140, 255, 40, 1)); } }
+.v-Toxic .petimg::before { mix-blend-mode: color; opacity: .62; background: linear-gradient(180deg, #e8ff5a 0%, #7dff2a 40%, #1fc93a 75%, #0a5a24 100%); }
+.v-Toxic .petimg::after { z-index: 2; mix-blend-mode: screen; opacity: .9; animation: ooze 2.8s linear infinite;
+  background: radial-gradient(ellipse 2.5% 9% at 16% 50%, #d8ff7a 0 45%, rgba(140, 255, 40, .5) 70%, transparent 100%),
+    radial-gradient(ellipse 2% 7% at 34% 50%, #e6ff9a 0 45%, rgba(140, 255, 40, .5) 70%, transparent 100%),
+    radial-gradient(ellipse 2.5% 10% at 52% 50%, #d8ff7a 0 45%, rgba(140, 255, 40, .5) 70%, transparent 100%),
+    radial-gradient(ellipse 2% 8% at 68% 50%, #e6ff9a 0 45%, rgba(140, 255, 40, .5) 70%, transparent 100%),
+    radial-gradient(ellipse 2.5% 9% at 85% 50%, #d8ff7a 0 45%, rgba(140, 255, 40, .5) 70%, transparent 100%),
+    linear-gradient(0deg, transparent 0%, rgba(120, 255, 40, 0) 38%, rgba(150, 255, 60, .45) 47%, rgba(220, 255, 140, .6) 50%, rgba(150, 255, 60, .45) 53%, transparent 62%);
+  background-size: 100% 130%, 100% 110%, 100% 150%, 100% 120%, 100% 140%, 100% 300%; background-repeat: repeat-y; }
+@keyframes ooze { from { background-position: 0 -40%, 0 -10%, 0 -80%, 0 -55%, 0 -25%, 0 100%; } to { background-position: 0 90%, 0 100%, 0 70%, 0 65%, 0 115%, 0 0%; } }
+.pstage.v-Toxic::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 8%; height: 84%; pointer-events: none; border-radius: 45% 45% 40% 40%;
+  background: radial-gradient(ellipse at 50% 85%, rgba(170, 255, 60, .6) 0%, rgba(60, 220, 40, .35) 35%, rgba(10, 90, 20, .2) 58%, transparent 72%);
+  filter: blur(8px); animation: radglow 1.8s ease-in-out infinite; animation-delay: var(--bd); }
+@keyframes radglow { 0%, 100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+.v-Toxic .ped { background: linear-gradient(180deg, #1f3a12 0%, #0b1606 100%); }
+.v-Toxic .ped::before { background: radial-gradient(ellipse at 50% 42%, #f4ffb0 0%, #a8ff3a 22%, #3fd42a 48%, #145a1a 75%, #0a2a0c 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .4), 0 0 20px rgba(130, 255, 40, .85); }
+.pops { position: absolute; left: 14%; right: 14%; bottom: 9.5%; height: 9%; pointer-events: none; transform: translateZ(3px); }
+.pops i { position: absolute; left: var(--x); top: 0; width: calc(var(--w) * .065); height: calc(var(--w) * .065); border-radius: 50%; opacity: 0; scale: var(--s);
+  background: radial-gradient(circle at 35% 30%, #fff 0 12%, rgba(200, 255, 120, .5) 30%, rgba(90, 230, 40, .35) 70%); border: 1px solid #c8ff6a;
+  box-shadow: 0 0 6px rgba(140, 255, 40, .8); animation: pop var(--t) ease-in infinite; animation-delay: var(--d); }
+@keyframes pop { 0% { opacity: 0; transform: translateY(4px) scale(.2); } 20% { opacity: 1; } 75% { opacity: 1; transform: translateY(-2px) scale(1); }
+  82% { opacity: .9; transform: translateY(-3px) scale(1.35); border-width: 0; } 86%, 100% { opacity: 0; transform: translateY(-3px) scale(1.6); } }
+.v-Toxic .fx i.fm { width: calc(var(--w) * .26); height: calc(var(--w) * .26); border-radius: 50%; opacity: 0; scale: var(--s);
+  background: radial-gradient(circle, rgba(170, 255, 70, .8) 0%, rgba(80, 220, 40, .45) 45%, transparent 70%); filter: blur(2.5px);
+  animation: fume var(--t) ease-out infinite; animation-delay: var(--d); }
+.v-Toxic .fxf i.fm { filter: blur(5px); }
+@keyframes fume { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 20% { opacity: .9; } 60% { transform: translate(calc(var(--w) * .05), calc(var(--w) * -.32)) scale(1); opacity: .6; }
+  100% { opacity: 0; transform: translate(calc(var(--w) * -.03), calc(var(--w) * -.6)) scale(1.5); } }
+.v-Toxic .fx i.rs { width: calc(var(--w) * .022); height: calc(var(--w) * .022); border-radius: 50%; background: #eaffb0; opacity: 0; scale: var(--s);
+  box-shadow: 0 0 4px #9dff3a, 0 0 10px rgba(120, 255, 40, .9); animation: radrise var(--t) ease-out infinite; animation-delay: var(--d); }
+.v-Toxic .fxf i.rs { width: calc(var(--w) * .03); height: calc(var(--w) * .03); }
+@keyframes radrise { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 50% { transform: translate(calc(var(--w) * -.03), calc(var(--w) * -.28)); }
+  100% { opacity: 0; transform: translate(calc(var(--w) * .03), calc(var(--w) * -.6)) scale(.3); } }
 
 /* Rainbow: hue-cycle the art, plus a rainbow layer in the pet's shape so white/black/gray pets get color too */
 .v-Rainbow .petimg img.main { animation: hue 4s linear infinite; }
@@ -421,6 +499,8 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .pcard.f-Cosmic { border-color: #9a6bff; box-shadow: 0 0 14px rgba(154, 107, 255, .45); }
 .pcard.f-Aqua { border-color: #3fd8ee; box-shadow: 0 0 14px rgba(40, 200, 230, .45); }
 .pcard.f-Electric { border-color: #9fe6ff; box-shadow: 0 0 14px rgba(90, 190, 255, .6); }
+.pcard.f-Meteor { border-color: #ff8a1c; box-shadow: 0 0 16px rgba(255, 100, 20, .65), inset 0 0 12px rgba(255, 90, 20, .25); }
+.pcard.f-Toxic { border-color: #9dff3a; box-shadow: 0 0 16px rgba(130, 255, 40, .65), inset 0 0 12px rgba(130, 255, 40, .25); }
 .pcard.f-Frost { border-color: #bfeeff; box-shadow: 0 0 14px rgba(150, 220, 255, .45); }
 .pcard.f-Shadow { border-color: #7a4dff; box-shadow: 0 0 14px rgba(122, 77, 255, .45); }
 .pcard.f-Glitch { border-color: #00ffd5; box-shadow: -2px 0 0 #ff00aa, 2px 0 0 #00ffd5; }

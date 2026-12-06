@@ -69,7 +69,9 @@
       "Cosmic": 0.06,
       "Shadow": 0.06,
       "Electric": 0.045,
-      "Glitch": 0.045
+      "Glitch": 0.045,
+      "Meteor": 0.03,
+      "Toxic": 0.015
     },
     "_finishesHelp": "Chance of each finish per pet (at most one finish). The rest are Normal.",
     "sizes": {

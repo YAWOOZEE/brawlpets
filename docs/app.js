@@ -159,6 +159,12 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
   const few = size === 'sm' ? .5 : 1;
   // Aqua: bubbles rising from the pedestal; Electric: lightning bolts that flash around the pet
   const bubbles = n => [...Array(n)].map(() => `<i style="--x:${rnd(8, 88).toFixed(0)}%;--y:${rnd(62, 88).toFixed(0)}%;--d:${rnd(-5, 0).toFixed(2)}s;--s:${rnd(.5, 1.3).toFixed(2)};--t:${rnd(3.2, 5).toFixed(2)}s"></i>`).join('');
+  // Meteor: fireballs streaking down past the pet, embers rising; Toxic: fumes and radioactive sparks rising, bubbles popping in the puddle
+  const meteors = n => [...Array(n)].map(() => `<i class="mt" style="--x:${rnd(20, 80).toFixed(0)}%;--y:${rnd(0, 45).toFixed(0)}%;--d:${rnd(-4, 0).toFixed(2)}s;--t:${rnd(2.4, 3.8).toFixed(2)}s;--a:${rnd(118, 142).toFixed(0)}deg;--s:${rnd(.7, 1.15).toFixed(2)}"></i>`).join('');
+  const embers = n => [...Array(n)].map(() => `<i class="em" style="--x:${rnd(10, 88).toFixed(0)}%;--y:${rnd(60, 90).toFixed(0)}%;--d:${rnd(-3, 0).toFixed(2)}s;--t:${rnd(2, 3.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('');
+  const fumes = n => [...Array(n)].map(() => `<i class="fm" style="--x:${rnd(8, 80).toFixed(0)}%;--y:${rnd(55, 80).toFixed(0)}%;--d:${rnd(-5, 0).toFixed(2)}s;--t:${rnd(3.5, 5.5).toFixed(2)}s;--s:${rnd(.7, 1.3).toFixed(2)}"></i>`).join('');
+  const sparks = n => [...Array(n)].map(() => `<i class="rs" style="--x:${rnd(6, 90).toFixed(0)}%;--y:${rnd(55, 92).toFixed(0)}%;--d:${rnd(-3, 0).toFixed(2)}s;--t:${rnd(1.6, 2.8).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('');
+  const pops = n => [...Array(n)].map((_, k) => `<i style="--x:${(k % 2 ? rnd(66, 90) : rnd(4, 28)).toFixed(0)}%;--d:${rnd(-2, 0).toFixed(2)}s;--t:${rnd(1.2, 2.2).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('');
   const bolt = () => { let x = 10, pts = '10,0'; for (let y = 8; y <= 60; y += 8) { x = Math.max(2, Math.min(18, x + rnd(-7, 7))); pts += ` ${x.toFixed(1)},${y}`; } return pts; };
   const bolts = n => [...Array(n)].map(() => { const left = Math.random() < .5;
     return `<i style="--x:${(left ? rnd(-4, 14) : rnd(70, 88)).toFixed(0)}%;--y:${rnd(2, 40).toFixed(0)}%;--d:${rnd(-3, 0).toFixed(2)}s;--t:${rnd(1.6, 3).toFixed(2)}s;--r:${(left ? rnd(-35, 5) : rnd(-5, 35)).toFixed(0)}deg"><svg viewBox="0 0 20 60"><polyline points="${bolt()}"/></svg></i>`; }).join('');
@@ -170,7 +176,11 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
         ? [`<div class="fx fxb">${bubbles(Math.round(7 * few))}</div>`, `<div class="fx fxf">${bubbles(Math.round(4 * few))}</div>`]
         : pet.finish === 'Electric'
           ? [`<div class="fx fxb">${bolts(size === 'sm' ? 2 : 3)}</div><div class="ring rb"></div>`, `<div class="ring rf"></div><div class="fx fxf">${bolts(size === 'sm' ? 1 : 2)}</div>`]
-          : ['', ''];
+          : pet.finish === 'Meteor'
+            ? [`<div class="shock"></div><div class="shock s2"></div><div class="fx fxb">${meteors(size === 'sm' ? 2 : 3)}${embers(Math.round(8 * few))}</div>`, `<div class="fx fxf">${meteors(size === 'sm' ? 1 : 2)}${embers(Math.round(4 * few))}</div>`]
+            : pet.finish === 'Toxic'
+              ? [`<div class="pops">${pops(size === 'sm' ? 4 : 6)}</div><div class="fx fxb">${fumes(Math.round(8 * few))}${sparks(Math.round(8 * few))}</div>`, `<div class="fx fxf">${fumes(Math.round(5 * few))}${sparks(Math.round(5 * few))}</div>`]
+              : ['', ''];
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : ''].join(' ');
   return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
