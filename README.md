@@ -27,7 +27,7 @@ When a boss dies or escapes, the next one is picked right away. Its timer starts
 - **Tier from strength:** strength is ranked against the other candidates; bottom 20% = Common, then Rare, Epic, Mythic, top 20% = Legendary.
 - **Random swing:** there's a 35% chance the tier moves one step up or down, so any type can be easy or hard.
 - **No repeats:** the same boss can't come back within 6 bosses.
-- **HP:** 20 / 28 / 37 / 47 / 57 average games of damage (Common to Legendary). Every boss runs on a 78-hour timer, except rival teams, which get 84 hours (3.5 days).
+- **HP:** 20 / 28 / 37 / 47 / 57 average games of damage (Common to Legendary). Every boss runs on a 72-hour (3-day) timer, except rival teams, which get 84 hours (3.5 days).
 
 ### Damage
 

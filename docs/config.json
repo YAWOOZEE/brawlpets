@@ -13,8 +13,8 @@
   "seed": "brawl-pets-1",
   "_seedHelp": "Changing this changes every future roll (bosses, pets). Leave it alone.",
 
-  "timer": { "hours": 78, "teamHours": 84 },
-  "_timerHelp": "How long a boss stays after the first game against it. When it runs out the boss escapes: no penalty, the next boss arrives with your next game. Simulated: 78h beats ~90% of bosses at 20 games/day, ~99% at our real pace. Rival teams get teamHours (84h = 3.5 days) since they have more HP.",
+  "timer": { "hours": 72, "teamHours": 84 },
+  "_timerHelp": "How long a boss stays after the first game against it. When it runs out the boss escapes: no penalty, the next boss arrives with your next game. Simulated: 72h beats ~82% of bosses at 20 games/day, ~98% at our real pace. Rival teams get teamHours (84h = 3.5 days) since they have more HP.",
 
   "tiers": ["Common", "Rare", "Epic", "Mythic", "Legendary"],
   "tierColors": ["#9be15d", "#4dc3ff", "#b57bff", "#ff5d6c", "#ffc93c"],
