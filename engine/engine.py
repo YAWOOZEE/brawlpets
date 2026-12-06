@@ -282,12 +282,27 @@ def recent_keys(bosses, cfg):
 # ---------------------------------------------------------------- eggs / pets
 
 def roll_pet(cfg, roster, egg_id, tag, tier):
-    """Egg tier sets the artist chance and the variant boost; the pet is picked evenly from that half of the roster."""
+    """Egg tier sets the kaiju and artist chances and the variant boost; the pet is picked evenly from its kind.
+    Kaiju hybrids only drop once their art is in docs/art/pets; the ultra one comes from ultraChance of kaiju rolls."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
     boost = e["boostByTier"][tier]
-    kind = "artist" if rng.random() < e["artistChanceByTier"][tier] else "brawler"
-    pet = rng.choice([p for p in roster["pets"] if p["kind"] == kind])
+    r = rng.random()
+    kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
+    kind = "kaiju" if r < kaiju_p else "artist" if r < kaiju_p + e["artistChanceByTier"][tier] else "brawler"
+    if kind == "kaiju":
+        has_art = lambda p: os.path.exists(os.path.join(DOCS, "art", "pets", p["id"] + ".png"))
+        ultra = [p for p in roster["pets"] if p["kind"] == "kaiju" and p.get("ultra") and has_art(p)]
+        normal = [p for p in roster["pets"] if p["kind"] == "kaiju" and not p.get("ultra") and has_art(p)]
+        if ultra and (rng.random() < e.get("ultraChance", 0) or not normal):
+            pool = ultra
+        else:
+            pool = normal
+        if not pool:   # no kaiju art yet: fall back to a brawler pet
+            kind, pool = "brawler", [p for p in roster["pets"] if p["kind"] == "brawler"]
+        pet = rng.choice(pool)
+    else:
+        pet = rng.choice([p for p in roster["pets"] if p["kind"] == kind])
     def pick(table):
         r, acc = rng.random(), 0.0
         for name, p in table.items():

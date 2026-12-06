@@ -247,6 +247,97 @@ ARTISTS = {
    "gothic metal-rock vibe: a chrome skull with dreads, a little bass speaker, and a black-and-white paisley bandana tied around one wrist", "black, chrome silver, blood red"),
 }
 
+# Kaiju hybrids (rarer than artist pets): a kaiju fused with a One Piece character.
+# (character, full name for the image tool, kaiju, kaiju body, character look, power effect, colors)
+KAIJU_NOTE = ("This pet is a chibi FUSION of a giant kaiju monster and a One Piece anime character, collectible-figure quality. "
+              "The body, silhouette, skin and scales come from the kaiju; the hair, face details, outfit, accessories and colors come "
+              "from the character, big and exact so fans recognize BOTH at first glance. Keep it chibi and cute (big head, big glossy "
+              "eyes, stubby limbs) but powerful and epic, with the character's signature power glowing around it. "
+              "No text or letters anywhere, including on clothes and tattoos.")
+KAIJU = [
+ ("Whitebeard", "Edward \"Whitebeard\" Newgate", "Godzilla",
+  "charcoal-grey Godzilla with rough scaly skin, a thick swinging tail and jagged maple-leaf dorsal plates glowing icy blue-white",
+  "Whitebeard's huge white crescent mustache curving up from its snout like two horns, his long white captain's coat draped over its shoulders like a cape with empty sleeves, a dark navy sash around its belly, and his giant bisento naginata held in one claw",
+  "the air around its fist cracked like shattered glass, with white quake shockwaves rippling outward",
+  "charcoal grey, white, gold, icy blue"),
+ ("Luffy", "Monkey D. Luffy", "King Kong",
+  "chibi King Kong with shaggy brown fur, a big grey-black face, broad chest and huge fists",
+  "Luffy's iconic straw hat with a red band, an open red vest, blue shorts with rolled-up cuffs, straw sandals, a small scar under its left eye and an X-shaped scar on its chest, and Luffy's huge happy grin",
+  "one rubbery arm stretching way out into a giant punch, with a motion swirl behind it",
+  "straw yellow, red, denim blue, brown fur"),
+ ("Blackbeard", "Marshall D. Teach (Blackbeard)", "King Ghidorah",
+  "chibi King Ghidorah: golden scaly body, two big golden wings, two tails and THREE dragon heads on long necks",
+  "every head has Blackbeard's messy black curly beard and his wide gap-toothed grin; the middle head wears his black captain's tricorn hat, and a long black captain's coat with a red sash hangs over the body",
+  "a swirling black-purple void of darkness pooling under its feet, with golden lightning crackling between the three heads",
+  "gold, black, deep purple"),
+ ("Usopp", "Usopp", "MUTO",
+  "chibi MUTO: lanky insect-bat body, glossy black shell, angular folded wings and a glowing red chest",
+  "Usopp's long Pinocchio nose as the MUTO's pointed beak, his curly black hair tied back under a bandana, sniper goggles with red lenses over its eyes, brown overalls, and his Kabuto slingshot held ready",
+  "a tiny glowing red electromagnetic pulse ring rippling out, with a slingshot pellet flying",
+  "glossy black, olive, brown, glowing red"),
+ ("Shanks", "Red-Haired Shanks", "Destroyah",
+  "chibi Destroyah: crimson demon kaiju with big red bat-like wings, a curved horn crest and sharp claws",
+  "Shanks' bright red hair, three scars across its left eye, a long black cloak draped over its shoulders with the left sleeve hanging empty, an open white shirt, and his curved saber Gryphon in its right claw",
+  "black-and-red Conqueror's Haki lightning crackling around it",
+  "crimson, black, white"),
+ ("Buggy", "Buggy the Clown", "Mechagodzilla",
+  "chibi Mechagodzilla: shiny chrome robot Godzilla with metal plates, rivets and glowing yellow eyes, its head, hands and tail segments floating separately apart from the body like Buggy's Chop-Chop power",
+  "Buggy's big round red clown nose on the robot snout, white clown face paint, wild blue hair poking out from his pirate captain's hat, and a flowing captain's cape",
+  "small missiles and confetti popping out of the floating parts",
+  "chrome silver, red, blue, white"),
+ ("Robin", "Nico Robin", "Mothra",
+  "chibi Mothra: soft fuzzy moth body with huge wings patterned in orange, gold, black and sky blue",
+  "Robin's long straight black hair, sunglasses pushed up on her head, a calm elegant smile and a sleek purple outfit",
+  "extra arms sprouting from its wings and body like blooming flowers, with pink flower petals floating around",
+  "orange, gold, black, purple"),
+ ("Ace", "Portgas D. Ace", "Rodan",
+  "chibi Rodan: pterosaur kaiju with a pointed crest and big wings glowing with molten lava cracks",
+  "Ace's orange cowboy hat with two little face buttons (one smiling, one sad), a necklace of big red beads, black wavy hair, freckles across its cheeks, black shorts and a bare chest",
+  "its wings and tail made of roaring fire, with a fist wrapped in flames",
+  "orange, red, black, fire"),
+ ("Zoro", "Roronoa Zoro", "Gigan",
+  "chibi Gigan: green-and-silver cyborg kaiju with a glowing red visor stripe across its eyes and a buzzsaw belly",
+  "Zoro's short green hair, three gold earrings on its left ear, a scar over its closed left eye, a green haramaki sash around its belly, and THREE katanas: Gigan's two arm blades are katanas and the third katana is held in its mouth",
+  "sharp green sword-slash wind arcs swirling around it",
+  "green, silver, red visor, gold"),
+ ("Sanji", "Vinsmoke Sanji", "Scylla",
+  "chibi Scylla: spider-squid kaiju with a hard shell and long elegant armored legs",
+  "Sanji's blond hair covering one eye, his curly swirled eyebrow, a sharp black suit with a blue shirt and black tie, and a little lit match-sized flame instead of a cigarette",
+  "its long legs blazing red-hot with fire like Diable Jambe kicks",
+  "black, gold blond, flame red"),
+ ("Nami", "Nami", "Tiamat",
+  "chibi Tiamat: long sea-serpent dragon with shimmering teal-blue scales and a fin-sail running down its back",
+  "Nami's long orange hair, a tangerine-and-pinwheel tattoo on its shoulder, a blue-and-white striped top, and her Clima-Tact staff held in its tail",
+  "a tiny fluffy thundercloud floating beside it with lightning bolts, and swirling storm clouds around its tail",
+  "orange, teal, sea blue, gold"),
+ ("Chopper", "Tony Tony Chopper", "Behemoth",
+  "chibi Behemoth: huge fluffy furry mammoth-ape kaiju with two big curved tusks",
+  "Chopper's pink top hat with a white X cross, his little blue nose, small antlers, and a blue doctor's backpack",
+  "a tiny glowing yellow Rumble Ball in its paw, with medical crosses sparkling around",
+  "brown fur, pink, blue"),
+ ("Brook", "Brook", "Skullcrawler",
+  "chibi Skullcrawler: pale skeletal lizard kaiju with a skull face, two long arms and a long snake-like tail",
+  "Brook's huge round black afro, a black top hat, a black tailcoat suit with a white cravat, holding his violin and a thin cane sword",
+  "ghostly blue soul flames flickering around it, with floating music notes",
+  "bone white, black, ghostly blue"),
+ ("Jinbe", "Jinbe", "Shimo",
+  "chibi Shimo: huge horned frost titan with icy blue-white fur, crystal-ice horns and frosty breath",
+  "Jinbe's whale-shark face: blue skin with white spots, two little white tusks, long black hair tied back, and his traditional kimono with a wave pattern and a tied sash",
+  "Fishman Karate water swirls around its fists, freezing into sparkling ice shards",
+  "ice cyan, navy blue, white, orange"),
+ ("Garp", "Monkey D. Garp", "Titan X",
+  "chibi Titan X: hulking armored kaiju with heavy dark steel-grey plates and a thick armored tail",
+  "Garp's silly dog-head Marine hat, grey hair and short beard, a scar over its left eye, and a white Marine coat with gold epaulettes and blue trim (no writing on it)",
+  "a fist glowing with Galaxy Impact energy and a cannonball held like a baseball, ready to throw",
+  "white, navy blue, steel grey, gold"),
+]
+# The ultra-rare kaiju: rarest pet in the game, picked only through ultraChance in config.json.
+ULTRA = ("Gear 5 Luffy", "Monkey D. Luffy in Gear 5 (Sun God Nika form)", "SpaceGodzilla",
+  "chibi SpaceGodzilla: Godzilla body with huge glowing crystal spires growing from its shoulders, scales full of a starry cosmic galaxy, crystals floating around it",
+  "Gear 5 Luffy: everything turned glowing white (white hair, white body, white clothes), fluffy white cloud wisps wrapping its neck and wrists like a scarf, the straw hat with a red band hanging behind it, and Gear 5's wild cartoony laugh with wide bouncy eyes",
+  "a radiant sun-god halo behind it, rubbery cartoon bounce lines and the crystals glowing gold, the most epic and detailed of all the pets",
+  "glowing white, sun gold, cosmic purple, crystal pink and blue")
+
 EGGS = {
  "common": "soft mint-green", "rare": "sky-blue", "epic": "glowing violet", "mythic": "crimson-red", "legendary": "radiant gold",
 }
@@ -266,6 +357,13 @@ for key, (name, song, animals, hair, face, outfit, sig, colors) in ARTISTS.items
         pets.append({"id": pid, "kind": "artist", "base": key, "baseName": name, "animal": a,
                      "name": f"{name} {a.split()[-1].title()}", "prompt": f"{'An' if a[0] in 'aeiou' else 'A'} {a} styled as a chibi tribute to rapper {FULL.get(key, name)}'s signature look. "
                                 f"Hair: {hair}. Face: {face}. Outfit: {outfit}. Signature details: {sig}. Colors: {colors}."})
+def kaiju_pet(entry, ultra=False):
+    char, full, kaiju, body, look, power, colors = entry
+    return {"id": f"{slug(char)}-{slug(kaiju)}", "kind": "kaiju", **({"ultra": True} if ultra else {}), "base": kaiju, "baseName": char,
+            "animal": kaiju, "name": f"{char} {kaiju}",
+            "prompt": f"A chibi fusion of the kaiju {kaiju} and {full} from One Piece. Kaiju body: {body}. Character: {look}. "
+                      f"Power effect: {power}. Colors: {colors}."}
+pets += [kaiju_pet(k) for k in KAIJU] + [kaiju_pet(ULTRA, ultra=True)]
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -274,9 +372,9 @@ out = {"_help": "Fixed pet roster. Generated by engine/make_roster.py; edit that
 with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
     json.dump(out, f, ensure_ascii=False, indent=1)
 
-nb = sum(p["kind"] == "brawler" for p in pets); na = len(pets) - nb
+nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -285,7 +383,7 @@ md = [f"# Brawl Pets: image prompts\n",
       "   - eggs: `~/Developer/brawlpets/docs/art/eggs/`",
       "4. Run this after adding art. It shrinks the images and makes the small thumbnails the grids use (keeps the site fast on phones):",
       "   ```bash\n   bash ~/Developer/brawlpets/shrink-art.sh\n   ```",
-      "5. Commit and push in GitHub Desktop. Pets without art show a silhouette until you add theirs.\n",
+      "5. Tell Claude the art is in; it shrinks, commits and pushes it. Brawler and artist pets without art show a silhouette; kaiju hybrids only start dropping once their art is in.\n",
       "## Master style (use for every pet)\n", "```", MASTER, "```\n",
       "Add this line for artist pets:\n", "```", ARTIST_NOTE, "```\n",
       "### Getting artist pets to look like the artist\n",
@@ -310,6 +408,14 @@ md += ["", f"## Brawler pets ({nb})\n", "| File | Prompt |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['prompt']} |" for p in pets if p["kind"] == "brawler"]
 md += ["", f"## Artist pets ({na}), add the artist line from above\n", "| File | Prompt |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['prompt']} |" for p in pets if p["kind"] == "artist"]
+md += ["", f"## Kaiju hybrids ({nk}), add the kaiju line below\n",
+       "Rarer than artist pets. Paste the **master style**, then this kaiju line, then the pet's prompt.\n",
+       "```", KAIJU_NOTE, "```\n",
+       "Tips: if the tool blends the two too little, say *\"make the character's hair, hat and outfit bigger and more exact\"*. "
+       "If it looks too realistic or scary, say *\"cuter chibi, rounder, bigger eyes, like a vinyl toy\"*.\n"]
+for p in pets:
+    if p["kind"] == "kaiju":
+        md += [f"### `{p['id']}.png`{' (ULTRA RARE)' if p.get('ultra') else ''}\n", "```", p["prompt"], "```\n"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju")

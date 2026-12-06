@@ -40,8 +40,10 @@ const playerByKey = k => CFG.players.find(p => p.key === k);
 const bossById = id => STATE.bosses.find(b => b.id === id);
 const rosterPet = pet => ROSTER.by[pet.id] || { id: pet.id, name: '???', kind: pet.kind, baseName: '?', animal: '?' };
 const petName = pet => rosterPet(pet).name;
-const petTags = pet => [pet.kind === 'artist' ? 'artist' : null, pet.finish, pet.size].filter(Boolean);
-const tagHTML = pet => petTags(pet).map(t => `<span class="tag ${t}">${t === 'artist' ? '★ Artist' : t}</span>`).join('');
+const isUltra = pet => !!ROSTER.by[pet.id]?.ultra;
+const petTags = pet => [isUltra(pet) ? 'ultra' : null, pet.kind === 'kaiju' ? 'kaiju' : pet.kind === 'artist' ? 'artist' : null, pet.finish, pet.size].filter(Boolean);
+const TAGNAME = { artist: '★ Artist', kaiju: '🦖 Kaiju', ultra: '✦ ULTRA' };
+const tagHTML = pet => petTags(pet).map(t => `<span class="tag ${t}">${TAGNAME[t] || t}</span>`).join('');
 const bossName = b => b.type === 'random' ? b.name : b.brawlers.map(x => title(x.name)).join(' · ');
 const opened = tag => LS.get('opened_' + tag, {});
 function markOpened(tag, id, t) { const o = opened(tag); if (o[id]) return false; o[id] = t; LS.set('opened_' + tag, o); return true; }
@@ -510,7 +512,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const when = opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
   const canTrade = SYNC.url && when && (ownerTag === ME || ownerTag === PARTNER);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true })}</div>
-    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : ''} × ${esc(title(r.animal))}</div>
+    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' ? r.animal : title(r.animal))}</div>
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
     <div class="vrows">
@@ -543,14 +545,14 @@ function hatchFlow(eggs) {
     const stage = $('.hstage', ov); stage.innerHTML = eggArt(egg.tier, 'big');
     const eg = $('.eggart', stage);
     await anim(eg, [{ transform: 'translateY(-60vh)' }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(-20px)', offset: .88 }, { transform: 'translateY(0)' }], 650, { easing: 'ease-in' });
-    const rare = pet.kind === 'artist' || pet.finish || pet.size, need = rare ? 5 : 3;
+    const rare = pet.kind === 'artist' || pet.kind === 'kaiju' || pet.finish || pet.size, need = pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
     let taps = 0; const t0 = performance.now();
     await new Promise(res => {
       const loop = now => {
         const k = Math.min(1, taps / need + (now - t0) / 9000), t = now / 1000;
         eg.style.transform = `rotate(${(Math.sin(t * (14 + k * 22)) * (3 + k * 16)).toFixed(2)}deg) scale(${(1 + k * .08).toFixed(3)})`;
         eg.style.setProperty('--glow', (k * (rare ? 1 : .6)).toFixed(2));
-        if (rare && k > .5) eg.style.setProperty('--tc', pet.size === 'Titanic' ? '#ff2a6a' : '#ffc93c');
+        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'kaiju' ? '#3dff9a' : pet.size === 'Titanic' ? '#ff2a6a' : '#ffc93c');
         if (k >= 1) return res();
         raf = requestAnimationFrame(loop);
       };
@@ -565,7 +567,7 @@ function hatchFlow(eggs) {
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
     const r = rosterPet(pet);
     const vname = [pet.finish, pet.size].filter(Boolean).join(' ');
-    const headline = pet.size === 'Titanic' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
+    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.size === 'Titanic' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
     $('.htext', ov).innerHTML = `<div class="sub">${headline}</div><div class="lilita">${esc(r.name)}</div><div class="tags">${tagHTML(pet)}</div>`;
     const btns = $('.hbtns', ov);
     if (pet.kind === 'artist' && ROSTER.artists[r.base]?.song) {
@@ -591,7 +593,7 @@ function renderEggs() {
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
     <div class="eggs">${list.map(e => { const b = bossById(e.boss); return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>from #${b?.id} ${esc(b ? (b.type === 'team' ? 'Rival Team' : b.type === 'random' ? b.name : title(b.brawlers[0].name)) : '')}</small></button>`; }).join('')}</div>
-    <p class="note">Bigger bosses drop rarer eggs. Rarer eggs mean better odds for artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
+    <p class="note">Bigger bosses drop rarer eggs. Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
 }
@@ -605,25 +607,27 @@ function petsOf(tag) {   // pets this player owns now (hatched or traded in); fo
   if (tag !== ME) list.push(...(STATE.eggs[tag] || []).filter(e => !o[e.id]).map(e => ({ egg: e, mystery: true })));
   return list.sort((a, b) => String(b.egg.t).localeCompare(String(a.egg.t)) || b.egg.id.localeCompare(a.egg.id, undefined, { numeric: true }));
 }
-const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${egg.pet.kind} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
+const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
 function renderPets() {
   const el = $('#v-pets');
   PV.owner = PV.owner || ME;
   const all = petsOf(PV.owner), pets = all.filter(x => !x.mystery).map(x => x.egg.pet);
   const found = new Set(pets.map(p => p.id));
-  const nb = ROSTER.pets.filter(p => p.kind === 'brawler').length, na = ROSTER.pets.length - nb;
-  const fb = ROSTER.pets.filter(p => p.kind === 'brawler' && found.has(p.id)).length, fa = found.size - fb;
+  const count = (kind, only = () => true) => ROSTER.pets.filter(p => p.kind === kind && only(p)).length, has = p => found.has(p.id);
+  const nb = count('brawler'), na = count('artist'), nk = count('kaiju'), fb = count('brawler', has), fa = count('artist', has), fk = count('kaiju', has);
   const variants = pets.filter(p => p.finish || p.size).length;
-  const filters = { all: 'All', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
+  const filters = { all: 'All', kaiju: '🦖 Kaiju', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
   const seg = CFG.players.map(p => `<button data-owner="${p.tag}" class="${PV.owner === p.tag ? 'on' : ''}">${p.tag === ME ? 'Mine' : esc(p.name) + "'s"}</button>`).join('');
   let body;
   if (PV.filter === 'index') {
     const card = r => `<div class="ix ${found.has(r.id) ? 'yes' : 'no'}">${petStage({ id: r.id, kind: r.kind }, { size: 'sm' })}<span>${found.has(r.id) ? esc(r.name) : '???'}</span></div>`;
     body = `<h4 class="sec">Brawler pets ${fb}/${nb}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'brawler').map(card).join('')}</div>
-      <h4 class="sec">Artist pets ${fa}/${na}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'artist').map(card).join('')}</div>`;
+      <h4 class="sec">Artist pets ${fa}/${na}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'artist').map(card).join('')}</div>
+      <h4 class="sec">Kaiju hybrids ${fk}/${nk}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'kaiju').map(card).join('')}</div>`;
   } else {
     let list = all;
     if (PV.filter === 'artist') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'artist');
+    if (PV.filter === 'kaiju') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'kaiju');
     if (PV.filter === 'brawler') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'brawler');
     if (PV.filter === 'variant') list = all.filter(x => !x.mystery && (x.egg.pet.finish || x.egg.pet.size));
     body = list.length ? `<div class="grid">${list.map(x => x.mystery
@@ -633,7 +637,7 @@ function renderPets() {
   }
   const nIn = incoming().length;
   el.innerHTML = `<div class="row"><h2>Pets</h2>${SYNC.url ? `<button class="btn tradebtn" id="opentrades">🔁 Trades${nIn ? `<em>${nIn}</em>` : ''}</button>` : ''}<div class="seg">${seg}</div></div>
-    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${variants}</b><small>variants</small></div></div>
+    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div><b>${variants}</b><small>variants</small></div></div>
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     ${body}
     ${PV.owner !== ME ? `<p class="note">${!SYNC.url ? 'Hatch sharing isn\'t set up yet, so their eggs stay hidden.' : SYNC.ok ? 'Eggs they haven\'t hatched yet show as eggs.' : 'Couldn\'t reach hatch sharing right now, so some of their pets may still show as eggs.'}</p>` : ''}`;

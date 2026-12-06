@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-128 pets (66 brawler hybrids, 62 artist pets) + 5 eggs.
+144 pets (66 brawler hybrids, 62 artist pets, 16 kaiju hybrids) + 5 eggs.
 
 ## How to use
 
@@ -13,7 +13,7 @@
    ```bash
    bash ~/Developer/brawlpets/shrink-art.sh
    ```
-5. Commit and push in GitHub Desktop. Pets without art show a silhouette until you add theirs.
+5. Tell Claude the art is in; it shrinks, commits and pushes it. Brawler and artist pets without art show a silhouette; kaiju hybrids only start dropping once their art is in.
 
 ## Master style (use for every pet)
 
@@ -187,3 +187,110 @@ A single cute collectible egg for a mobile pet game, polished stylized 3D render
 | `trippieredd-fox-kit.png` | A fox kit styled as a chibi tribute to rapper Trippie Redd's signature look. Hair: bright red dreads poking out from under a head wrap. Face: head wrapped in a black paisley bandana scarf that leaves only its eyes showing, a small cross marking between its eyes. Outfit: black streetwear. Signature details: a little winged pegasus emblem and a small white heart. Colors: black, red, white. |
 | `che-lion-cub.png` | A lion cub styled as a chibi tribute to rapper Che's signature look. Hair: long thick dark-brown dreads with lighter honey-brown ends, hanging down over its face. Face: head tilted down moodily, dark smudged eyes, a small silver nose stud. Outfit: black tee with a big silver face-pendant chain, a purple-and-white striped long-sleeve underneath, tattoo marks on its arms. Signature details: gothic metal-rock vibe: a chrome skull with dreads, a little bass speaker, and a black-and-white paisley bandana tied around one wrist. Colors: black, chrome silver, blood red. |
 | `che-skunk.png` | A skunk styled as a chibi tribute to rapper Che's signature look. Hair: long thick dark-brown dreads with lighter honey-brown ends, hanging down over its face. Face: head tilted down moodily, dark smudged eyes, a small silver nose stud. Outfit: black tee with a big silver face-pendant chain, a purple-and-white striped long-sleeve underneath, tattoo marks on its arms. Signature details: gothic metal-rock vibe: a chrome skull with dreads, a little bass speaker, and a black-and-white paisley bandana tied around one wrist. Colors: black, chrome silver, blood red. |
+
+## Kaiju hybrids (16), add the kaiju line below
+
+Rarer than artist pets. Paste the **master style**, then this kaiju line, then the pet's prompt.
+
+```
+This pet is a chibi FUSION of a giant kaiju monster and a One Piece anime character, collectible-figure quality. The body, silhouette, skin and scales come from the kaiju; the hair, face details, outfit, accessories and colors come from the character, big and exact so fans recognize BOTH at first glance. Keep it chibi and cute (big head, big glossy eyes, stubby limbs) but powerful and epic, with the character's signature power glowing around it. No text or letters anywhere, including on clothes and tattoos.
+```
+
+Tips: if the tool blends the two too little, say *"make the character's hair, hat and outfit bigger and more exact"*. If it looks too realistic or scary, say *"cuter chibi, rounder, bigger eyes, like a vinyl toy"*.
+
+### `whitebeard-godzilla.png`
+
+```
+A chibi fusion of the kaiju Godzilla and Edward "Whitebeard" Newgate from One Piece. Kaiju body: charcoal-grey Godzilla with rough scaly skin, a thick swinging tail and jagged maple-leaf dorsal plates glowing icy blue-white. Character: Whitebeard's huge white crescent mustache curving up from its snout like two horns, his long white captain's coat draped over its shoulders like a cape with empty sleeves, a dark navy sash around its belly, and his giant bisento naginata held in one claw. Power effect: the air around its fist cracked like shattered glass, with white quake shockwaves rippling outward. Colors: charcoal grey, white, gold, icy blue.
+```
+
+### `luffy-king-kong.png`
+
+```
+A chibi fusion of the kaiju King Kong and Monkey D. Luffy from One Piece. Kaiju body: chibi King Kong with shaggy brown fur, a big grey-black face, broad chest and huge fists. Character: Luffy's iconic straw hat with a red band, an open red vest, blue shorts with rolled-up cuffs, straw sandals, a small scar under its left eye and an X-shaped scar on its chest, and Luffy's huge happy grin. Power effect: one rubbery arm stretching way out into a giant punch, with a motion swirl behind it. Colors: straw yellow, red, denim blue, brown fur.
+```
+
+### `blackbeard-king-ghidorah.png`
+
+```
+A chibi fusion of the kaiju King Ghidorah and Marshall D. Teach (Blackbeard) from One Piece. Kaiju body: chibi King Ghidorah: golden scaly body, two big golden wings, two tails and THREE dragon heads on long necks. Character: every head has Blackbeard's messy black curly beard and his wide gap-toothed grin; the middle head wears his black captain's tricorn hat, and a long black captain's coat with a red sash hangs over the body. Power effect: a swirling black-purple void of darkness pooling under its feet, with golden lightning crackling between the three heads. Colors: gold, black, deep purple.
+```
+
+### `usopp-muto.png`
+
+```
+A chibi fusion of the kaiju MUTO and Usopp from One Piece. Kaiju body: chibi MUTO: lanky insect-bat body, glossy black shell, angular folded wings and a glowing red chest. Character: Usopp's long Pinocchio nose as the MUTO's pointed beak, his curly black hair tied back under a bandana, sniper goggles with red lenses over its eyes, brown overalls, and his Kabuto slingshot held ready. Power effect: a tiny glowing red electromagnetic pulse ring rippling out, with a slingshot pellet flying. Colors: glossy black, olive, brown, glowing red.
+```
+
+### `shanks-destroyah.png`
+
+```
+A chibi fusion of the kaiju Destroyah and Red-Haired Shanks from One Piece. Kaiju body: chibi Destroyah: crimson demon kaiju with big red bat-like wings, a curved horn crest and sharp claws. Character: Shanks' bright red hair, three scars across its left eye, a long black cloak draped over its shoulders with the left sleeve hanging empty, an open white shirt, and his curved saber Gryphon in its right claw. Power effect: black-and-red Conqueror's Haki lightning crackling around it. Colors: crimson, black, white.
+```
+
+### `buggy-mechagodzilla.png`
+
+```
+A chibi fusion of the kaiju Mechagodzilla and Buggy the Clown from One Piece. Kaiju body: chibi Mechagodzilla: shiny chrome robot Godzilla with metal plates, rivets and glowing yellow eyes, its head, hands and tail segments floating separately apart from the body like Buggy's Chop-Chop power. Character: Buggy's big round red clown nose on the robot snout, white clown face paint, wild blue hair poking out from his pirate captain's hat, and a flowing captain's cape. Power effect: small missiles and confetti popping out of the floating parts. Colors: chrome silver, red, blue, white.
+```
+
+### `robin-mothra.png`
+
+```
+A chibi fusion of the kaiju Mothra and Nico Robin from One Piece. Kaiju body: chibi Mothra: soft fuzzy moth body with huge wings patterned in orange, gold, black and sky blue. Character: Robin's long straight black hair, sunglasses pushed up on her head, a calm elegant smile and a sleek purple outfit. Power effect: extra arms sprouting from its wings and body like blooming flowers, with pink flower petals floating around. Colors: orange, gold, black, purple.
+```
+
+### `ace-rodan.png`
+
+```
+A chibi fusion of the kaiju Rodan and Portgas D. Ace from One Piece. Kaiju body: chibi Rodan: pterosaur kaiju with a pointed crest and big wings glowing with molten lava cracks. Character: Ace's orange cowboy hat with two little face buttons (one smiling, one sad), a necklace of big red beads, black wavy hair, freckles across its cheeks, black shorts and a bare chest. Power effect: its wings and tail made of roaring fire, with a fist wrapped in flames. Colors: orange, red, black, fire.
+```
+
+### `zoro-gigan.png`
+
+```
+A chibi fusion of the kaiju Gigan and Roronoa Zoro from One Piece. Kaiju body: chibi Gigan: green-and-silver cyborg kaiju with a glowing red visor stripe across its eyes and a buzzsaw belly. Character: Zoro's short green hair, three gold earrings on its left ear, a scar over its closed left eye, a green haramaki sash around its belly, and THREE katanas: Gigan's two arm blades are katanas and the third katana is held in its mouth. Power effect: sharp green sword-slash wind arcs swirling around it. Colors: green, silver, red visor, gold.
+```
+
+### `sanji-scylla.png`
+
+```
+A chibi fusion of the kaiju Scylla and Vinsmoke Sanji from One Piece. Kaiju body: chibi Scylla: spider-squid kaiju with a hard shell and long elegant armored legs. Character: Sanji's blond hair covering one eye, his curly swirled eyebrow, a sharp black suit with a blue shirt and black tie, and a little lit match-sized flame instead of a cigarette. Power effect: its long legs blazing red-hot with fire like Diable Jambe kicks. Colors: black, gold blond, flame red.
+```
+
+### `nami-tiamat.png`
+
+```
+A chibi fusion of the kaiju Tiamat and Nami from One Piece. Kaiju body: chibi Tiamat: long sea-serpent dragon with shimmering teal-blue scales and a fin-sail running down its back. Character: Nami's long orange hair, a tangerine-and-pinwheel tattoo on its shoulder, a blue-and-white striped top, and her Clima-Tact staff held in its tail. Power effect: a tiny fluffy thundercloud floating beside it with lightning bolts, and swirling storm clouds around its tail. Colors: orange, teal, sea blue, gold.
+```
+
+### `chopper-behemoth.png`
+
+```
+A chibi fusion of the kaiju Behemoth and Tony Tony Chopper from One Piece. Kaiju body: chibi Behemoth: huge fluffy furry mammoth-ape kaiju with two big curved tusks. Character: Chopper's pink top hat with a white X cross, his little blue nose, small antlers, and a blue doctor's backpack. Power effect: a tiny glowing yellow Rumble Ball in its paw, with medical crosses sparkling around. Colors: brown fur, pink, blue.
+```
+
+### `brook-skullcrawler.png`
+
+```
+A chibi fusion of the kaiju Skullcrawler and Brook from One Piece. Kaiju body: chibi Skullcrawler: pale skeletal lizard kaiju with a skull face, two long arms and a long snake-like tail. Character: Brook's huge round black afro, a black top hat, a black tailcoat suit with a white cravat, holding his violin and a thin cane sword. Power effect: ghostly blue soul flames flickering around it, with floating music notes. Colors: bone white, black, ghostly blue.
+```
+
+### `jinbe-shimo.png`
+
+```
+A chibi fusion of the kaiju Shimo and Jinbe from One Piece. Kaiju body: chibi Shimo: huge horned frost titan with icy blue-white fur, crystal-ice horns and frosty breath. Character: Jinbe's whale-shark face: blue skin with white spots, two little white tusks, long black hair tied back, and his traditional kimono with a wave pattern and a tied sash. Power effect: Fishman Karate water swirls around its fists, freezing into sparkling ice shards. Colors: ice cyan, navy blue, white, orange.
+```
+
+### `garp-titan-x.png`
+
+```
+A chibi fusion of the kaiju Titan X and Monkey D. Garp from One Piece. Kaiju body: chibi Titan X: hulking armored kaiju with heavy dark steel-grey plates and a thick armored tail. Character: Garp's silly dog-head Marine hat, grey hair and short beard, a scar over its left eye, and a white Marine coat with gold epaulettes and blue trim (no writing on it). Power effect: a fist glowing with Galaxy Impact energy and a cannonball held like a baseball, ready to throw. Colors: white, navy blue, steel grey, gold.
+```
+
+### `gear-5-luffy-spacegodzilla.png` (ULTRA RARE)
+
+```
+A chibi fusion of the kaiju SpaceGodzilla and Monkey D. Luffy in Gear 5 (Sun God Nika form) from One Piece. Kaiju body: chibi SpaceGodzilla: Godzilla body with huge glowing crystal spires growing from its shoulders, scales full of a starry cosmic galaxy, crystals floating around it. Character: Gear 5 Luffy: everything turned glowing white (white hair, white body, white clothes), fluffy white cloud wisps wrapping its neck and wrists like a scarf, the straw hat with a red band hanging behind it, and Gear 5's wild cartoony laugh with wide bouncy eyes. Power effect: a radiant sun-god halo behind it, rubbery cartoon bounce lines and the crystals glowing gold, the most epic and detailed of all the pets. Colors: glowing white, sun gold, cosmic purple, crystal pink and blue.
+```
+

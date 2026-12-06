@@ -1150,6 +1150,135 @@
    "baseName": "Che",
    "animal": "skunk",
    "name": "Che Skunk"
+  },
+  {
+   "id": "whitebeard-godzilla",
+   "kind": "kaiju",
+   "base": "Godzilla",
+   "baseName": "Whitebeard",
+   "animal": "Godzilla",
+   "name": "Whitebeard Godzilla"
+  },
+  {
+   "id": "luffy-king-kong",
+   "kind": "kaiju",
+   "base": "King Kong",
+   "baseName": "Luffy",
+   "animal": "King Kong",
+   "name": "Luffy King Kong"
+  },
+  {
+   "id": "blackbeard-king-ghidorah",
+   "kind": "kaiju",
+   "base": "King Ghidorah",
+   "baseName": "Blackbeard",
+   "animal": "King Ghidorah",
+   "name": "Blackbeard King Ghidorah"
+  },
+  {
+   "id": "usopp-muto",
+   "kind": "kaiju",
+   "base": "MUTO",
+   "baseName": "Usopp",
+   "animal": "MUTO",
+   "name": "Usopp MUTO"
+  },
+  {
+   "id": "shanks-destroyah",
+   "kind": "kaiju",
+   "base": "Destroyah",
+   "baseName": "Shanks",
+   "animal": "Destroyah",
+   "name": "Shanks Destroyah"
+  },
+  {
+   "id": "buggy-mechagodzilla",
+   "kind": "kaiju",
+   "base": "Mechagodzilla",
+   "baseName": "Buggy",
+   "animal": "Mechagodzilla",
+   "name": "Buggy Mechagodzilla"
+  },
+  {
+   "id": "robin-mothra",
+   "kind": "kaiju",
+   "base": "Mothra",
+   "baseName": "Robin",
+   "animal": "Mothra",
+   "name": "Robin Mothra"
+  },
+  {
+   "id": "ace-rodan",
+   "kind": "kaiju",
+   "base": "Rodan",
+   "baseName": "Ace",
+   "animal": "Rodan",
+   "name": "Ace Rodan"
+  },
+  {
+   "id": "zoro-gigan",
+   "kind": "kaiju",
+   "base": "Gigan",
+   "baseName": "Zoro",
+   "animal": "Gigan",
+   "name": "Zoro Gigan"
+  },
+  {
+   "id": "sanji-scylla",
+   "kind": "kaiju",
+   "base": "Scylla",
+   "baseName": "Sanji",
+   "animal": "Scylla",
+   "name": "Sanji Scylla"
+  },
+  {
+   "id": "nami-tiamat",
+   "kind": "kaiju",
+   "base": "Tiamat",
+   "baseName": "Nami",
+   "animal": "Tiamat",
+   "name": "Nami Tiamat"
+  },
+  {
+   "id": "chopper-behemoth",
+   "kind": "kaiju",
+   "base": "Behemoth",
+   "baseName": "Chopper",
+   "animal": "Behemoth",
+   "name": "Chopper Behemoth"
+  },
+  {
+   "id": "brook-skullcrawler",
+   "kind": "kaiju",
+   "base": "Skullcrawler",
+   "baseName": "Brook",
+   "animal": "Skullcrawler",
+   "name": "Brook Skullcrawler"
+  },
+  {
+   "id": "jinbe-shimo",
+   "kind": "kaiju",
+   "base": "Shimo",
+   "baseName": "Jinbe",
+   "animal": "Shimo",
+   "name": "Jinbe Shimo"
+  },
+  {
+   "id": "garp-titan-x",
+   "kind": "kaiju",
+   "base": "Titan X",
+   "baseName": "Garp",
+   "animal": "Titan X",
+   "name": "Garp Titan X"
+  },
+  {
+   "id": "gear-5-luffy-spacegodzilla",
+   "kind": "kaiju",
+   "ultra": true,
+   "base": "SpaceGodzilla",
+   "baseName": "Gear 5 Luffy",
+   "animal": "SpaceGodzilla",
+   "name": "Gear 5 Luffy SpaceGodzilla"
   }
  ]
 }
