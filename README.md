@@ -63,10 +63,10 @@ python3 engine/simulate.py
   - 60 artist pets, 2 per artist: 10% chance from Common eggs, rising to 30% from Legendary. Each artist pet plays that artist's SoundCloud embed.
   - Within its half, the pet is picked evenly.
 - **Variants** (drawn in code over the same image, no extra art):
-  - Frost: icy tint, ice pedestal, snow falling in front of and behind the pet. Rainbow: hue cycle plus a rainbow layer. Cosmic: nebula tint, stars inside the pet, a ring with two orbs orbiting it. Shadow: violet void glow with embers. Glitch: chromatic split + scanlines.
-  - Huge: bigger with an aura. Titanic: biggest, gold pedestal, aura and crown.
-  - Finishes, at most one per pet: Frost 13%, Rainbow 9%, Cosmic 8%, Shadow 8%, Glitch 6%. (Frost and Cosmic replaced Shiny and Golden; old pets were renamed.)
-  - Sizes, at most one per pet: Huge 8%, Titanic 2%.
+  - Frost: icy tint, ice pedestal, snow falling in front of and behind the pet. Rainbow: hue cycle plus a rainbow layer. Cosmic: nebula tint, stars inside the pet, a ring with two orbs orbiting it. Shadow: violet void glow with embers. Glitch: chromatic split + scanlines. Aqua: sea-blue tint with moving light caustics, a rippling water pedestal, bubbles rising in front of and behind the pet. Electric: charged blue tint that surges, a crackling ring, lightning bolts flashing around the pet.
+  - Huge: bigger with an aura. Tiny: half the normal size. Titanic: biggest, gold pedestal, aura and crown.
+  - Finishes, at most one per pet: Frost 9.75%, Rainbow 6.75%, Aqua 6.5%, Cosmic 6%, Shadow 6%, Electric 4.5%, Glitch 4.5% (44% total). (Frost and Cosmic replaced Shiny and Golden; old pets were renamed.)
+  - Sizes, at most one per pet: Huge 8%, Tiny 6%, Titanic 2%.
   - All variant odds are multiplied by 1.0 / 1.1 / 1.25 / 1.4 / 1.6 for Common through Legendary eggs.
   - A finish and a size can stack, for example a Rainbow Titanic.
 - **Your partner's pets** show as eggs until they hatch them. Hatches are shared through a free Firebase database (`sync.url` in the config). Without it, their eggs always stay hidden. Setup: `SYNC_SETUP.md`.

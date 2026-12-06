@@ -154,14 +154,23 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
   const spk = pet.finish === 'Shadow' || pet.size === 'Titanic'
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
-  // Frost / Cosmic particles live in layers behind and in front of the pet, so tilting shows depth
+  // Frost / Cosmic / Aqua / Electric effects live in layers behind and in front of the pet, so tilting shows depth
   const dots = (n, extra = () => '', y0 = -8, y1 = 60) => [...Array(n)].map(() => `<i style="--x:${rnd(2, 94).toFixed(0)}%;--y:${rnd(y0, y1).toFixed(0)}%;--d:${rnd(-6, 0).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)};${extra()}"></i>`).join('');
   const few = size === 'sm' ? .5 : 1;
+  // Aqua: bubbles rising from the pedestal; Electric: lightning bolts that flash around the pet
+  const bubbles = n => [...Array(n)].map(() => `<i style="--x:${rnd(8, 88).toFixed(0)}%;--y:${rnd(62, 88).toFixed(0)}%;--d:${rnd(-5, 0).toFixed(2)}s;--s:${rnd(.5, 1.3).toFixed(2)};--t:${rnd(3.2, 5).toFixed(2)}s"></i>`).join('');
+  const bolt = () => { let x = 10, pts = '10,0'; for (let y = 8; y <= 60; y += 8) { x = Math.max(2, Math.min(18, x + rnd(-7, 7))); pts += ` ${x.toFixed(1)},${y}`; } return pts; };
+  const bolts = n => [...Array(n)].map(() => { const left = Math.random() < .5;
+    return `<i style="--x:${(left ? rnd(-4, 14) : rnd(70, 88)).toFixed(0)}%;--y:${rnd(2, 40).toFixed(0)}%;--d:${rnd(-3, 0).toFixed(2)}s;--t:${rnd(1.6, 3).toFixed(2)}s;--r:${(left ? rnd(-35, 5) : rnd(-5, 35)).toFixed(0)}deg"><svg viewBox="0 0 20 60"><polyline points="${bolt()}"/></svg></i>`; }).join('');
   const fx = pet.finish === 'Frost'
     ? [`<div class="fx fxb">${dots(Math.round(10 * few), () => `--t:${rnd(4, 6.5).toFixed(2)}s`, -10, 20)}</div>`, `<div class="fx fxf">${dots(Math.round(5 * few), () => `--t:${rnd(3, 4.5).toFixed(2)}s`, -10, 20)}</div>`]
     : pet.finish === 'Cosmic'
       ? [`<div class="fx fxb">${dots(Math.round(8 * few))}</div><div class="ring rb"></div>`, `<div class="ring rf"></div><div class="orb o1"></div><div class="orb o2"></div>`]
-      : ['', ''];
+      : pet.finish === 'Aqua'
+        ? [`<div class="fx fxb">${bubbles(Math.round(7 * few))}</div>`, `<div class="fx fxf">${bubbles(Math.round(4 * few))}</div>`]
+        : pet.finish === 'Electric'
+          ? [`<div class="fx fxb">${bolts(size === 'sm' ? 2 : 3)}</div><div class="ring rb"></div>`, `<div class="ring rf"></div><div class="fx fxf">${bolts(size === 'sm' ? 1 : 2)}</div>`]
+          : ['', ''];
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : ''].join(' ');
   return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>

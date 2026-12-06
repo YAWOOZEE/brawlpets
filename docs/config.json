@@ -62,9 +62,21 @@
   "eggs": {
     "artistChanceByTier": [0.10, 0.15, 0.20, 0.25, 0.30],
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
-    "finishes": { "Frost": 0.13, "Rainbow": 0.09, "Cosmic": 0.08, "Shadow": 0.08, "Glitch": 0.06 },
+    "finishes": {
+      "Frost": 0.0975,
+      "Rainbow": 0.0675,
+      "Aqua": 0.065,
+      "Cosmic": 0.06,
+      "Shadow": 0.06,
+      "Electric": 0.045,
+      "Glitch": 0.045
+    },
     "_finishesHelp": "Chance of each finish per pet (at most one finish). The rest are Normal.",
-    "sizes": { "Huge": 0.08, "Titanic": 0.02 },
+    "sizes": {
+      "Huge": 0.08,
+      "Tiny": 0.06,
+      "Titanic": 0.02
+    },
     "_sizesHelp": "Chance of each size per pet (at most one). Stacks with a finish: a Rainbow Titanic is possible.",
     "boostByTier": [1.0, 1.1, 1.25, 1.4, 1.6],
     "_boostHelp": "Finish and size chances are multiplied by this for each egg tier."
