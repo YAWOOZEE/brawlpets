@@ -560,7 +560,7 @@ function renderEggs() {
     return;
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
-    <div class="eggs">${list.map(e => { const b = bossById(e.boss); return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>from #${b?.id} ${esc(b ? (b.type === 'random' ? b.name : title(b.brawlers[0].name)) : '')}</small></button>`; }).join('')}</div>
+    <div class="eggs">${list.map(e => { const b = bossById(e.boss); return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>from #${b?.id} ${esc(b ? (b.type === 'team' ? 'Rival Team' : b.type === 'random' ? b.name : title(b.brawlers[0].name)) : '')}</small></button>`; }).join('')}</div>
     <p class="note">Bigger bosses drop rarer eggs. Rarer eggs mean better odds for artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
