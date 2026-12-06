@@ -3,7 +3,8 @@ name: Update pets
 on:
   schedule:
     # Every 15 min, 5 min after the stats site polls (it runs at :07/:22/:37/:52 and deploys ~2 min later).
-    # Hours are UTC; 08-13 UTC is always overnight in PT.
+    # Hours are UTC; 08-13 UTC is always overnight in PT. The "Quiet hours" step below handles the
+    # edge hours that shift with daylight saving, so nothing updates from 12am to 7am Pacific.
     - cron: "12,27,42,57 0-7,14-23 * * *"
   workflow_dispatch: {}
   push:
@@ -28,10 +29,22 @@ jobs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
+      # No pet updates from 12am to 7am Pacific (games from the night get counted at 7am).
+      # A manual run from the Actions tab still goes through.
+      - name: Quiet hours
+        id: quiet
+        run: |
+          h=$(TZ=America/Los_Angeles date +%-H)
+          if [ "$h" -lt 7 ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "Quiet hours ($h:xx PT), skipping update"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Advance bosses from new ranked games
+        if: steps.quiet.outputs.skip != 'true'
         run: python3 engine/engine.py
       - name: Commit state
         id: commit
+        if: steps.quiet.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

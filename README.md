@@ -7,7 +7,7 @@ A co-op pet-hatching boss game, powered by our real Brawl Stars ranked games.
 
 ## How it works
 
-1. Every 15 minutes, `.github/workflows/update.yml` runs `engine/engine.py`.
+1. Every 15 minutes (except 12am–7am Pacific, when it pauses), `.github/workflows/update.yml` runs `engine/engine.py`.
 2. The engine copies any new games into `docs/state/games.json`. That's our own permanent copy, so stats-site resets don't matter.
 3. It then advances the boss chain and writes `docs/state/game.json`. That file holds every boss, every hit and every egg, including what's inside each egg.
 4. The site (`docs/`) is plain static HTML/CSS/JS. Pets are AI-generated images shown on a 3D-feeling pedestal (tilt, bob, shadow). Bosses use Brawlify portraits.
