@@ -13,8 +13,8 @@
   "seed": "brawl-pets-1",
   "_seedHelp": "Changing this changes every future roll (bosses, pets). Leave it alone.",
 
-  "timer": { "hours": 78 },
-  "_timerHelp": "How long a boss stays after the first game against it. When it runs out the boss escapes: no penalty, the next boss arrives with your next game. Simulated: 78h beats ~90% of bosses at 20 games/day, ~99% at our real pace.",
+  "timer": { "hours": 78, "teamHours": 84 },
+  "_timerHelp": "How long a boss stays after the first game against it. When it runs out the boss escapes: no penalty, the next boss arrives with your next game. Simulated: 78h beats ~90% of bosses at 20 games/day, ~99% at our real pace. Rival teams get teamHours (84h = 3.5 days) since they have more HP.",
 
   "tiers": ["Common", "Rare", "Epic", "Mythic", "Legendary"],
   "tierColors": ["#9be15d", "#4dc3ff", "#b57bff", "#ff5d6c", "#ffc93c"],
@@ -22,7 +22,9 @@
     "gamesByTier": [20, 28, 37, 47, 57],
     "_gamesByTierHelp": "Boss HP for each tier (Common..Legendary), in average games of damage. One average game deals damage.perGame.",
     "jitter": 0.05,
-    "_jitterHelp": "Random +/- spread on HP so two bosses of the same tier aren't identical."
+    "_jitterHelp": "Random +/- spread on HP so two bosses of the same tier aren't identical.",
+  "teamMult": 1.25,
+  "_teamMultHelp": "Rival teams get this much more HP than a single boss of the same tier, since they drop 3 eggs (1.25 = a Mythic team is ~59 average games instead of ~47)."
   },
 
   "bosses": {

@@ -259,6 +259,8 @@ def choose_boss(n, history, recent, cfg):
                 "brawlers": [{"id": p["id"], "name": p["name"]} for p in picks],
                 "facts": {"members": [{"name": p["name"], "faced": p["n"], "beatUs": p["lost"]} for p in picks]}}
     games = cfg["hp"]["gamesByTier"][tier]
+    if boss["type"] == "team":
+        games *= cfg["hp"].get("teamMult", 1)
     hp = round(games * cfg["damage"]["perGame"] * (1 + rng.uniform(-1, 1) * cfg["hp"]["jitter"]))
     boss.update({"id": n, "tier": tier, "hp": hp, "eggs": bc["eggs"][boss["type"]]})
     return boss
@@ -321,7 +323,9 @@ def advance(state, ledger, cfg, pools, now):
     done = {g["t"] for b in bosses for g in b.get("hits", [])}
     last_t = state.get("processed") or ""
     history = [g for g in ledger if g["t"] <= last_t]
-    hours = dt.timedelta(hours=cfg["timer"]["hours"])
+    def hours(b):
+        h = cfg["timer"]["teamHours"] if b["type"] == "team" and "teamHours" in cfg["timer"] else cfg["timer"]["hours"]
+        return dt.timedelta(hours=h)
 
     def spawn():
         nb = choose_boss(len(bosses) + 1, history, recent_keys(bosses, cfg), cfg)
@@ -340,7 +344,7 @@ def advance(state, ledger, cfg, pools, now):
             cur = bosses[-1] if bosses else None
         if cur and cur["status"] == "waiting":
             cur["status"], cur["start"] = "alive", g["t"]
-            cur["deadline"] = iso(ts(g["t"]) + hours)
+            cur["deadline"] = iso(ts(g["t"]) + hours(cur))
         if cur and cur["status"] == "alive":
             hit = game_hit(g, cfg)
             cur["hits"].append(hit)

@@ -22,12 +22,12 @@ When a boss dies or escapes, the next one is picked right away. Its timer starts
 |---|---|---|---|---|
 | Rival | 50% | An enemy brawler we've faced 5+ times | How often it beat us, adjusted for small samples | 1 |
 | Random | 30% | A past random teammate (shown with their most-played brawler) | Their average grade with us | 1 |
-| Rival Team | 20% | 3 rivals (frequent ones more likely) | Their average strength, +1 tier | 3 |
+| Rival Team | 20% | 3 rivals (frequent ones more likely), 25% more HP than a single boss of the same tier | Their average strength, +1 tier | 3 |
 
 - **Tier from strength:** strength is ranked against the other candidates; bottom 20% = Common, then Rare, Epic, Mythic, top 20% = Legendary.
 - **Random swing:** there's a 35% chance the tier moves one step up or down, so any type can be easy or hard.
 - **No repeats:** the same boss can't come back within 6 bosses.
-- **HP:** 20 / 28 / 37 / 47 / 57 average games of damage (Common to Legendary). Every boss runs on a 78-hour timer.
+- **HP:** 20 / 28 / 37 / 47 / 57 average games of damage (Common to Legendary). Every boss runs on a 78-hour timer, except rival teams, which get 84 hours (3.5 days).
 
 ### Damage
 
