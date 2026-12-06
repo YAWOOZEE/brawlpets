@@ -62,9 +62,7 @@
   "eggs": {
     "artistChanceByTier": [0.10, 0.15, 0.20, 0.25, 0.30],
     "kaijuChanceByTier": [0.03, 0.045, 0.06, 0.08, 0.10],
-    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled before the artist chance, so Common = 3% kaiju, 10% artist, 87% brawler. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
-    "ultraChance": 0.03,
-    "_ultraHelp": "Of kaiju rolls, this share is the ultra-rare Gear 5 Luffy SpaceGodzilla (Common egg: 3% x 3% = 0.09%).",
+    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled before the artist chance, so Common = 3% kaiju, 10% artist, 87% brawler. All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "finishes": {
       "Frost": 0.0975,

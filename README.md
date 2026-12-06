@@ -61,7 +61,7 @@ python3 engine/simulate.py
 - **Pet types:** a fixed roster in `docs/roster.json` (126 pets).
   - 66 brawler × animal hybrids.
   - 60 artist pets, 2 per artist: 10% chance from Common eggs, rising to 30% from Legendary. Each artist pet plays that artist's SoundCloud embed.
-  - 16 kaiju hybrids (a kaiju fused with a One Piece character), rarer than artist pets: 3% from Common eggs, rising to 10% from Legendary. One of them, Gear 5 Luffy SpaceGodzilla, is ultra rare (3% of kaiju rolls). Kaiju only drop once their art is in `docs/art/pets`; until then those rolls give brawler pets.
+  - 16 kaiju hybrids (a kaiju fused with a One Piece character), rarer than artist pets: 3% from Common eggs, rising to 10% from Legendary. All 16 are equally likely; Gear 5 Luffy SpaceGodzilla gets a special ULTRA tag. Kaiju only drop once their art is in `docs/art/pets`; until then those rolls give brawler pets.
   - Within its half, the pet is picked evenly.
 - **Variants** (drawn in code over the same image, no extra art):
   - Frost: icy tint, ice pedestal, snow falling in front of and behind the pet. Rainbow: hue cycle plus a rainbow layer. Cosmic: nebula tint, stars inside the pet, a ring with two orbs orbiting it. Shadow: violet void glow with embers. Glitch: chromatic split + scanlines. Aqua: sea-blue tint with moving light caustics, a rippling water pedestal, bubbles rising in front of and behind the pet. Electric: charged blue tint that surges, a crackling ring, lightning bolts flashing around the pet. Meteor (very rare): molten fiery pet with heat waves, fireballs streaking past, embers and a lava pedestal with shockwaves. Toxic (rarest): radioactive green pet with glowing drips, fumes and sparks rising, and a bubbling toxic puddle.

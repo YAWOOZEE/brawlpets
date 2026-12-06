@@ -288,7 +288,7 @@ A chibi fusion of the kaiju Shimo and Jinbe from One Piece. Kaiju body: chibi Sh
 A chibi fusion of the kaiju Titan X and Monkey D. Garp from One Piece. Kaiju body: chibi Titan X: hulking armored kaiju with heavy dark steel-grey plates and a thick armored tail. Character: Garp's silly dog-head Marine hat, grey hair and short beard, a scar over its left eye, and a white Marine coat with gold epaulettes and blue trim (no writing on it). Power effect: a fist glowing with Galaxy Impact energy and a cannonball held like a baseball, ready to throw. Colors: white, navy blue, steel grey, gold.
 ```
 
-### `gear-5-luffy-spacegodzilla.png` (ULTRA RARE)
+### `gear-5-luffy-spacegodzilla.png` (special: ULTRA tag)
 
 ```
 A chibi fusion of the kaiju SpaceGodzilla and Monkey D. Luffy in Gear 5 (Sun God Nika form) from One Piece. Kaiju body: chibi SpaceGodzilla: Godzilla body with huge glowing crystal spires growing from its shoulders, scales full of a starry cosmic galaxy, crystals floating around it. Character: Gear 5 Luffy: everything turned glowing white (white hair, white body, white clothes), fluffy white cloud wisps wrapping its neck and wrists like a scarf, the straw hat with a red band hanging behind it, and Gear 5's wild cartoony laugh with wide bouncy eyes. Power effect: a radiant sun-god halo behind it, rubbery cartoon bounce lines and the crystals glowing gold, the most epic and detailed of all the pets. Colors: glowing white, sun gold, cosmic purple, crystal pink and blue.

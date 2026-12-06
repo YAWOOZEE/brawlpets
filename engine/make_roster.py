@@ -331,7 +331,7 @@ KAIJU = [
   "a fist glowing with Galaxy Impact energy and a cannonball held like a baseball, ready to throw",
   "white, navy blue, steel grey, gold"),
 ]
-# The ultra-rare kaiju: rarest pet in the game, picked only through ultraChance in config.json.
+# The special kaiju: same odds as the other 15, but shown with an ULTRA tag.
 ULTRA = ("Gear 5 Luffy", "Monkey D. Luffy in Gear 5 (Sun God Nika form)", "SpaceGodzilla",
   "chibi SpaceGodzilla: Godzilla body with huge glowing crystal spires growing from its shoulders, scales full of a starry cosmic galaxy, crystals floating around it",
   "Gear 5 Luffy: everything turned glowing white (white hair, white body, white clothes), fluffy white cloud wisps wrapping its neck and wrists like a scarf, the straw hat with a red band hanging behind it, and Gear 5's wild cartoony laugh with wide bouncy eyes",
@@ -415,7 +415,7 @@ md += ["", f"## Kaiju hybrids ({nk}), add the kaiju line below\n",
        "If it looks too realistic or scary, say *\"cuter chibi, rounder, bigger eyes, like a vinyl toy\"*.\n"]
 for p in pets:
     if p["kind"] == "kaiju":
-        md += [f"### `{p['id']}.png`{' (ULTRA RARE)' if p.get('ultra') else ''}\n", "```", p["prompt"], "```\n"]
+        md += [f"### `{p['id']}.png`{' (special: ULTRA tag)' if p.get('ultra') else ''}\n", "```", p["prompt"], "```\n"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
 print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju")
