@@ -398,6 +398,10 @@ def main():
         state = {"version": 1, "bosses": [], "eggs": {}, "processed": None}
     now = ts(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
     before = json.dumps(state, sort_keys=True)
+    # Shiny and Golden were replaced by Frost and Cosmic: rename them on eggs that already dropped
+    for eggs in state["eggs"].values():
+        for e in eggs:
+            e["pet"]["finish"] = {"Shiny": "Frost", "Golden": "Cosmic"}.get(e["pet"]["finish"], e["pet"]["finish"])
     advance(state, ledger, cfg, pools, now)
     changed = added or json.dumps(state, sort_keys=True) != before
     if changed:

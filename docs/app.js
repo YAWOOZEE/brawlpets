@@ -28,6 +28,9 @@ async function load() {
     getJSON('state/game.json', true), getJSON('state/games.json', true),
     getJSON('art/versions.json', true).then(v => { ARTV = v; }, () => {})]);
   ROSTER.by = Object.fromEntries(ROSTER.pets.map(p => [p.id, p]));
+  // Shiny and Golden were replaced by Frost and Cosmic; old pets switch over
+  const RENAMED = { Shiny: 'Frost', Golden: 'Cosmic' };
+  for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
 const tierName = t => CFG.tiers[t];
@@ -149,13 +152,21 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
   const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
   const src = size === 'sm' ? artUrl(`art/pets/sm/${encodeURIComponent(pet.id)}.png`) : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
-  const spk = pet.finish === 'Shiny' || pet.finish === 'Golden' || pet.finish === 'Shadow' || pet.size === 'Titanic'
+  const spk = pet.finish === 'Shadow' || pet.size === 'Titanic'
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
+  // Frost / Cosmic particles live in layers behind and in front of the pet, so tilting shows depth
+  const dots = (n, extra = () => '', y0 = -8, y1 = 60) => [...Array(n)].map(() => `<i style="--x:${rnd(2, 94).toFixed(0)}%;--y:${rnd(y0, y1).toFixed(0)}%;--d:${rnd(-6, 0).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)};${extra()}"></i>`).join('');
+  const few = size === 'sm' ? .5 : 1;
+  const fx = pet.finish === 'Frost'
+    ? [`<div class="fx fxb">${dots(Math.round(10 * few), () => `--t:${rnd(4, 6.5).toFixed(2)}s`, -10, 20)}</div>`, `<div class="fx fxf">${dots(Math.round(5 * few), () => `--t:${rnd(3, 4.5).toFixed(2)}s`, -10, 20)}</div>`]
+    : pet.finish === 'Cosmic'
+      ? [`<div class="fx fxb">${dots(Math.round(8 * few))}</div><div class="ring rb"></div>`, `<div class="ring rf"></div><div class="orb o1"></div><div class="orb o2"></div>`]
+      : ['', ''];
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : ''].join(' ');
   return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
-    <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>
-      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div></div>${spk}</div>
+    <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>${fx[0]}
+      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div></div>${spk}</div>${fx[1]}
     </div>${pet.size === 'Titanic' ? '<div class="crown">👑</div>' : ''}</div>`;
 }
 // missing thumbnail -> try the full image -> silhouette
