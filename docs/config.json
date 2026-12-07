@@ -89,9 +89,9 @@
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
       "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.06, 0.08, 0.10, 0.125, 0.15], "missingWeight": 5,
-        "bossTypes": ["rival", "team"], "bossChance": 0.10, "giftDays": ["2026-12-25"], "giftTier": 0 }
+        "bossTypes": ["rival", "team"], "bossChance": 0.10, "giftDays": ["2026-12-25"], "giftTier": 0, "variantTier": 3 }
     },
-    "_eventsHelp": "Limited-time pets. Eggs that drop between from and to (UTC; these are Dec 6 to the end of Jan 31, Pacific) have chanceByTier (Common..Legendary) of an event pet, taken from the brawler share. Event pets neither of you has gotten yet are missingWeight times as likely. bossChance of bosses of bossTypes spawned during the event get the event modifier: same HP and egg count, but every egg is an event egg (guaranteed event pet; egg tier still sets variant odds). giftDays: one event egg each at 7am Pacific.",
+    "_eventsHelp": "Limited-time pets. Eggs that drop between from and to (UTC; these are Dec 6 to the end of Jan 31, Pacific) have chanceByTier (Common..Legendary) of an event pet, taken from the brawler share. Event pets neither of you has gotten yet are missingWeight times as likely. bossChance of bosses of bossTypes spawned during the event get the event modifier: same HP and egg count, but every egg is an event egg (guaranteed event pet; egg tier still sets variant odds). giftDays: one event egg each at 7am Pacific. Event eggs roll finishes and sizes like a variantTier egg (3 = Mythic).",
     "finishes": {
       "Frost": 0.0975,
       "Rainbow": 0.0675,
