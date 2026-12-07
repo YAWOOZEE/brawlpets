@@ -57,7 +57,7 @@ python3 engine/simulate.py
 ### Eggs and pets
 
 - **Both of you get every egg,** but each egg holds a different pet for each player.
-- **Limited-time event pets** (`eggs.events` in the config): 10 Christmas pets drop only from eggs dropped Dec 6 to Feb 6 (Pacific). Chance per egg rises with egg tier: 12% Common, 16% Rare, 20% Epic, 25% Mythic, 30% Legendary (taken from the brawler share). Pets neither of you has gotten yet are 5× as likely, but repeats still happen. Simulated: ~100% to get all 10 between you at our pace, ~98% at a third of our pace.
+- **Limited-time event pets** (`eggs.events` in the config): 10 Christmas pets drop only from eggs dropped Dec 6 to Jan 31 (Pacific). Chance per egg rises with egg tier: 12% Common, 16% Rare, 20% Epic, 25% Mythic, 30% Legendary (taken from the brawler share). Pets neither of you has gotten yet are 5× as likely, but repeats still happen. Simulated: ~100% to get all 10 between you at our pace (~40 Christmas pets), ~95% at a third of our pace.
 - **Bonus eggs** (settings in `bonusEggs` in the config), each for both of you:
   - A Common egg every day, from 7am Pacific.
   - A Common pity egg when a boss escapes.
