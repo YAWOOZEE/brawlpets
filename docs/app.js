@@ -571,7 +571,7 @@ function musicHTML(pet) {
   const a = ROSTER.artists[rosterPet(pet).base];
   if (!a) return '';
   if (!a.song) return `<div class="music"><a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://soundcloud.com/search?q=${encodeURIComponent(a.name)}">Find ${esc(a.name)} on SoundCloud ↗</a></div>`;
-  return `<div class="music" data-song="${esc(a.song)}"><button class="playbtn">▶ Play ${esc(a.name)}</button></div>`;
+  return `<div class="music" data-song="${esc(a.song)}" data-name="${esc(a.name)}"><button class="playbtn">▶ Play ${esc(a.name)}</button></div>`;
 }
 // An artist's newest upload can be unplayable in embeds (preview-only releases), which stops auto_play cold.
 // SoundCloud's widget API picks a random track, presses play, and skips ahead (up to 3 tracks) until something is actually playing.
@@ -580,10 +580,11 @@ const loadSC = () => scApi ||= new Promise((res, rej) => {
   const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js';
   s.onload = () => res(window.SC); s.onerror = () => { scApi = null; rej(); }; document.head.appendChild(s);
 });
-function kickPlayer(iframe) {
-  loadSC().then(SC => {
+function kickPlayer(iframe, onState = () => { }) {
+  return loadSC().then(SC => {
     const w = SC.Widget(iframe); let skips = 0, started = false;
-    w.bind(SC.Widget.Events.PLAY_PROGRESS, e => { if (e.currentPosition > 0) started = true; });   // once sound plays, leave it alone (so your own pause sticks)
+    w.bind(SC.Widget.Events.PLAY_PROGRESS, e => { if (e.currentPosition > 0) started = true; });
+    w.bind(SC.Widget.Events.PLAY, () => onState(true)); w.bind(SC.Widget.Events.PAUSE, () => onState(false)); w.bind(SC.Widget.Events.FINISH, () => onState(false));   // once sound plays, leave it alone (so your own pause sticks)
     const check = () => setTimeout(() => {
       if (!iframe.isConnected || started) return;   // pet closed, or music is going
       w.isPaused(paused => { if (paused && skips++ < 3) { w.next(); w.play(); check(); } });
@@ -595,16 +596,19 @@ function kickPlayer(iframe) {
         w.play(); check();
       });
     });
-  }).catch(() => { });   // without the API the plain player still works
+    return w;
+  }).catch(() => null);
 }
-// autoplay: start the player right away (opening a pet is a tap, so browsers allow sound; if a phone still
-// blocks it, the SoundCloud player shows its own play button)
+// autoplay: start the player right away (opening a pet is a tap, so browsers allow sound). The SoundCloud
+// player itself is kept off screen; a small pill plays/pauses it, so the viewer stays short.
 function wireMusic(root, autoplay = false) {
   const m = $('.music[data-song]', root); if (!m) return;
   const play = () => {
     const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.dataset.song)}&auto_play=false&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%23ff5500`;
-    m.innerHTML = `<iframe allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
-    kickPlayer($('iframe', m));
+    m.innerHTML = `<button class="mpill">▶ ${esc(m.dataset.name)}</button><iframe class="schide" allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
+    const pill = $('.mpill', m); let playing = false;
+    const show = on => { playing = on; pill.textContent = `${on ? '⏸' : '▶'} ${m.dataset.name}`; pill.classList.toggle('on', on); };
+    kickPlayer($('iframe', m), show).then(w => { pill.onclick = () => w ? (playing ? w.pause() : w.play()) : window.open(m.dataset.song, '_blank', 'noopener'); });
   };
   if (autoplay) play(); else $('.playbtn', m).onclick = play;
 }
