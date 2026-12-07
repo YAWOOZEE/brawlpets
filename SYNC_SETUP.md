@@ -28,12 +28,22 @@ Trading uses the same database. It needs the newer rules in `firebase-rules.json
 
 Until then, the Trades screen says trading isn't switched on yet.
 
+## Turning on fusing (one time)
+
+Fusing uses the same database. It needs the newer rules in `firebase-rules.json`, which add a `fusions` section:
+
+1. Open https://console.firebase.google.com, choose the **brawlpets** project, then **Build → Realtime Database → Rules**.
+2. Replace everything with the current contents of `firebase-rules.json`, then click **Publish**.
+
+Until then, pressing Fuse says fusing isn't switched on yet, and nothing changes.
+
 ## What the rules allow
 
 - Anyone can read which eggs were hatched, and when. The pets themselves are already public in `docs/state/game.json`.
 - A hatch can be written only once, only for our two player tags, and only as a short timestamp.
 - A trade offer can be created between our two tags only. After that, it can only be answered once, as accepted, declined or cancelled, and it can never be edited or deleted.
 - Anyone can read the trades, which only list pet ids.
+- A fusion can be written once, only for our two player tags, and only as two pet ids and a time. It can never be edited or deleted.
 - Nothing else in the database can be read or written.
 - No passwords or keys are involved. The database address isn't a secret.
 

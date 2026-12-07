@@ -148,6 +148,13 @@ main { max-width: 720px; margin: 0 auto; padding: 0 0 calc(var(--nav) + 20px + e
 .tag.Frost { background: linear-gradient(90deg, #e9fbff, #9fe0ff); color: #12406e; } .tag.Cosmic { background: linear-gradient(90deg, #3b2a9e, #7b5cff, #c05cff); color: #fff; }
 .tag.Rainbow { background: linear-gradient(90deg, #ff5d6c, #ffd34d, #5fe39a, #4dc3ff, #b57bff); color: #111; }
 .tag.Shadow { background: #2a1a4a; color: #c9b0ff; border: 1px solid #6a3aff; } .tag.Glitch { background: #00ffd5; color: #ff00aa; }
+.tag.Mini { background: linear-gradient(90deg, #ff9ad5, #b388ff); color: #2a0a3a; } .tag.fused { background: #2e2766; color: #c9bfff; border: 1px solid #6b5fd0; }
+.pcard.Mini { box-shadow: 0 0 0 2px #ff9ad5 inset, 0 0 16px rgba(255, 154, 213, .5); }
+.fusecard { position: relative; } .fusecard .fx2 { position: absolute; top: 6px; right: 8px; font-style: normal; font-family: "Lilita One"; font-size: 18px; color: #ffc93c; text-shadow: 0 2px 0 rgba(0,0,0,.5); z-index: 3; }
+.fusecard .fuseto { display: block; margin-top: 4px; font-size: 12px; color: #c9bfff; }
+.fuserow { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; }
+.fuserow > div { width: 30%; } .fuserow > b { font-family: "Lilita One"; font-size: 22px; color: #ffc93c; }
+.fuserow .fuseout .pstage { filter: drop-shadow(0 0 10px rgba(255, 201, 60, .6)); }
 .tag.Huge { background: #ff8a2e; color: #2a1200; } .tag.Tiny { background: #ffb3d9; color: #5a1038; } .tag.Titanic { background: #ff2a6a; color: #fff; }
 .tag.artist { background: #a06bff; color: #fff; }
 .tag.kaiju { background: linear-gradient(90deg, #0f6b45, #3dff9a); color: #04140c; }
@@ -454,8 +461,13 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .sm .spks i { width: 8px; height: 8px; }
 .s-Huge .bob { left: -6%; right: -6%; height: 104%; }
 .s-Titanic .bob { left: -16%; right: -16%; height: 120%; }
-.s-Tiny .bob { left: 28.5%; right: 28.5%; height: 43%; }   /* half the normal size */
-.s-Tiny .pshadow { left: 40%; right: 40%; }
+.s-Tiny .bob { left: 24.2%; right: 24.2%; height: 51.6%; }   /* 0.6x the normal size */
+.s-Tiny .pshadow { left: 37%; right: 37%; }
+.s-Mini .bob { left: 39.25%; right: 39.25%; height: 21.5%; }   /* 0.25x the normal size */
+.s-Mini .pshadow { left: 44%; right: 44%; }
+.s-Mini .aura { width: 40%; height: 30%; left: 30%; bottom: 8%; border-radius: 50%; opacity: 1;
+  background: radial-gradient(ellipse, rgba(255, 154, 213, .7) 0%, rgba(179, 136, 255, .3) 45%, transparent 70%); animation: minipulse 1.8s ease-in-out infinite; }
+@keyframes minipulse { 50% { transform: scale(1.25); opacity: .7; } }
 /* in small grid cards the art fills the cell edge to edge, so grow less and stay inside the card */
 .pstage.sm.s-Huge .bob { left: 0; right: 0; height: 96%; }
 .pstage.sm.s-Titanic .bob { left: -5%; right: -5%; height: 104%; }

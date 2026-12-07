@@ -101,9 +101,9 @@ async function syncPush() {   // send any of my hatches the database doesn't hav
 }
 async function syncNow() {
   await syncPush();
-  const hatched = await syncPull(), traded = await pullTrades();
+  const hatched = await syncPull(), traded = await pullTrades(), fused = await pullFusions();
   if (hatched) { updateEggBadge(); if (!$('#v-eggs').hidden) renderEggs(); }
-  if (hatched || traded) { updateTradeBadge(); if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
+  if (hatched || traded || fused) { updateTradeBadge(); if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
   if (traded) tradeNews();
 }
 
@@ -115,10 +115,12 @@ async function syncNow() {
 let TRADES = LS.get('trades', {}), TRADE_VIEW = null;
 const uidOf = (tag, eggId) => `${syncKey(tag)}_${eggId}`;
 const tagOfKey = k => CFG.players.find(p => syncKey(p.tag) === k)?.tag;
-function eggByUid(uid) {
+function eggByUidRaw(uid) {
+  if (FUSED[uid]) return FUSED[uid];
   const i = uid.indexOf('_'), tag = tagOfKey(uid.slice(0, i)), egg = (STATE.eggs[tag] || []).find(e => e.id === uid.slice(i + 1));
   return egg ? { tag, egg } : null;
 }
+function eggByUid(uid) { return eggByUidRaw(uid) || (FUSIONS_READY() && !FUSED[uid] ? (ownership(), eggByUidRaw(uid)) : null); }
 const sideOf = (t, s) => Object.keys(t[s] || {});
 function tradeOk(t, own) {
   const from = tagOfKey(t.from), to = tagOfKey(t.to);
@@ -127,15 +129,102 @@ function tradeOk(t, own) {
 function ownership() {
   const own = {};
   for (const p of CFG.players) { const o = opened(p.tag); for (const e of STATE.eggs[p.tag] || []) if (o[e.id]) own[uidOf(p.tag, e.id)] = p.tag; }
-  const done = Object.entries(TRADES).filter(([, t]) => t.status === 'accepted')
-    .sort(([a, x], [b, y]) => String(x.doneAt).localeCompare(String(y.doneAt)) || a.localeCompare(b));
+  // accepted trades and fusions, replayed in time order (both phones get the same answer)
+  const events = Object.entries(TRADES).filter(([, t]) => t.status === 'accepted').map(([id, t]) => ({ t: String(t.doneAt), id, trade: t }));
+  for (const [key, list] of Object.entries(FUSIONS || {})) for (const [fid, f] of Object.entries(list || {})) events.push({ t: String(f.t), id: `${key}_${fid}`, fusion: f, key });
+  events.sort((x, y) => x.t.localeCompare(y.t) || x.id.localeCompare(y.id));
   const skipped = new Set();
-  for (const [id, t] of done) {
-    if (!tradeOk(t, own)) { skipped.add(id); continue; }
-    const from = tagOfKey(t.from), to = tagOfKey(t.to);
-    sideOf(t, 'give').forEach(u => own[u] = to); sideOf(t, 'get').forEach(u => own[u] = from);
+  FUSED = {};
+  for (const ev of events) {
+    if (ev.trade) {
+      const t = ev.trade;
+      if (!tradeOk(t, own)) { skipped.add(ev.id); continue; }
+      const from = tagOfKey(t.from), to = tagOfKey(t.to);
+      sideOf(t, 'give').forEach(u => own[u] = to); sideOf(t, 'get').forEach(u => own[u] = from);
+    } else {
+      const tag = tagOfKey(ev.key), { a, b } = ev.fusion, A = a && eggByUidRaw(a), B = b && eggByUidRaw(b);
+      if (!tag || a === b || own[a] !== tag || own[b] !== tag || !A || !B || fuseKey(A.egg.pet) !== fuseKey(B.egg.pet) || !fuseTo(A.egg.pet)) { skipped.add(ev.id); continue; }
+      delete own[a]; delete own[b];
+      FUSED[ev.id] = { tag, egg: { id: ev.id.slice(ev.key.length + 1), tier: Math.max(A.egg.tier, B.egg.tier), t: ev.t, fused: [a, b],
+        pet: { ...A.egg.pet, size: fuseTo(A.egg.pet) } } };
+      own[ev.id] = tag;
+    }
   }
   return { own, skipped };
+}
+
+// ---------------------------------------------------------------- fusing
+// /fusions/<tag key>/<fusion id> = { a: uid, b: uid, t }. Two of the same pet with the same finish and size fuse into one
+// bigger pet (normal -> Huge, Huge -> Titanic, Tiny -> Mini), keeping the finish. The new pet's uid is "<tag key>_<fusion id>",
+// so it trades like any other pet. Like trades, nothing is stored about ownership; both phones replay the history.
+let FUSIONS = LS.get('fusions', {}), FUSED = {};
+const FUSIONS_READY = () => Object.keys(FUSIONS || {}).length > 0;
+const FUSE_TO = { '': 'Huge', Huge: 'Titanic', Tiny: 'Mini' };
+const fuseTo = p => FUSE_TO[p.size || ''];
+const fuseKey = p => `${p.id}|${p.finish || ''}|${p.size || ''}`;
+async function pullFusions() {
+  if (!SYNC.url) return false;
+  try {
+    const r = await fetch(`${SYNC.url}/fusions.json`, { cache: 'no-store' });
+    SYNC.fuseRules = r.status === 401 || r.status === 403;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = (await r.json()) || {}, changed = JSON.stringify(d) !== JSON.stringify(FUSIONS);
+    FUSIONS = d; LS.set('fusions', d); SYNC.fuseOk = true;
+    return changed;
+  } catch (e) { SYNC.fuseOk = false; console.warn('Fusions unavailable:', e); return false; }
+}
+// My pets that can fuse right now, grouped: same pet, finish and size, not locked in an open trade offer.
+function fuseGroups() {
+  const { own } = ownership();
+  const locked = new Set(openTrades().filter(([, t]) => tradeOk(t, own)).flatMap(([, t]) => [...sideOf(t, 'give'), ...sideOf(t, 'get')]));
+  const g = {};
+  for (const x of petsOf(ME)) if (!x.mystery && fuseTo(x.egg.pet) && !locked.has(x.uid)) (g[fuseKey(x.egg.pet)] ||= []).push(x);
+  return Object.values(g).filter(l => l.length >= 2);
+}
+function fuseFlow(group) {
+  const [x, y] = group, pet = x.egg.pet, to = fuseTo(pet), result = { ...pet, size: to };
+  const tier = Math.max(x.egg.tier, y.egg.tier);
+  if (!SYNC.url) return;
+  openModal(`<h3 class="lilita" style="font-size:24px;margin:4px 0;text-align:center">🧬 Fuse into ${to}?</h3>
+    <div class="fuserow"><div>${petStage(pet, { tier: x.egg.tier, size: 'sm' })}</div><b>+</b><div>${petStage(pet, { tier: y.egg.tier, size: 'sm' })}</div><b>→</b><div class="fuseout">${petStage(result, { tier, size: 'sm' })}</div></div>
+    <div class="vname" style="font-size:20px">${esc(petName(result))}</div><div class="tags" style="justify-content:center;margin-top:6px">${tagHTML(result)}</div>
+    <p class="note" style="text-align:center">Your 2 ${esc(petName(pet))} pets become 1 ${to} pet${pet.finish ? `, still ${esc(pet.finish)}` : ''}. This can't be undone.</p>
+    <p id="fmsg" class="tmsg bad" hidden></p>
+    <p style="text-align:center;margin:12px 0 0"><button class="btn big" id="fgo">🧬 Fuse!</button></p>`, m => {
+    $('#fgo', m).onclick = async e => {
+      e.target.disabled = true; e.target.textContent = 'Fusing…';
+      const fid = `b${Date.now()}-1`, msg = $('#fmsg', m);
+      try {
+        const r = await fetch(`${SYNC.url}/fusions/${syncKey(ME)}/${fid}.json`, { method: 'PUT', body: JSON.stringify({ a: x.uid, b: y.uid, t: new Date().toISOString() }) });
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+        await pullFusions();
+        const made = FUSED[`${syncKey(ME)}_${fid}`] || (ownership(), FUSED[`${syncKey(ME)}_${fid}`]);
+        if (!made) throw new Error('lost');
+        await fuseShow(m, pet, made.egg);
+        renderPets();
+      } catch (err) {
+        msg.hidden = false; e.target.disabled = false; e.target.textContent = '🧬 Fuse!';
+        msg.textContent = err.message === 'rules' ? 'Fusing isn\'t switched on in the database yet (it needs the new database rules).'
+          : err.message === 'lost' ? 'One of those pets moved (a trade or another fuse got there first), so this fuse didn\'t happen.'
+          : 'Couldn\'t reach the database. Check your connection and try again.';
+      }
+    };
+  });
+}
+async function fuseShow(m, pet, egg) {   // the two pets slam together, flash, and the bigger one pops out
+  const row = $('.fuserow', m), [l, , r] = row.children;
+  row.querySelectorAll('b').forEach(b => b.style.opacity = 0); $('.fuseout', m).style.opacity = 0;
+  await Promise.all([anim(l, [{ transform: 'none' }, { transform: 'translateX(60%) scale(.8)', filter: 'brightness(3)' }], 600, { fill: 'forwards' }),
+    anim(r, [{ transform: 'none' }, { transform: 'translateX(-60%) scale(.8)', filter: 'brightness(3)' }], 600, { fill: 'forwards' })]);
+  const fl = document.createElement('div'); fl.className = 'flash'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 800);
+  const p = egg.pet;
+  const sheet = $('.sheet', m);
+  sheet.innerHTML = `<button class="x" aria-label="Close">✕</button><div class="viewer">${petStage(p, { tier: egg.tier, size: 'lg', tilt: true })}</div>
+    <div class="sub lilita" style="text-align:center;color:#ffc93c;font-size:22px;margin-top:6px">🧬 FUSED! ${esc(p.size.toUpperCase())}!</div>
+    <div class="vname">${esc(petName(p))}</div><div class="tags" style="justify-content:center;margin-top:6px">${tagHTML(p)}</div>
+    <p style="text-align:center;margin:12px 0 0"><button class="btn" id="fdone">Nice!</button></p>`;
+  await anim($('.pstage', m), [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
+  $('#fdone', m).onclick = closeModal; $('.x', m).onclick = closeModal;
 }
 const openTrades = () => Object.entries(TRADES).filter(([, t]) => t.status === 'open').sort(([, a], [, b]) => String(b.t).localeCompare(String(a.t)));
 const incoming = () => { const { own } = ownership(); return openTrades().filter(([, t]) => tagOfKey(t.to) === ME && tradeOk(t, own)); };
@@ -531,22 +620,25 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 
 function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const pet = egg.pet, r = rosterPet(pet), b = bossById(egg.boss);
-  const when = opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
+  const when = egg.fused ? egg.t : opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
+  const fg = ownerTag === ME && SYNC.url ? fuseGroups().find(l => l.some(x => x.uid === uid)) : null;
   const canTrade = SYNC.url && when && (ownerTag === ME || ownerTag === PARTNER);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true })}</div>
     <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
     <div class="vrows">
-      <div><small>Egg</small><span style="color:${tierColor(eT(egg))}">${tierName(eT(egg))}</span></div>
+      <div><small>Egg</small>${egg.fused ? '🧬 Fused' : `<span style="color:${tierColor(eT(egg))}">${tierName(eT(egg))}</span>`}</div>
       <div><small>Owner</small>${esc(player(ownerTag)?.name)}</div>
-      <div><small>From</small>${egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
-      <div><small>${when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
+      <div><small>From</small>${egg.fused ? (src => `2 × ${src.size ? src.size + ' ' : ''}${esc(petName(src))}`)(eggByUid(egg.fused[0])?.egg.pet || { ...pet, size: null }) : egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
+      <div><small>${egg.fused ? 'Fused' : when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
     </div>
+    ${fg ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vfuse">🧬 Fuse 2 into ${fuseTo(pet)}${fg.length > 2 ? ` (you have ${fg.length})` : ''}</button></p>` : ''}
     ${canTrade ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vtrade">🔁 ${ownerTag === ME ? 'Trade this pet' : 'Ask for this pet'}</button></p>` : ''}
     <p class="note" style="text-align:center">Drag the pet to tilt it.</p>`, m => {
     wireMusic(m, true);
     $('#vtrade', m)?.addEventListener('click', () => tradeBuilder(ownerTag === ME ? { give: [uid] } : { get: [uid] }));
+    $('#vfuse', m)?.addEventListener('click', () => fuseFlow([fg.find(x => x.uid === uid), fg.find(x => x.uid !== uid)]));
   });
 }
 
@@ -574,7 +666,7 @@ function hatchFlow(eggs) {
         const k = Math.min(1, taps / need + (now - t0) / 9000), t = now / 1000;
         eg.style.transform = `rotate(${(Math.sin(t * (14 + k * 22)) * (3 + k * 16)).toFixed(2)}deg) scale(${(1 + k * .08).toFixed(3)})`;
         eg.style.setProperty('--glow', (k * (rare ? 1 : .6)).toFixed(2));
-        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : '#ffc93c');
+        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : pet.size === 'Mini' ? '#ff9ad5' : '#ffc93c');
         if (k >= 1) return res();
         raf = requestAnimationFrame(loop);
       };
@@ -589,7 +681,7 @@ function hatchFlow(eggs) {
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
     const r = rosterPet(pet);
     const vname = [pet.finish, pet.size].filter(Boolean).join(' ');
-    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
+    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' || pet.size === 'Mini' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
     $('.htext', ov).innerHTML = `<div class="sub">${headline}</div><div class="lilita">${esc(r.name)}</div><div class="tags">${tagHTML(pet)}</div>`;
     const btns = $('.hbtns', ov);
     if (pet.kind === 'artist' && ROSTER.artists[r.base]?.song) {
@@ -630,7 +722,7 @@ function petsOf(tag) {   // pets this player owns now (hatched or traded in); fo
   if (tag !== ME) list.push(...(STATE.eggs[tag] || []).filter(e => !o[e.id]).map(e => ({ egg: e, mystery: true })));
   return list.sort((a, b) => String(b.egg.t).localeCompare(String(a.egg.t)) || b.egg.id.localeCompare(a.egg.id, undefined, { numeric: true }));
 }
-const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
+const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${egg.fused ? '<span class="tag fused">🧬 Fused</span>' : ''}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
 function renderPets() {
   const el = $('#v-pets');
   PV.owner = PV.owner || ME;
@@ -642,10 +734,17 @@ function renderPets() {
   const ne = count('event'), fe = count('event', has);
   const together = new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery).map(x => x.egg.pet.id)));
   const evName = k => CFG.eggs.events?.[k]?.name || k;
-  const filters = { all: 'All', event: '🎄 Christmas', kaiju: '🦖 Kaiju', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
+  const fgs = PV.owner === ME && SYNC.url ? fuseGroups() : [];
+  const filters = { all: 'All', ...(PV.owner === ME && SYNC.url ? { fuse: `🧬 Fuse${fgs.length ? ` (${fgs.length})` : ''}` } : {}), event: '🎄 Christmas', kaiju: '🦖 Kaiju', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
   const seg = CFG.players.map(p => `<button data-owner="${p.tag}" class="${PV.owner === p.tag ? 'on' : ''}">${p.tag === ME ? 'Mine' : esc(p.name) + "'s"}</button>`).join('');
   let body;
-  if (PV.filter === 'index') {
+  if (PV.filter === 'fuse' && PV.owner !== ME) PV.filter = 'all';
+  if (PV.filter === 'fuse') {
+    body = `<p class="note">Fuse 2 of the same pet with the same finish and size: normal → <b>Huge</b>, Huge → <b>Titanic</b>, Tiny → <b>Mini</b>. The finish stays. Pets in an open trade offer can't be fused.</p>` +
+      (fgs.length ? `<div class="grid">${fgs.map((l, i) => { const p = l[0].egg.pet;
+        return `<button class="pcard fusecard ${p.kind} ${p.finish ? 'f-' + p.finish : ''} ${p.size || ''}" data-fuse="${i}" style="--tc:${tierColor(l[0].egg.tier)}">${petStage(p, { tier: l[0].egg.tier, size: 'sm' })}<em class="fx2">×${l.length}</em><b>${esc(petName(p))}</b><div class="tags">${tagHTML(p)}</div><span class="fuseto">🧬 → ${fuseTo(p)}</span></button>`; }).join('')}</div>`
+        : `<div class="empty"><b>Nothing to fuse yet</b>Get 2 of the same pet with the same finish and size.</div>`);
+  } else if (PV.filter === 'index') {
     const card = r => `<div class="ix ${found.has(r.id) ? 'yes' : 'no'}">${petStage({ id: r.id, kind: r.kind }, { size: 'sm' })}<span>${found.has(r.id) ? esc(r.name) : '???'}</span></div>`;
     body = `<h4 class="sec">Brawler pets ${fb}/${nb}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'brawler').map(card).join('')}</div>
       <h4 class="sec">Artist pets ${fa}/${na}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'artist').map(card).join('')}</div>
@@ -673,6 +772,7 @@ function renderPets() {
   $$('[data-owner]', el).forEach(b => b.onclick = () => { PV.owner = b.dataset.owner; renderPets(); if (PV.owner !== ME) syncNow(); });
   $$('[data-f]', el).forEach(b => b.onclick = () => { PV.filter = b.dataset.f; renderPets(); });
   $$('[data-pet]', el).forEach(b => b.onclick = () => { const x = eggByUid(b.dataset.pet); if (x) viewPet(x.egg, PV.owner, x.tag); });
+  $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fgs[+b.dataset.fuse]));
   $('#opentrades', el)?.addEventListener('click', () => tradesView());
 }
 

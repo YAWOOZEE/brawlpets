@@ -17,15 +17,25 @@
       "$trade": {
         ".write": "!data.exists()",
         ".validate": "newData.hasChildren(['from', 'to', 't', 'status']) && (newData.hasChild('give') || newData.hasChild('get'))",
-        "from": { ".validate": "(newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV') && newData.val() !== newData.parent().child('to').val()" },
-        "to": { ".validate": "newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV'" },
+        "from": {
+          ".validate": "(newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV') && newData.val() !== newData.parent().child('to').val()"
+        },
+        "to": {
+          ".validate": "newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV'"
+        },
         "give": {
-          "$uid": { ".validate": "newData.val() === true && ($uid.beginsWith('QUJL8CLUC_') || $uid.beginsWith('2QL9URJRV_')) && $uid.matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/)" }
+          "$uid": {
+            ".validate": "newData.val() === true && ($uid.beginsWith('QUJL8CLUC_') || $uid.beginsWith('2QL9URJRV_')) && $uid.matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/)"
+          }
         },
         "get": {
-          "$uid": { ".validate": "newData.val() === true && ($uid.beginsWith('QUJL8CLUC_') || $uid.beginsWith('2QL9URJRV_')) && $uid.matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/)" }
+          "$uid": {
+            ".validate": "newData.val() === true && ($uid.beginsWith('QUJL8CLUC_') || $uid.beginsWith('2QL9URJRV_')) && $uid.matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/)"
+          }
         },
-        "t": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
         "status": {
           ".write": "data.val() === 'open'",
           ".validate": "newData.isString() && ((!data.exists() && newData.val() === 'open') || (data.val() === 'open' && (newData.val() === 'accepted' || newData.val() === 'declined' || newData.val() === 'cancelled')))"
@@ -34,7 +44,31 @@
           ".write": "!data.exists()",
           ".validate": "newData.isString() && newData.val().length <= 40 && newData.parent().child('status').val() !== 'open'"
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "fusions": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$fusion": {
+          ".write": "!data.exists()",
+          ".validate": "$fusion.matches(/^b[0-9]+-[0-9]+$/) && $fusion.length >= 16 && newData.hasChildren(['a', 'b', 't'])",
+          "a": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/) && (newData.val().beginsWith('QUJL8CLUC_') || newData.val().beginsWith('2QL9URJRV_'))"
+          },
+          "b": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/) && (newData.val().beginsWith('QUJL8CLUC_') || newData.val().beginsWith('2QL9URJRV_')) && newData.val() !== newData.parent().child('a').val()"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }

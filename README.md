@@ -58,6 +58,8 @@ python3 engine/simulate.py
 
 - **Both of you get every egg,** but each egg holds a different pet for each player.
 - **Limited-time event pets** (`eggs.events` in the config): 10 Christmas pets drop only during Dec 6 to Jan 31 (Pacific). Chance per egg rises with egg tier: 6% Common, 8% Rare, 10% Epic, 12.5% Mythic, 15% Legendary (taken from the brawler share). 10% of rival and rival-team bosses spawned during the event are Christmas bosses: same HP and egg count, but every egg is a Christmas egg with a guaranteed Christmas pet. Christmas eggs (from these bosses and the Christmas Day gift) get Mythic-egg odds for finishes and sizes. Each of you also gets a Christmas egg on Christmas Day. Pets neither of you has yet are 5× as likely; repeats still happen. Simulated: ~31 Christmas pets between you (usually 22 to 41), 99% to get all 10. Egg art: `docs/art/eggs/christmas.png` (drawn candy-cane egg until then).
+- **Sizes:** Huge 8%, Tiny 6% (0.6× size), Titanic 2%, Mini 1% (0.25× size) from Common eggs, multiplied by the tier boost below.
+- **Fusing** (Pets → 🧬 Fuse, or the pet's own page): 2 of the same pet with the same finish and size fuse into one: normal → Huge, Huge → Titanic, Tiny → Mini. The finish stays. Pets in an open trade offer can't be fused. Fusions are saved in the database at `/fusions` (needs the current `firebase-rules.json`), and the fused pet can be traded like any other.
 - **Bonus eggs** (settings in `bonusEggs` in the config), each for both of you:
   - A Common egg every day, from 7am Pacific.
   - A Common pity egg when a boss escapes.

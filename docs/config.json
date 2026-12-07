@@ -107,7 +107,8 @@
     "sizes": {
       "Huge": 0.08,
       "Tiny": 0.06,
-      "Titanic": 0.02
+      "Titanic": 0.02,
+      "Mini": 0.01
     },
     "_sizesHelp": "Chance of each size per pet (at most one). Stacks with a finish: a Rainbow Titanic is possible.",
     "boostByTier": [1.0, 1.1, 1.25, 1.4, 1.6],
