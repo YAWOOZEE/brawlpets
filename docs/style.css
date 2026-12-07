@@ -459,8 +459,8 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   filter: drop-shadow(0 0 3px #fff); animation: spk 2.4s ease-in-out infinite; animation-delay: var(--d); }
 @keyframes spk { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
 .sm .spks i { width: 8px; height: 8px; }
-.s-Huge .bob { left: -6%; right: -6%; height: 104%; }
-.s-Titanic .bob { left: -16%; right: -16%; height: 120%; }
+.s-Huge .bob { left: -10.2%; right: -10.2%; height: 120.4%; }   /* 1.4x the normal size */
+.s-Titanic .bob { left: -36%; right: -36%; height: 172%; }   /* 2x the normal size */
 .s-Tiny .bob { left: 24.2%; right: 24.2%; height: 51.6%; }   /* 0.6x the normal size */
 .s-Tiny .pshadow { left: 37%; right: 37%; }
 .s-Mini .bob { left: 39.25%; right: 39.25%; height: 21.5%; }   /* 0.25x the normal size */
@@ -469,8 +469,6 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   background: radial-gradient(ellipse, rgba(255, 154, 213, .7) 0%, rgba(179, 136, 255, .3) 45%, transparent 70%); animation: minipulse 1.8s ease-in-out infinite; }
 @keyframes minipulse { 50% { transform: scale(1.25); opacity: .7; } }
 /* in small grid cards the art fills the cell edge to edge, so grow less and stay inside the card */
-.pstage.sm.s-Huge .bob { left: 0; right: 0; height: 96%; }
-.pstage.sm.s-Titanic .bob { left: -5%; right: -5%; height: 104%; }
 .s-Huge .aura, .s-Titanic .aura { width: 92%; height: 42%; left: 4%; bottom: 4%; border-radius: 50%;
   background: radial-gradient(ellipse, color-mix(in srgb, var(--tc) 55%, transparent) 0%, transparent 70%); animation: pulse 2.2s ease-in-out infinite; }
 .s-Titanic .aura { width: 130%; height: 80%; left: -15%; bottom: 0; background: radial-gradient(ellipse, rgba(255, 201, 60, .55) 0%, rgba(255, 42, 106, .25) 40%, transparent 70%); }
