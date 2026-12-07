@@ -48,6 +48,16 @@ const bossName = b => b.type === 'random' ? b.name : b.brawlers.map(x => title(x
 const opened = tag => LS.get('opened_' + tag, {});
 function markOpened(tag, id, t) { const o = opened(tag); if (o[id]) return false; o[id] = t; LS.set('opened_' + tag, o); return true; }
 const myEggs = () => STATE.eggs[ME] || [];
+const titleCase = x => String(x).toLowerCase().replace(/\b\w+/g, w => /^[iv]+$/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1));
+// Where an egg came from: a beaten boss, an escaped boss (pity), the daily egg or a ranked season reward.
+function eggFrom(e) {
+  const b = bossById(e.boss), bn = b ? `#${b.id} ${b.type === 'team' ? 'Rival Team' : b.type === 'random' ? b.name : title(b.brawlers[0].name)}` : '';
+  if (e.src === 'daily') return 'Daily egg';
+  if (e.src === 'season') return `Season ${e.season} reward · ${titleCase(e.rank)}`;
+  if (e.src === 'pity') return `Pity egg · ${bn} escaped`;
+  return `from ${bn}`;
+}
+const hasPity = b => (STATE.eggs[ME] || []).some(e => e.src === 'pity' && e.boss === b.id);
 
 // ---------------------------------------------------------------- shared hatch sync
 // Hatches are saved to a Firebase Realtime Database (config.json "sync.url") through its plain REST API,
@@ -438,7 +448,12 @@ async function replay(segs) {
         gameCard(null);
         await banner(`ESCAPED!<small>${Math.round(Math.min(1, b.dealt / b.hp) * 100)}% damage done. No worries, the next boss is coming.</small>`, '#a59fcf', 1600);
         await Arena.escape();
+        if (hasPity(b)) {
+          await Arena.dropEggs(1, 0);
+          await banner(`+1 ${tierName(0)} pity egg!<small>for both of you</small>`, tierColor(0), 1500);
+        }
       });
+      if (hasPity(b)) newEggs += 1;
     }
   }
   totalEl.remove(); $$('.eggdrop').forEach(e => e.remove());
@@ -518,7 +533,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
     <div class="vrows">
       <div><small>Egg</small><span style="color:${tierColor(egg.tier)}">${tierName(egg.tier)}</span></div>
       <div><small>Owner</small>${esc(player(ownerTag)?.name)}</div>
-      <div><small>From boss</small>#${b?.id} ${esc(b ? bossName(b) : '?')}</div>
+      <div><small>From</small>${egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
       <div><small>${when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
     </div>
     ${canTrade ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vtrade">🔁 ${ownerTag === ME ? 'Trade this pet' : 'Ask for this pet'}</button></p>` : ''}
@@ -588,12 +603,12 @@ function updateEggBadge() { const n = unopened().length; const e = $('#eggcount'
 function renderEggs() {
   const el = $('#v-eggs'), list = unopened();
   if (!list.length) {
-    el.innerHTML = `<div class="row"><h2>Eggs</h2></div><div class="empty"><b>No eggs to hatch</b>Beat the boss to get eggs. You both get every egg, but each of you hatches your own pet from it.</div>`;
+    el.innerHTML = `<div class="row"><h2>Eggs</h2></div><div class="empty"><b>No eggs to hatch</b>Beat the boss to get eggs, and come back daily for a free Common egg. You both get every egg, but each of you hatches your own pet from it.</div>`;
     return;
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
-    <div class="eggs">${list.map(e => { const b = bossById(e.boss); return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>from #${b?.id} ${esc(b ? (b.type === 'team' ? 'Rival Team' : b.type === 'random' ? b.name : title(b.brawlers[0].name)) : '')}</small></button>`; }).join('')}</div>
-    <p class="note">Bigger bosses drop rarer eggs. Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
+    <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
+    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common egg every day, a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
 }
@@ -777,7 +792,7 @@ function renderLog() {
       if (b.status === 'dead') { const hrs = (new Date(b.end) - new Date(b.start)) / 3600e3; sub += ` · ${b.hits.length} games in ${hrs < 24 ? Math.max(1, Math.round(hrs)) + 'h' : (hrs / 24).toFixed(1) + ' days'}`; }
       if (b.status === 'escaped') sub += ` · got it to ${100 - pct}% HP`;
       if (b.start) sub += ` · ${day(b.start)}`;
-      return `<button class="lb" data-b="${b.id}"><span class="imgs">${b.brawlers.map(x => `<img src="${icon(x.id)}" alt="" loading="lazy">`).join('')}</span><div><b>#${b.id} ${esc(bossName(b))}</b><small>${sub}</small></div><span class="res ${b.status}">${res}${b.status === 'dead' ? `<br><small style="color:${tierColor(b.tier)}">+${b.eggs} 🥚</small>` : ''}</span></button>`;
+      return `<button class="lb" data-b="${b.id}"><span class="imgs">${b.brawlers.map(x => `<img src="${icon(x.id)}" alt="" loading="lazy">`).join('')}</span><div><b>#${b.id} ${esc(bossName(b))}</b><small>${sub}</small></div><span class="res ${b.status}">${res}${b.status === 'dead' ? `<br><small style="color:${tierColor(b.tier)}">+${b.eggs} 🥚</small>` : hasPity(b) ? `<br><small style="color:${tierColor(0)}">+1 🥚</small>` : ''}</span></button>`;
     }).join('')}</div>`;
   $$('[data-b]', el).forEach(x => x.onclick = () => bossDetail(bossById(+x.dataset.b)));
 }
@@ -824,6 +839,27 @@ function welcome() {
     m.onclick = null; const fin = () => { closeModal(); res(); }; $('#wgo').onclick = fin; $('.x', m).onclick = fin;
   }));
 }
+// Announce daily and season-reward eggs once each (pity eggs show in the boss replay).
+async function bonusNews() {
+  const told = new Set(LS.get('bonusSeen', [])), open = opened(ME);
+  const fresh = myEggs().filter(e => (e.src === 'daily' || e.src === 'season') && !told.has(e.id) && !open[e.id]);
+  if (!fresh.length) return;
+  go('boss');
+  const season = fresh.filter(e => e.src === 'season'), daily = fresh.filter(e => e.src === 'daily');
+  if (season.length) {
+    const s = season[0], top = Math.max(...season.map(e => e.tier)), names = season.map(e => tierName(e.tier)).join(' + ');
+    await Arena.dropEggs(season.length, top);
+    await banner(`SEASON ${s.season} REWARD!<small>You ended in ${esc(titleCase(s.rank))}: ${names} egg${season.length > 1 ? 's' : ''}</small>`, tierColor(top), 2400);
+  }
+  if (daily.length) {
+    await Arena.dropEggs(Math.min(daily.length, 3), 0);
+    await banner(`+${daily.length} DAILY EGG${daily.length > 1 ? 'S' : ''}!<small>a free ${tierName(0)} egg every day</small>`, tierColor(0), 1600);
+  }
+  $$('.eggdrop').forEach(e => e.remove());
+  LS.set('bonusSeen', [...told, ...fresh.map(e => e.id)].slice(-200));
+  updateEggBadge();
+  setTimeout(() => go('eggs'), 400);
+}
 async function boot() {
   try { await load(); } catch (e) { $('#loading').textContent = 'Could not load the game data. Try again in a minute.'; console.error(e); return; }
   Arena.init();
@@ -849,6 +885,7 @@ async function boot() {
   }
   const segs = buildSegments();
   if (segs.length) { go('boss'); await replay(segs); } else markSeen();
+  await bonusNews();
   tradeNews();
 }
 boot();

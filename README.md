@@ -57,6 +57,10 @@ python3 engine/simulate.py
 ### Eggs and pets
 
 - **Both of you get every egg,** but each egg holds a different pet for each player.
+- **Bonus eggs** (settings in `bonusEggs` in the config), each for both of you:
+  - A Common egg every day, from 7am Pacific.
+  - A Common pity egg when a boss escapes.
+  - Season-end eggs for the rank you finish a ranked season on: Diamond 1 Mythic, Mythic I 2 Mythic, Mythic II 1 Legendary + 1 Mythic, Mythic III 2 Legendary, Legendary and up 3 Legendary. The stats site saves the last rank it saw each season in its `ranked.json`.
 - **Egg tier = boss tier.** Pets are rolled when the egg drops and saved, so changing the config later never changes them.
 - **Pet types:** a fixed roster in `docs/roster.json` (126 pets).
   - 66 brawler × animal hybrids.

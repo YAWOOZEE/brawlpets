@@ -59,6 +59,29 @@
     "shortGame": 0.6
   },
 
+  "bonusEggs": {
+    "_help": "Eggs that don't come from beating a boss. Tiers: 0 Common, 1 Rare, 2 Epic, 3 Mythic, 4 Legendary.",
+    "dailyFrom": "2026-12-06",
+    "dailyTier": 0,
+    "dailyHour": 7,
+    "dailyZone": "America/Los_Angeles",
+    "_dailyHelp": "One egg each per Pacific day, from dailyHour (7am, when quiet hours end).",
+    "pityFrom": "2026-12-06T00:00:00Z",
+    "pityTier": 0,
+    "_pityHelp": "One egg each when a boss escapes (bosses that escape after pityFrom).",
+    "rankedSource": "https://yawoozee.github.io/brawl-ranked2/ranked.json",
+    "seasonFrom": 51,
+    "seasonRewards": {
+      "DIAMOND": [3],
+      "MYTHIC I": [3, 3],
+      "MYTHIC II": [4, 3],
+      "MYTHIC III": [4, 4],
+      "LEGENDARY": [4, 4, 4],
+      "MASTERS": [4, 4, 4],
+      "PRO": [4, 4, 4]
+    },
+    "_seasonHelp": "Eggs each for the rank you end a ranked season on (the stats site's last reading of that season). Exact names like MYTHIC II win over the league name. Lower ranks get nothing."
+  },
   "eggs": {
     "artistChanceByTier": [0.10, 0.15, 0.20, 0.25, 0.30],
     "kaijuChanceByTier": [0.03, 0.045, 0.06, 0.08, 0.10],

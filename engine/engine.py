@@ -11,6 +11,7 @@ docs/state/game.json, so hatched pets never change.
   python3 engine/engine.py --rebuild       # throw away the boss chain and replay all games
 """
 import argparse, datetime as dt, hashlib, json, os, random, re, urllib.request
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -319,6 +320,57 @@ def drop_eggs(state, boss, cfg, pools):
                         "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"])})
 
 
+def season_reward(rank, rewards):
+    """Egg tiers for ending a ranked season at this rank, e.g. 'MYTHIC II' -> [4, 3].
+    An exact name ('MYTHIC II') wins over its league ('MYTHIC'); unknown or low ranks get nothing."""
+    rank = (rank or "").upper().strip()
+    return rewards.get(rank, rewards.get(rank.split(" ")[0], []))
+
+
+def bonus_eggs(state, cfg, roster, now, ranked):
+    """Eggs that don't come from beating a boss. Safe to run every update: each egg has a fixed id
+    and is only added once. Ids keep the b<number>-<number> shape the hatch/trade database expects:
+      pity   b<boss>-0         Common egg each when a boss escapes (bosses ending after pityFrom)
+      daily  b<YYYYMMDD>-1     Common egg each per Pacific day from dailyFrom
+      season b99<season>-<k>   eggs for where each of us ended a ranked season (seasons >= seasonFrom)"""
+    bc = cfg.get("bonusEggs")
+    if not bc:
+        return 0
+    added = 0
+    for p in cfg["players"]:
+        tag = p["tag"]
+        lst = state["eggs"].setdefault(tag, [])
+        have = {e["id"] for e in lst}
+        def give(eid, tier, t, **extra):
+            nonlocal added
+            if eid in have:
+                return
+            lst.append(dict({"id": eid, "boss": None, "tier": tier, "t": t,
+                             "pet": roll_pet(cfg, roster, eid, tag, tier)}, **extra))
+            have.add(eid)
+            added += 1
+        for b in state["bosses"]:
+            if b["status"] == "escaped" and b.get("end", "") >= bc["pityFrom"]:
+                give(f"b{b['id']}-0", bc["pityTier"], b["end"], boss=b["id"], src="pity")
+        tz = ZoneInfo(bc.get("dailyZone", "America/Los_Angeles"))
+        day = dt.date.fromisoformat(bc["dailyFrom"])
+        today = now.astimezone(tz).date()
+        while day <= today:
+            start = dt.datetime.combine(day, dt.time(bc.get("dailyHour", 7)), tz).astimezone(dt.timezone.utc)
+            if start <= now:
+                give(f"b{day:%Y%m%d}-1", bc["dailyTier"], iso(start), src="daily")
+            day += dt.timedelta(days=1)
+        seasons = ((ranked or {}).get("seasons") or {}).get(tag, {})
+        latest = max([int(k) for k in seasons] + list(((ranked or {}).get("current") or {}).values()) or [0])
+        for sid in sorted(int(k) for k in seasons):
+            if sid < bc["seasonFrom"] or sid >= latest:
+                continue   # only seasons that are over
+            rank = seasons[str(sid)]["rank"]
+            for k, tier in enumerate(season_reward(rank, bc["seasonRewards"])):
+                give(f"b99{sid}-{k + 1}", tier, iso(now), src="season", season=sid, rank=rank)
+    return added
+
+
 # ---------------------------------------------------------------- chain
 
 def strip(boss):
@@ -384,6 +436,7 @@ def main():
     ap.add_argument("--file")
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--now")
+    ap.add_argument("--ranked", help="local ranked.json for testing")
     a = ap.parse_args()
     cfg = load(CONFIG)
     pools = load(POOLS)
@@ -413,6 +466,18 @@ def main():
         for e in eggs:
             e["pet"]["finish"] = {"Shiny": "Frost", "Golden": "Cosmic"}.get(e["pet"]["finish"], e["pet"]["finish"])
     advance(state, ledger, cfg, pools, now)
+    ranked = None
+    if cfg.get("bonusEggs", {}).get("rankedSource") and not a.file:
+        try:
+            req = urllib.request.Request(cfg["bonusEggs"]["rankedSource"] + f"?t={int(now.timestamp())}",
+                                         headers={"User-Agent": "brawl-pets"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                ranked = json.load(r)
+        except Exception as ex:   # no ranked.json yet, or the stats site is down: try again next run
+            print(f"ranked seasons unavailable: {ex}")
+    if a.ranked:
+        ranked = load(a.ranked)
+    bonus_eggs(state, cfg, pools, now, ranked)
     changed = added or json.dumps(state, sort_keys=True) != before
     if changed:
         state["updated"] = iso(now)
