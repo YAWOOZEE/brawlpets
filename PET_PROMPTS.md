@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-144 pets (66 brawler hybrids, 62 artist pets, 16 kaiju hybrids) + 5 eggs.
+154 pets (66 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -294,3 +294,20 @@ A chibi fusion creature: half a hulking armored monster, half a tough old navy h
 A chibi fusion creature: half a cosmic crystal monster from outer space, half a joyful sun-god pirate in his glowing awakened form. Monster body: upright reptile with huge glowing crystal spires growing from its shoulders, scales full of a starry galaxy, crystals floating around it. Hero style: everything glowing white (white hair, white body, white clothes), fluffy white cloud wisps wrapping its neck and wrists like a scarf, a straw hat with a red band hanging behind it, and a wild cartoony laugh with wide bouncy eyes. Power effect: a radiant sun halo behind it, rubbery cartoon bounce lines and the crystals glowing gold; the most epic and detailed pet of all. Colors: glowing white, sun gold, cosmic purple, crystal pink and blue.
 ```
 
+
+## Limited-time event pets (10)
+
+Art made separately; files listed so the names match.
+
+| File | Event |
+|---|---|
+| `yeti-kevin.png` | Christmas |
+| `ebenezer-ghost.png` | Christmas |
+| `snowboarder-skeleton.png` | Christmas |
+| `fall-guys-narwhal.png` | Christmas |
+| `krampus-among-us.png` | Christmas |
+| `jolene-reindeer.png` | Christmas |
+| `blue-reindeer.png` | Christmas |
+| `among-us-santa.png` | Christmas |
+| `minion-snowman.png` | Christmas |
+| `sour-patch-kid-skier.png` | Christmas |

@@ -1279,6 +1279,96 @@
    "baseName": "Gear 5 Luffy",
    "animal": "SpaceGodzilla",
    "name": "Gear 5 Luffy SpaceGodzilla"
+  },
+  {
+   "id": "yeti-kevin",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Yeti",
+   "baseName": "Yeti",
+   "animal": "Kevin",
+   "name": "Yeti Kevin"
+  },
+  {
+   "id": "ebenezer-ghost",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Ebenezer",
+   "baseName": "Ebenezer",
+   "animal": "Ghost",
+   "name": "Ebenezer Ghost"
+  },
+  {
+   "id": "snowboarder-skeleton",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Snowboarder",
+   "baseName": "Snowboarder",
+   "animal": "Skeleton",
+   "name": "Snowboarder Skeleton"
+  },
+  {
+   "id": "fall-guys-narwhal",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Fall Guys",
+   "baseName": "Fall Guys",
+   "animal": "Narwhal",
+   "name": "Fall Guys Narwhal"
+  },
+  {
+   "id": "krampus-among-us",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Krampus",
+   "baseName": "Krampus",
+   "animal": "Among Us",
+   "name": "Krampus Among Us"
+  },
+  {
+   "id": "jolene-reindeer",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Jolene",
+   "baseName": "Jolene",
+   "animal": "Reindeer",
+   "name": "Jolene Reindeer"
+  },
+  {
+   "id": "blue-reindeer",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Blue",
+   "baseName": "Blue",
+   "animal": "Reindeer",
+   "name": "Blue Reindeer"
+  },
+  {
+   "id": "among-us-santa",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Among Us",
+   "baseName": "Among Us",
+   "animal": "Santa",
+   "name": "Among Us Santa"
+  },
+  {
+   "id": "minion-snowman",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Minion",
+   "baseName": "Minion",
+   "animal": "Snowman",
+   "name": "Minion Snowman"
+  },
+  {
+   "id": "sour-patch-kid-skier",
+   "kind": "event",
+   "event": "christmas",
+   "base": "Sour Patch Kid",
+   "baseName": "Sour Patch Kid",
+   "animal": "Skier",
+   "name": "Sour Patch Kid Skier"
   }
  ]
 }

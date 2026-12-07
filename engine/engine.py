@@ -282,7 +282,15 @@ def recent_keys(bosses, cfg):
 
 # ---------------------------------------------------------------- eggs / pets
 
-def roll_pet(cfg, roster, egg_id, tag, tier):
+def active_event(cfg, t):
+    """The limited-time event running at time t (ISO string), or None."""
+    for name, ev in (cfg["eggs"].get("events") or {}).items():
+        if t and ev["from"] <= t < ev["to"]:
+            return name, ev
+    return None
+
+
+def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
     """Egg tier sets the kaiju and artist chances and the variant boost; the pet is picked evenly from its kind.
     Kaiju hybrids only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
@@ -291,13 +299,21 @@ def roll_pet(cfg, roster, egg_id, tag, tier):
     r = rng.random()
     kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
     kind = "kaiju" if r < kaiju_p else "artist" if r < kaiju_p + e["artistChanceByTier"][tier] else "brawler"
+    ev = active_event(cfg, t)
+    if kind == "brawler" and ev and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chance"]:
+        # Event pet. Ones neither of us has gotten yet are missingWeight times as likely; repeats still happen.
+        pool = [p for p in roster["pets"] if p["kind"] == "event" and p.get("event") == ev[0]]
+        got = {x["pet"]["id"] for lst in (state or {}).get("eggs", {}).values() for x in lst}
+        w = [1 if p["id"] in got else ev[1].get("missingWeight", 1) for p in pool]
+        pet = rng.choices(pool, weights=w)[0]
+        kind = "event"
     if kind == "kaiju":
         has_art = lambda p: os.path.exists(os.path.join(DOCS, "art", "pets", p["id"] + ".png"))
         pool = [p for p in roster["pets"] if p["kind"] == "kaiju" and has_art(p)]
         if not pool:   # no kaiju art yet: fall back to a brawler pet
             kind, pool = "brawler", [p for p in roster["pets"] if p["kind"] == "brawler"]
         pet = rng.choice(pool)
-    else:
+    elif kind != "event":
         pet = rng.choice([p for p in roster["pets"] if p["kind"] == kind])
     def pick(table):
         r, acc = rng.random(), 0.0
@@ -317,7 +333,7 @@ def drop_eggs(state, boss, cfg, pools):
         for k in range(boss["eggs"]):
             eid = f"b{boss['id']}-{k + 1}"
             lst.append({"id": eid, "boss": boss["id"], "tier": boss["tier"], "t": boss["end"],
-                        "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"])})
+                        "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"], boss["end"], state)})
 
 
 def season_reward(rank, rewards):
@@ -346,7 +362,7 @@ def bonus_eggs(state, cfg, roster, now, ranked):
             if eid in have:
                 return
             lst.append(dict({"id": eid, "boss": None, "tier": tier, "t": t,
-                             "pet": roll_pet(cfg, roster, eid, tag, tier)}, **extra))
+                             "pet": roll_pet(cfg, roster, eid, tag, tier, t, state)}, **extra))
             have.add(eid)
             added += 1
         for b in state["bosses"]:

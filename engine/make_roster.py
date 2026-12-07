@@ -366,6 +366,16 @@ def kaiju_pet(entry, ultra=False):
             "prompt": f"A chibi fusion creature: half {monster}, half {hero}. Monster body: {body}. Hero style: {look}. "
                       f"Power effect: {power}. Colors: {colors}."}
 pets += [kaiju_pet(k) for k in KAIJU] + [kaiju_pet(ULTRA, ultra=True)]
+# Limited-time event pets: only drop during their event's dates (config eggs.events). Art was made outside the prompt list.
+EVENTS = {
+ "christmas": [("Yeti", "Kevin"), ("Ebenezer", "Ghost"), ("Snowboarder", "Skeleton"), ("Fall Guys", "Narwhal"),
+               ("Krampus", "Among Us"), ("Jolene", "Reindeer"), ("Blue", "Reindeer"), ("Among Us", "Santa"),
+               ("Minion", "Snowman"), ("Sour Patch Kid", "Skier")],
+}
+for ev, lst in EVENTS.items():
+    for a, b in lst:
+        pets.append({"id": f"{slug(a)}-{slug(b)}", "kind": "event", "event": ev, "base": a, "baseName": a, "animal": b,
+                     "name": f"{a} {b}", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -375,8 +385,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
     json.dump(out, f, ensure_ascii=False, indent=1)
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
+ne = sum(p["kind"] == "event" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -418,6 +429,8 @@ md += ["", f"## Kaiju hybrids ({nk}), add the kaiju line below\n",
 for p in pets:
     if p["kind"] == "kaiju":
         md += [f"### `{p['id']}.png`{' (special: ULTRA tag)' if p.get('ultra') else ''}\n", "```", p["prompt"], "```\n"]
+md += ["", f"## Limited-time event pets ({ne})\n", "Art made separately; files listed so the names match.\n", "| File | Event |", "|---|---|"]
+md += [f"| `{p['id']}.png` | {p['event'].title()} |" for p in pets if p["kind"] == "event"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {ne} event")
