@@ -584,7 +584,8 @@ function kickPlayer(iframe, onState = () => { }) {
   return loadSC().then(SC => {
     const w = SC.Widget(iframe); let skips = 0, started = false;
     w.bind(SC.Widget.Events.PLAY_PROGRESS, e => { if (e.currentPosition > 0) started = true; });
-    w.bind(SC.Widget.Events.PLAY, () => onState(true)); w.bind(SC.Widget.Events.PAUSE, () => onState(false)); w.bind(SC.Widget.Events.FINISH, () => onState(false));   // once sound plays, leave it alone (so your own pause sticks)
+    const tell = on => w.getCurrentSound(s => onState(on, s?.title || ''));   // play state + the song's title
+    w.bind(SC.Widget.Events.PLAY, () => tell(true)); w.bind(SC.Widget.Events.PAUSE, () => tell(false)); w.bind(SC.Widget.Events.FINISH, () => tell(false));   // once sound plays, leave it alone (so your own pause sticks)
     const check = () => setTimeout(() => {
       if (!iframe.isConnected || started) return;   // pet closed, or music is going
       w.isPaused(paused => { if (paused && skips++ < 3) { w.next(); w.play(); check(); } });
@@ -607,7 +608,7 @@ function wireMusic(root, autoplay = false) {
     const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.dataset.song)}&auto_play=false&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%23ff5500`;
     m.innerHTML = `<button class="mpill">▶ ${esc(m.dataset.name)}</button><iframe class="schide" allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
     const pill = $('.mpill', m); let playing = false;
-    const show = on => { playing = on; pill.textContent = `${on ? '⏸' : '▶'} ${m.dataset.name}`; pill.classList.toggle('on', on); };
+    const show = (on, song = '') => { playing = on; pill.innerHTML = `${on ? '⏸' : '▶'} ${esc(m.dataset.name)}${song ? ` <span>· ${esc(song)}</span>` : ''}`; pill.title = song; pill.classList.toggle('on', on); };
     kickPlayer($('iframe', m), show).then(w => { pill.onclick = () => w ? (playing ? w.pause() : w.play()) : window.open(m.dataset.song, '_blank', 'noopener'); });
   };
   if (autoplay) play(); else $('.playbtn', m).onclick = play;
