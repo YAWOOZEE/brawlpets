@@ -216,7 +216,7 @@ def letter_for(ovr, cfg_letters={"S": 88, "A": 80, "B": 68, "C": 58}):
     return "D"
 
 
-def choose_boss(n, history, recent, cfg):
+def choose_boss(n, history, recent, cfg, t=None):
     rng = rng_for(cfg, "boss", n)
     bc = cfg["bosses"]
     rivals = [r for r in rival_pool(history, cfg) if ("rival", r["id"]) not in recent]
@@ -264,6 +264,11 @@ def choose_boss(n, history, recent, cfg):
         games *= cfg["hp"].get("teamMult", 1)
     hp = round(games * cfg["damage"]["perGame"] * (1 + rng.uniform(-1, 1) * cfg["hp"]["jitter"]))
     boss.update({"id": n, "tier": tier, "hp": hp, "eggs": bc["eggs"][boss["type"]]})
+    # Event modifier (own rng so it never changes the rest of the boss roll): same HP and egg count,
+    # but every egg it drops is an event egg with a guaranteed event pet.
+    ev = active_event(cfg, t)
+    if ev and boss["type"] in ev[1].get("bossTypes", []) and rng_for(cfg, "event-boss", n).random() < ev[1].get("bossChance", 0):
+        boss["event"] = ev[0]
     return boss
 
 
@@ -290,7 +295,7 @@ def active_event(cfg, t):
     return None
 
 
-def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
+def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=None):
     """Egg tier sets the kaiju and artist chances and the variant boost; the pet is picked evenly from its kind.
     Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
@@ -299,8 +304,9 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
     r = rng.random()
     kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
     kind = "kaiju" if r < kaiju_p else "artist" if r < kaiju_p + e["artistChanceByTier"][tier] else "brawler"
-    ev = active_event(cfg, t)
-    if kind == "brawler" and ev and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chanceByTier"][tier]:
+    # force_event: an event name (Christmas boss / gift egg) gives that event's pet even if the egg drops after the event ends
+    ev = (force_event, cfg["eggs"]["events"][force_event]) if force_event else active_event(cfg, t)
+    if ev and (force_event or (kind == "brawler" and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chanceByTier"][tier])):
         # Event pet. Ones neither of us has gotten yet are missingWeight times as likely; repeats still happen.
         pool = [p for p in roster["pets"] if p["kind"] == "event" and p.get("event") == ev[0]]
         got = {x["pet"]["id"] for lst in (state or {}).get("eggs", {}).values() for x in lst}
@@ -331,8 +337,11 @@ def drop_eggs(state, boss, cfg, pools):
         lst = state["eggs"].setdefault(p["tag"], [])
         for k in range(boss["eggs"]):
             eid = f"b{boss['id']}-{k + 1}"
-            lst.append({"id": eid, "boss": boss["id"], "tier": boss["tier"], "t": boss["end"],
-                        "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"], boss["end"], state)})
+            egg = {"id": eid, "boss": boss["id"], "tier": boss["tier"], "t": boss["end"],
+                   "pet": roll_pet(cfg, pools, eid, p["tag"], boss["tier"], boss["end"], state, boss.get("event"))}
+            if boss.get("event") and egg["pet"]["kind"] == "event":
+                egg["event"] = boss["event"]
+            lst.append(egg)
 
 
 def season_reward(rank, rewards):
@@ -356,12 +365,12 @@ def bonus_eggs(state, cfg, roster, now, ranked):
         tag = p["tag"]
         lst = state["eggs"].setdefault(tag, [])
         have = {e["id"] for e in lst}
-        def give(eid, tier, t, **extra):
+        def give(eid, tier, t, force_event=None, **extra):
             nonlocal added
             if eid in have:
                 return
             lst.append(dict({"id": eid, "boss": None, "tier": tier, "t": t,
-                             "pet": roll_pet(cfg, roster, eid, tag, tier, t, state)}, **extra))
+                             "pet": roll_pet(cfg, roster, eid, tag, tier, t, state, force_event)}, **extra))
             have.add(eid)
             added += 1
         for b in state["bosses"]:
@@ -375,6 +384,13 @@ def bonus_eggs(state, cfg, roster, now, ranked):
             if start <= now:
                 give(f"b{day:%Y%m%d}-1", bc["dailyTier"], iso(start), src="daily")
             day += dt.timedelta(days=1)
+        # Event gift days (e.g. Christmas): one event egg each, from dailyHour that day. Id b<YYYYMMDD>-2.
+        for name, ev in (cfg["eggs"].get("events") or {}).items():
+            for gd in ev.get("giftDays", []):
+                d = dt.date.fromisoformat(gd)
+                start = dt.datetime.combine(d, dt.time(bc.get("dailyHour", 7)), tz).astimezone(dt.timezone.utc)
+                if start <= now and ev["from"] <= iso(start) < ev["to"]:
+                    give(f"b{d:%Y%m%d}-2", ev.get("giftTier", 0), iso(start), name, src="gift", event=name)
         seasons = ((ranked or {}).get("seasons") or {}).get(tag, {})
         latest = max([int(k) for k in seasons] + list(((ranked or {}).get("current") or {}).values()) or [0])
         for sid in sorted(int(k) for k in seasons):
@@ -404,8 +420,9 @@ def advance(state, ledger, cfg, pools, now):
         h = cfg["timer"]["teamHours"] if b["type"] == "team" and "teamHours" in cfg["timer"] else cfg["timer"]["hours"]
         return dt.timedelta(hours=h)
 
+    spawn_t = None
     def spawn():
-        nb = choose_boss(len(bosses) + 1, history, recent_keys(bosses, cfg), cfg)
+        nb = choose_boss(len(bosses) + 1, history, recent_keys(bosses, cfg), cfg, spawn_t)
         if nb:
             nb.update({"status": "waiting", "dealt": 0, "hits": []})
             bosses.append(strip(nb))
@@ -417,6 +434,7 @@ def advance(state, ledger, cfg, pools, now):
         if cur and cur["status"] == "alive" and ts(g["t"]) > ts(cur["deadline"]):
             cur["status"], cur["end"] = "escaped", cur["deadline"]
         if not cur or cur["status"] in ("dead", "escaped"):
+            spawn_t = g["t"]
             spawn()
             cur = bosses[-1] if bosses else None
         if cur and cur["status"] == "waiting":
@@ -436,6 +454,7 @@ def advance(state, ledger, cfg, pools, now):
     if cur and cur["status"] == "alive" and now > ts(cur["deadline"]):
         cur["status"], cur["end"] = "escaped", cur["deadline"]
     if history and (not cur or cur["status"] in ("dead", "escaped")):
+        spawn_t = iso(now)
         spawn()
 
 

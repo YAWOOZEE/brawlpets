@@ -473,6 +473,20 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .7), transparent 30%), radial-gradient(circle at 70% 65%, rgba(255, 255, 255, .25) 0 10%, transparent 11%), radial-gradient(circle at 30% 70%, rgba(255, 255, 255, .25) 0 7%, transparent 8%), var(--tc);
   box-shadow: inset -8px -10px 0 rgba(0, 0, 0, .18), 0 0 calc(10px + var(--glow) * 40px) var(--tc); }
 .eggart.missing img { display: none; } .eggart.missing .eggcss { display: block; }
+/* Christmas egg (drawn until art/eggs/christmas.png exists): red with white and green candy stripes and a star */
+.eggart.xmas .eggcss { background:
+  radial-gradient(circle at 34% 28%, rgba(255,255,255,.75) 0 7%, transparent 8%),
+  repeating-linear-gradient(135deg, #e0283f 0 14%, #fff 14% 18%, #1f9a55 18% 26%, #fff 26% 30%) !important;
+  box-shadow: inset -8px -10px 18px rgba(0,0,0,.25), 0 0 calc(14px + var(--glow, 0) * 40px) #ff4d5e !important; }
+.eggart.xmas .eggcss::after { content: '★'; position: absolute; left: 50%; top: -14%; transform: translateX(-50%); color: #ffd23c;
+  font-size: 1.1em; text-shadow: 0 0 8px rgba(255, 210, 60, .9); }
+/* Christmas boss: falling snow over the arena */
+.arena.xmas::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: .85;
+  background-image: radial-gradient(2.5px 2.5px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 90px 80px, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 150px 20px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 60px 140px, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 180px 120px, #fff 50%, transparent 51%);
+  background-size: 200px 160px; animation: xsnow 9s linear infinite; }
+@keyframes xsnow { from { background-position: 0 0; } to { background-position: 60px 640px; } }
 .eggart.wob { animation: wob 2.4s ease-in-out infinite; }
 .eggart.big { width: min(200px, 52vw); height: min(250px, 65vw); }
 .eggdrop { position: absolute; left: 0; right: 0; top: 30%; display: flex; justify-content: center; gap: 14px; }

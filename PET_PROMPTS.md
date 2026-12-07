@@ -49,6 +49,7 @@ A single cute collectible egg for a mobile pet game, polished stylized 3D render
 | `epic.png` | Glowing violet egg, small sparkling stars. |
 | `mythic.png` | Crimson-red egg, glowing cracks of light. |
 | `legendary.png` | Radiant gold egg, ornate golden filigree and a faint magical aura. |
+| `christmas.png` | Candy-cane red with white and green stripes egg, a little gold star on top, a sprig of holly and a dusting of snow (limited-time Christmas egg). |
 
 ## Brawler pets (111)
 

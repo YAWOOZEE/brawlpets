@@ -387,6 +387,7 @@ ULTRA = ("Gear 5 Luffy", "SpaceGodzilla", "a cosmic crystal monster from outer s
 
 EGGS = {
  "common": "soft mint-green", "rare": "sky-blue", "epic": "glowing violet", "mythic": "crimson-red", "legendary": "radiant gold",
+ "christmas": "candy-cane red with white and green stripes",
 }
 
 slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
@@ -460,7 +461,8 @@ md = [f"# Brawl Pets: image prompts\n",
       "| File | Prompt |", "|---|---|"]
 for t, col in EGGS.items():
     extra = {"legendary": ", ornate golden filigree and a faint magical aura", "mythic": ", glowing cracks of light",
-             "epic": ", small sparkling stars", "rare": ", little white clouds pattern", "common": ""}[t]
+             "epic": ", small sparkling stars", "rare": ", little white clouds pattern", "common": "",
+             "christmas": ", a little gold star on top, a sprig of holly and a dusting of snow (limited-time Christmas egg)"}[t]
     md.append(f"| `{t}.png` | {col.capitalize()} egg{extra}. |")
 md += ["", f"## Brawler pets ({nb})\n", "| File | Prompt |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['prompt']} |" for p in pets if p["kind"] == "brawler"]

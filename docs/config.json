@@ -88,9 +88,10 @@
     "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled before the artist chance, so Common = 3% kaiju, 10% artist, 87% brawler. All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
-      "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.12, 0.16, 0.20, 0.25, 0.30], "missingWeight": 5 }
+      "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.06, 0.08, 0.10, 0.125, 0.15], "missingWeight": 5,
+        "bossTypes": ["rival", "team"], "bossChance": 0.10, "giftDays": ["2026-12-25"], "giftTier": 0 }
     },
-    "_eventsHelp": "Limited-time pets. Eggs that drop between from and to (UTC; these are Dec 6 to the end of Jan 31, Pacific) have chanceByTier (Common..Legendary) of an event pet, taken from the brawler share. Event pets neither of you has gotten yet are missingWeight times as likely. Simulated: ~100% to get all 10 Christmas pets between you at our pace (~40 event pets), ~95% at a third of our pace.",
+    "_eventsHelp": "Limited-time pets. Eggs that drop between from and to (UTC; these are Dec 6 to the end of Jan 31, Pacific) have chanceByTier (Common..Legendary) of an event pet, taken from the brawler share. Event pets neither of you has gotten yet are missingWeight times as likely. bossChance of bosses of bossTypes spawned during the event get the event modifier: same HP and egg count, but every egg is an event egg (guaranteed event pet; egg tier still sets variant odds). giftDays: one event egg each at 7am Pacific.",
     "finishes": {
       "Frost": 0.0975,
       "Rainbow": 0.0675,

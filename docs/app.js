@@ -11,7 +11,7 @@ const icon = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
 const title = s => String(s || '').toLowerCase().replace(/(^|[\s\-&.])(\w)/g, (m, a, b) => a + b.toUpperCase());
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
-const TIER_FILE = ['common', 'rare', 'epic', 'mythic', 'legendary'];
+const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas' };
 
 let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {};
 // art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
@@ -33,8 +33,9 @@ async function load() {
   for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
-const tierName = t => CFG.tiers[t];
-const tierColor = t => CFG.tierColors[t];
+const tierName = t => t === 'xmas' ? 'Christmas' : CFG.tiers[t];
+const tierColor = t => t === 'xmas' ? '#ff4d5e' : CFG.tierColors[t];
+const eT = e => e.event ? 'xmas' : e.tier;   // egg look: event eggs (Christmas bosses, gift) show as Christmas eggs
 const player = tag => CFG.players.find(p => p.tag === tag);
 const playerByKey = k => CFG.players.find(p => p.key === k);
 const bossById = id => STATE.bosses.find(b => b.id === id);
@@ -58,6 +59,8 @@ function eggFrom(e) {
   if (e.src === 'daily') return 'Daily egg';
   if (e.src === 'season') return `Season ${e.season} reward · ${titleCase(e.rank)}`;
   if (e.src === 'pity') return `Pity egg · ${bn} escaped`;
+  if (e.src === 'gift') return '🎁 Christmas gift';
+  if (e.event) return `🎄 from ${bn}`;
   return `from ${bn}`;
 }
 const hasPity = b => (STATE.eggs[ME] || []).some(e => e.src === 'pity' && e.boss === b.id);
@@ -223,7 +226,7 @@ document.addEventListener('pointerout', e => { const st = e.target.closest?.('.p
 document.addEventListener('pointerup', e => { const st = e.target.closest?.('.pstage'); if (st && e.pointerType !== 'mouse') { st.classList.remove('tilting'); setTilt(st, 0, 0); } });
 
 function eggArt(tier, cls = '') {
-  return `<div class="eggart ${cls}" style="--tc:${tierColor(tier)}"><img src="${artUrl(`art/eggs/${TIER_FILE[tier]}.png`)}" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
+  return `<div class="eggart ${cls}${tier === 'xmas' ? ' xmas' : ''}" style="--tc:${tierColor(tier)}"><img src="${artUrl(`art/eggs/${TIER_FILE[tier]}.png`)}" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
 }
 
 // ---------------------------------------------------------------- animation helpers (respect replay speed / skip)
@@ -243,6 +246,7 @@ const Arena = {
   setBoss(b) {
     this.bossRow.getAnimations().forEach(a => a.cancel());
     this.bossRow.className = 'bossrow' + (b && b.brawlers.length > 1 ? ' team' : '');
+    this.el.classList.toggle('xmas', !!b?.event);
     this.bossRow.innerHTML = '';
     if (!b) return;
     this.bossRow.style.setProperty('--tc', tierColor(b.tier));
@@ -308,7 +312,7 @@ const HUD = {
     const t = boss ? boss.tier : 0;
     $('#b-tier').textContent = boss ? tierName(t) : '';
     $('#b-tier').style.setProperty('--tc', tierColor(t));
-    $('#b-type').textContent = boss ? `${TYPE_LABEL[boss.type]} · #${boss.id}` : '';
+    $('#b-type').textContent = boss ? `${boss.event ? '🎄 Christmas ' : ''}${TYPE_LABEL[boss.type]} · #${boss.id}` : '';
     $('#b-name').textContent = boss ? bossName(boss) : 'No boss yet';
     this.hp(dealt, true); this.timer();
   },
@@ -374,7 +378,7 @@ function renderBossInfo() {
   if (!b) { el.innerHTML = `<div class="empty"><b>No games yet</b>Play a ranked game and the first boss appears.</div>`; return; }
   const n = b.hits.length, per = n ? b.dealt / n : 0, left = Math.max(0, b.hp - b.dealt);
   const need = Math.ceil(left / CFG.damage.perGame);
-  const eggs = `${b.eggs} ${tierName(b.tier)} egg${b.eggs > 1 ? 's' : ''}`;
+  const eggs = `${b.eggs} ${tierName(b.event ? 'xmas' : b.tier)} egg${b.eggs > 1 ? 's' : ''}${b.event ? ' (a Christmas pet in every one)' : ''}`;
   const status = b.status === 'waiting'
     ? `<p class="note">This boss shows up with your next ranked game. Beat it for <b>${eggs}</b>.</p>`
     : `<div class="stats"><div><b>${n}</b><small>games so far</small></div><div><b>${fmt(per)}</b><small>dmg per game</small></div><div><b>~${need}</b><small>avg games left</small></div></div>
@@ -384,7 +388,7 @@ function renderBossInfo() {
     return `<div class="hit"><span class="r ${g.r}"></span>${g.p.map(p => `<img src="${icon(p.b)}" alt="" loading="lazy">`).join('')}<span class="m">${esc(g.map || '')}</span><b>${h.p.some(p => p[2]) ? '💥 ' : ''}${fmt(h.d)}</b></div>`;
   }).join('');
   const un = unopened().length;
-  el.innerHTML = `<h3>${esc(TYPE_LABEL[b.type])}: ${esc(bossName(b))}</h3><div class="facts">${factsHTML(b)}</div>${status}
+  el.innerHTML = `<h3>${b.event ? '🎄 Christmas ' : ''}${esc(TYPE_LABEL[b.type])}: ${esc(bossName(b))}</h3><div class="facts">${factsHTML(b)}</div>${status}
     ${hits ? `<h4 class="sec">Recent hits</h4><div class="hits">${hits}</div>` : ''}
     ${un ? `<p style="text-align:center;margin:14px 0 2px"><button class="btn big" data-go="eggs">Hatch ${un} egg${un > 1 ? 's' : ''}!</button></p>` : ''}`;
 }
@@ -419,7 +423,7 @@ async function replay(segs) {
     const b = seg.boss;
     $$('.eggdrop').forEach(e => e.remove()); Arena.setBoss(b);
     let dealt = seg.before; HUD.set(b, dealt);
-    if (seg.fresh) await normalSpeed(async () => { await Arena.intro(); await banner(`NEW BOSS!<small>${tierName(b.tier)} ${TYPE_LABEL[b.type]}</small>`, tierColor(b.tier), 1300); });
+    if (seg.fresh) await normalSpeed(async () => { await Arena.intro(); await banner(b.event ? `🎄 CHRISTMAS BOSS! 🎄<small>${tierName(b.tier)} ${TYPE_LABEL[b.type]} · drops Christmas eggs</small>` : `NEW BOSS!<small>${tierName(b.tier)} ${TYPE_LABEL[b.type]}</small>`, b.event ? tierColor('xmas') : tierColor(b.tier), b.event ? 1800 : 1300); });
     let run = 0;
     for (const h of seg.hits) {
       const g = GBY[h.t];
@@ -442,8 +446,8 @@ async function replay(segs) {
         gameCard(null);
         await Arena.death();
         await banner(`DEFEATED!<small>${esc(bossName(b))} went down in ${b.hits.length} games</small>`, '#5fe39a', 1500);
-        await Arena.dropEggs(b.eggs, b.tier);
-        await banner(`+${b.eggs} ${tierName(b.tier)} egg${b.eggs > 1 ? 's' : ''}!<small>for both of you</small>`, tierColor(b.tier), 1600);
+        await Arena.dropEggs(b.eggs, b.event ? 'xmas' : b.tier);
+        await banner(`+${b.eggs} ${tierName(b.event ? 'xmas' : b.tier)} egg${b.eggs > 1 ? 's' : ''}!<small>for both of you</small>`, tierColor(b.event ? 'xmas' : b.tier), 1600);
       });
       newEggs += b.eggs;
     } else if (b.status === 'escaped' && seg.ended) {
@@ -534,7 +538,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
     <div class="vrows">
-      <div><small>Egg</small><span style="color:${tierColor(egg.tier)}">${tierName(egg.tier)}</span></div>
+      <div><small>Egg</small><span style="color:${tierColor(eT(egg))}">${tierName(eT(egg))}</span></div>
       <div><small>Owner</small>${esc(player(ownerTag)?.name)}</div>
       <div><small>From</small>${egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
       <div><small>${when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
@@ -555,12 +559,12 @@ function hatchFlow(eggs) {
   let i = 0, raf = 0;
   const close = () => { cancelAnimationFrame(raf); ov.remove(); Object.assign(RP, keep); renderEggs(); renderBossInfo(); };
   const next = async () => {
-    const egg = eggs[i], pet = egg.pet, col = tierColor(egg.tier);
+    const egg = eggs[i], pet = egg.pet, col = tierColor(eT(egg));
     ov.classList.remove('open'); ov.style.setProperty('--hc', col + '55'); ov.style.setProperty('--hc2', col);
-    $('.htop', ov).textContent = `${tierName(egg.tier)} Egg${eggs.length > 1 ? ` · ${i + 1}/${eggs.length}` : ''}`;
+    $('.htop', ov).textContent = `${tierName(eT(egg))} Egg${eggs.length > 1 ? ` · ${i + 1}/${eggs.length}` : ''}`;
     $('.htext', ov).innerHTML = `<div class="sub">Tap to crack it open!</div>`;
     $('.hbtns', ov).innerHTML = '';
-    const stage = $('.hstage', ov); stage.innerHTML = eggArt(egg.tier, 'big');
+    const stage = $('.hstage', ov); stage.innerHTML = eggArt(eT(egg), 'big');
     const eg = $('.eggart', stage);
     await anim(eg, [{ transform: 'translateY(-60vh)' }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(-20px)', offset: .88 }, { transform: 'translateY(0)' }], 650, { easing: 'ease-in' });
     const rare = pet.kind === 'artist' || pet.kind === 'kaiju' || pet.kind === 'event' || pet.finish || pet.size, need = pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
@@ -610,8 +614,8 @@ function renderEggs() {
     return;
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
-    <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(e.tier)}">${eggArt(e.tier, 'wob')}<b>${tierName(e.tier)}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
-    ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often.</p>` : '')(liveEvent())}
+    <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
+    ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
     <p class="note">Bigger bosses drop rarer eggs. You also each get a Common egg every day, a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
@@ -656,7 +660,7 @@ function renderPets() {
     if (PV.filter === 'brawler') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'brawler');
     if (PV.filter === 'variant') list = all.filter(x => !x.mystery && (x.egg.pet.finish || x.egg.pet.size));
     body = list.length ? `<div class="grid">${list.map(x => x.mystery
-      ? `<div class="pcard mystery" style="--tc:${tierColor(x.egg.tier)}">${eggArt(x.egg.tier, 'wob')}<b>Not hatched yet</b><small>${tierName(x.egg.tier)} egg</small></div>`
+      ? `<div class="pcard mystery" style="--tc:${tierColor(eT(x.egg))}">${eggArt(eT(x.egg), 'wob')}<b>Not hatched yet</b><small>${tierName(eT(x.egg))} egg</small></div>`
       : petCard(x, PV.owner)).join('')}</div>`
       : `<div class="empty"><b>${PV.owner === ME ? 'No pets yet' : 'Nothing here yet'}</b>${PV.owner === ME && unopened().length ? `You have ${unopened().length} egg${unopened().length > 1 ? 's' : ''} waiting. <p><button class="btn big" data-go="eggs">Go hatch</button></p>` : 'Beat bosses to get eggs.'}</div>`;
   }
@@ -802,7 +806,7 @@ function renderLog() {
       if (b.status === 'dead') { const hrs = (new Date(b.end) - new Date(b.start)) / 3600e3; sub += ` · ${b.hits.length} games in ${hrs < 24 ? Math.max(1, Math.round(hrs)) + 'h' : (hrs / 24).toFixed(1) + ' days'}`; }
       if (b.status === 'escaped') sub += ` · got it to ${100 - pct}% HP`;
       if (b.start) sub += ` · ${day(b.start)}`;
-      return `<button class="lb" data-b="${b.id}"><span class="imgs">${b.brawlers.map(x => `<img src="${icon(x.id)}" alt="" loading="lazy">`).join('')}</span><div><b>#${b.id} ${esc(bossName(b))}</b><small>${sub}</small></div><span class="res ${b.status}">${res}${b.status === 'dead' ? `<br><small style="color:${tierColor(b.tier)}">+${b.eggs} 🥚</small>` : hasPity(b) ? `<br><small style="color:${tierColor(0)}">+1 🥚</small>` : ''}</span></button>`;
+      return `<button class="lb" data-b="${b.id}"><span class="imgs">${b.brawlers.map(x => `<img src="${icon(x.id)}" alt="" loading="lazy">`).join('')}</span><div><b>#${b.id} ${esc(bossName(b))}</b><small>${sub}</small></div><span class="res ${b.status}">${res}${b.status === 'dead' ? `<br><small style="color:${tierColor(b.event ? 'xmas' : b.tier)}">+${b.eggs} ${b.event ? '🎄' : '🥚'}</small>` : hasPity(b) ? `<br><small style="color:${tierColor(0)}">+1 🥚</small>` : ''}</span></button>`;
     }).join('')}</div>`;
   $$('[data-b]', el).forEach(x => x.onclick = () => bossDetail(bossById(+x.dataset.b)));
 }
@@ -852,10 +856,14 @@ function welcome() {
 // Announce daily and season-reward eggs once each (pity eggs show in the boss replay).
 async function bonusNews() {
   const told = new Set(LS.get('bonusSeen', [])), open = opened(ME);
-  const fresh = myEggs().filter(e => (e.src === 'daily' || e.src === 'season') && !told.has(e.id) && !open[e.id]);
+  const fresh = myEggs().filter(e => (e.src === 'daily' || e.src === 'season' || e.src === 'gift') && !told.has(e.id) && !open[e.id]);
   if (!fresh.length) return;
   go('boss');
-  const season = fresh.filter(e => e.src === 'season'), daily = fresh.filter(e => e.src === 'daily');
+  const season = fresh.filter(e => e.src === 'season'), daily = fresh.filter(e => e.src === 'daily'), gift = fresh.filter(e => e.src === 'gift');
+  if (gift.length) {
+    await Arena.dropEggs(gift.length, 'xmas');
+    await banner(`🎁 MERRY CHRISTMAS! 🎄<small>a Christmas egg for each of you</small>`, tierColor('xmas'), 2400);
+  }
   if (season.length) {
     const s = season[0], top = Math.max(...season.map(e => e.tier)), names = season.map(e => tierName(e.tier)).join(' + ');
     await Arena.dropEggs(season.length, top);
