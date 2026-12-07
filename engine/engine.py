@@ -300,7 +300,7 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
     kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
     kind = "kaiju" if r < kaiju_p else "artist" if r < kaiju_p + e["artistChanceByTier"][tier] else "brawler"
     ev = active_event(cfg, t)
-    if kind == "brawler" and ev and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chance"]:
+    if kind == "brawler" and ev and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chanceByTier"][tier]:
         # Event pet. Ones neither of us has gotten yet are missingWeight times as likely; repeats still happen.
         pool = [p for p in roster["pets"] if p["kind"] == "event" and p.get("event") == ev[0]]
         got = {x["pet"]["id"] for lst in (state or {}).get("eggs", {}).values() for x in lst}
