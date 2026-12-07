@@ -656,6 +656,366 @@
    "name": "Rico Pufferfish"
   },
   {
+   "id": "barley-beetle",
+   "kind": "brawler",
+   "base": 16000006,
+   "baseName": "Barley",
+   "animal": "beetle",
+   "name": "Barley Beetle"
+  },
+  {
+   "id": "dynamike-mole-rat",
+   "kind": "brawler",
+   "base": 16000009,
+   "baseName": "Dynamike",
+   "animal": "mole rat",
+   "name": "Dynamike Rat"
+  },
+  {
+   "id": "bo-eagle",
+   "kind": "brawler",
+   "base": 16000014,
+   "baseName": "Bo",
+   "animal": "eagle",
+   "name": "Bo Eagle"
+  },
+  {
+   "id": "gene-seal",
+   "kind": "brawler",
+   "base": 16000021,
+   "baseName": "Gene",
+   "animal": "seal",
+   "name": "Gene Seal"
+  },
+  {
+   "id": "rosa-koala",
+   "kind": "brawler",
+   "base": 16000024,
+   "baseName": "Rosa",
+   "animal": "koala",
+   "name": "Rosa Koala"
+  },
+  {
+   "id": "8-bit-crab",
+   "kind": "brawler",
+   "base": 16000027,
+   "baseName": "8-Bit",
+   "animal": "crab",
+   "name": "8-Bit Crab"
+  },
+  {
+   "id": "jacky-groundhog",
+   "kind": "brawler",
+   "base": 16000034,
+   "baseName": "Jacky",
+   "animal": "groundhog",
+   "name": "Jacky Groundhog"
+  },
+  {
+   "id": "nani-jellyfish",
+   "kind": "brawler",
+   "base": 16000036,
+   "baseName": "Nani",
+   "animal": "jellyfish",
+   "name": "Nani Jellyfish"
+  },
+  {
+   "id": "ruffs-corgi",
+   "kind": "brawler",
+   "base": 16000044,
+   "baseName": "Ruffs",
+   "animal": "corgi",
+   "name": "Ruffs Corgi"
+  },
+  {
+   "id": "grom-bulldog",
+   "kind": "brawler",
+   "base": 16000048,
+   "baseName": "Grom",
+   "animal": "bulldog",
+   "name": "Grom Bulldog"
+  },
+  {
+   "id": "ash-possum",
+   "kind": "brawler",
+   "base": 16000051,
+   "baseName": "Ash",
+   "animal": "possum",
+   "name": "Ash Possum"
+  },
+  {
+   "id": "lola-poodle",
+   "kind": "brawler",
+   "base": 16000053,
+   "baseName": "Lola",
+   "animal": "poodle",
+   "name": "Lola Poodle"
+  },
+  {
+   "id": "bonnie-kangaroo",
+   "kind": "brawler",
+   "base": 16000058,
+   "baseName": "Bonnie",
+   "animal": "kangaroo",
+   "name": "Bonnie Kangaroo"
+  },
+  {
+   "id": "buster-basset-hound",
+   "kind": "brawler",
+   "base": 16000062,
+   "baseName": "Buster",
+   "animal": "basset hound",
+   "name": "Buster Hound"
+  },
+  {
+   "id": "r-t-meerkat",
+   "kind": "brawler",
+   "base": 16000066,
+   "baseName": "R-T",
+   "animal": "meerkat",
+   "name": "R-T Meerkat"
+  },
+  {
+   "id": "maisie-squirrel",
+   "kind": "brawler",
+   "base": 16000068,
+   "baseName": "Maisie",
+   "animal": "squirrel",
+   "name": "Maisie Squirrel"
+  },
+  {
+   "id": "pearl-mouse",
+   "kind": "brawler",
+   "base": 16000072,
+   "baseName": "Pearl",
+   "animal": "mouse",
+   "name": "Pearl Mouse"
+  },
+  {
+   "id": "charlie-jumping-spider",
+   "kind": "brawler",
+   "base": 16000074,
+   "baseName": "Charlie",
+   "animal": "jumping spider",
+   "name": "Charlie Spider"
+  },
+  {
+   "id": "kit-calico-cat",
+   "kind": "brawler",
+   "base": 16000076,
+   "baseName": "Kit",
+   "animal": "calico cat",
+   "name": "Kit Cat"
+  },
+  {
+   "id": "larry-lawrie-ducklings",
+   "kind": "brawler",
+   "base": 16000077,
+   "baseName": "Larry & Lawrie",
+   "animal": "ducklings",
+   "name": "Larry & Lawrie Ducklings"
+  },
+  {
+   "id": "melodie-canary",
+   "kind": "brawler",
+   "base": 16000078,
+   "baseName": "Melodie",
+   "animal": "canary",
+   "name": "Melodie Canary"
+  },
+  {
+   "id": "angelo-dragonfly",
+   "kind": "brawler",
+   "base": 16000079,
+   "baseName": "Angelo",
+   "animal": "dragonfly",
+   "name": "Angelo Dragonfly"
+  },
+  {
+   "id": "draco-bearded-dragon",
+   "kind": "brawler",
+   "base": 16000080,
+   "baseName": "Draco",
+   "animal": "bearded dragon",
+   "name": "Draco Dragon"
+  },
+  {
+   "id": "berry-llama",
+   "kind": "brawler",
+   "base": 16000082,
+   "baseName": "Berry",
+   "animal": "llama",
+   "name": "Berry Llama"
+  },
+  {
+   "id": "clancy-lobster",
+   "kind": "brawler",
+   "base": 16000083,
+   "baseName": "Clancy",
+   "animal": "lobster",
+   "name": "Clancy Lobster"
+  },
+  {
+   "id": "shade-bat",
+   "kind": "brawler",
+   "base": 16000086,
+   "baseName": "Shade",
+   "animal": "bat",
+   "name": "Shade Bat"
+  },
+  {
+   "id": "juju-alligator",
+   "kind": "brawler",
+   "base": 16000087,
+   "baseName": "Juju",
+   "animal": "alligator",
+   "name": "Juju Alligator"
+  },
+  {
+   "id": "ollie-monkey",
+   "kind": "brawler",
+   "base": 16000090,
+   "baseName": "Ollie",
+   "animal": "monkey",
+   "name": "Ollie Monkey"
+  },
+  {
+   "id": "lumi-lamb",
+   "kind": "brawler",
+   "base": 16000091,
+   "baseName": "Lumi",
+   "animal": "lamb",
+   "name": "Lumi Lamb"
+  },
+  {
+   "id": "finx-sphinx-cat",
+   "kind": "brawler",
+   "base": 16000092,
+   "baseName": "Finx",
+   "animal": "sphinx cat",
+   "name": "Finx Cat"
+  },
+  {
+   "id": "jae-yong-golden-retriever",
+   "kind": "brawler",
+   "base": 16000093,
+   "baseName": "Jae-Yong",
+   "animal": "golden retriever",
+   "name": "Jae-Yong Retriever"
+  },
+  {
+   "id": "kaze-crane",
+   "kind": "brawler",
+   "base": 16000094,
+   "baseName": "Kaze",
+   "animal": "crane",
+   "name": "Kaze Crane"
+  },
+  {
+   "id": "alli-alligator-hatchling",
+   "kind": "brawler",
+   "base": 16000095,
+   "baseName": "Alli",
+   "animal": "alligator hatchling",
+   "name": "Alli Hatchling"
+  },
+  {
+   "id": "mina-fox",
+   "kind": "brawler",
+   "base": 16000097,
+   "baseName": "Mina",
+   "animal": "fox",
+   "name": "Mina Fox"
+  },
+  {
+   "id": "ziggy-hawk",
+   "kind": "brawler",
+   "base": 16000098,
+   "baseName": "Ziggy",
+   "animal": "hawk",
+   "name": "Ziggy Hawk"
+  },
+  {
+   "id": "pierce-water-dragon",
+   "kind": "brawler",
+   "base": 16000099,
+   "baseName": "Pierce",
+   "animal": "water dragon",
+   "name": "Pierce Dragon"
+  },
+  {
+   "id": "gigi-magpie",
+   "kind": "brawler",
+   "base": 16000100,
+   "baseName": "Gigi",
+   "animal": "magpie",
+   "name": "Gigi Magpie"
+  },
+  {
+   "id": "starr-nova-unicorn-foal",
+   "kind": "brawler",
+   "base": 16000105,
+   "baseName": "Starr Nova",
+   "animal": "unicorn foal",
+   "name": "Starr Nova Foal"
+  },
+  {
+   "id": "bolt-rhino-beetle",
+   "kind": "brawler",
+   "base": 16000106,
+   "baseName": "Bolt",
+   "animal": "rhino beetle",
+   "name": "Bolt Beetle"
+  },
+  {
+   "id": "nori-sea-otter",
+   "kind": "brawler",
+   "base": 16000107,
+   "baseName": "Nori",
+   "animal": "sea otter",
+   "name": "Nori Otter"
+  },
+  {
+   "id": "wendy-flying-squirrel",
+   "kind": "brawler",
+   "base": 16000108,
+   "baseName": "Wendy",
+   "animal": "flying squirrel",
+   "name": "Wendy Squirrel"
+  },
+  {
+   "id": "vince-moth",
+   "kind": "brawler",
+   "base": 16000110,
+   "baseName": "Vince",
+   "animal": "moth",
+   "name": "Vince Moth"
+  },
+  {
+   "id": "thunder-frogs-newts",
+   "kind": "brawler",
+   "base": 16000111,
+   "baseName": "Thunder Frogs",
+   "animal": "newts",
+   "name": "Thunder Frogs Newts"
+  },
+  {
+   "id": "rey-black-panther",
+   "kind": "brawler",
+   "base": 16000112,
+   "baseName": "Rey",
+   "animal": "black panther",
+   "name": "Rey Panther"
+  },
+  {
+   "id": "ruby-cardinal",
+   "kind": "brawler",
+   "base": 16000113,
+   "baseName": "Ruby",
+   "animal": "cardinal",
+   "name": "Ruby Cardinal"
+  },
+  {
    "id": "sofaygo-cat",
    "kind": "artist",
    "base": "sofaygo",

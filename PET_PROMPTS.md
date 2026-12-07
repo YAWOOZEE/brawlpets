@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-154 pets (66 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 10 limited-time event pets) + 5 eggs.
+199 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -13,7 +13,7 @@
    ```bash
    bash ~/Developer/brawlpets/shrink-art.sh
    ```
-5. Tell Claude the art is in; it shrinks, commits and pushes it. Brawler and artist pets without art show a silhouette; kaiju hybrids only start dropping once their art is in.
+5. Tell Claude the art is in; it shrinks, commits and pushes it. A pet only starts dropping once its art is in; until then it shows as a ??? silhouette in the Index.
 
 ## Master style (use for every pet)
 
@@ -50,7 +50,7 @@ A single cute collectible egg for a mobile pet game, polished stylized 3D render
 | `mythic.png` | Crimson-red egg, glowing cracks of light. |
 | `legendary.png` | Radiant gold egg, ornate golden filigree and a faint magical aura. |
 
-## Brawler pets (66)
+## Brawler pets (111)
 
 | File | Prompt |
 |---|---|
@@ -120,6 +120,51 @@ A single cute collectible egg for a mobile pet game, polished stylized 3D render
 | `cordelius-fawn.png` | A fawn hybrid inspired by the Brawl Stars brawler Cordelius: mushroom wizard: red mushroom cap with white spots, purple cloak. |
 | `janet-hummingbird.png` | A hummingbird hybrid inspired by the Brawl Stars brawler Janet: pop star: pink pigtails, headphones, microphone, sparkly jacket. |
 | `rico-pufferfish.png` | A pufferfish hybrid inspired by the Brawl Stars brawler Rico: bouncy robot: shiny blue metal body, pink lights, toy blaster. |
+| `barley-beetle.png` | A beetle hybrid inspired by the Brawl Stars brawler Barley: robot bartender: tiny round head on a tall bucket body, a white bartender towel over one arm, juggling a glowing purple potion bottle. |
+| `dynamike-mole-rat.png` | A mole rat hybrid inspired by the Brawl Stars brawler Dynamike: old gold miner: big white bushy beard, yellow mining helmet with a lit candle on top, holding a sparkling red stick of dynamite. |
+| `bo-eagle.png` | A eagle hybrid inspired by the Brawl Stars brawler Bo: proud forest hunter: carved wooden eagle-feather mask, feathered headband, leather vest, holding a little bow and arrow. |
+| `gene-seal.png` | A seal hybrid inspired by the Brawl Stars brawler Gene: magic lamp genie: floating on a swirl of purple smoke instead of a tail, curly black mustache, little golden lamp on its belly, glowing magic hand. |
+| `rosa-koala.png` | A koala hybrid inspired by the Brawl Stars brawler Rosa: botanist boxer: wide-brimmed sun hat with a flower, overalls, chunky green leafy boxing gloves, tiny cactus sidekick. |
+| `8-bit-crab.png` | A crab hybrid inspired by the Brawl Stars brawler 8-Bit: retro arcade-cabinet robot: body shaped like a red arcade machine, pixel face on a glowing screen, joystick on top, laser-blaster claws. |
+| `jacky-groundhog.png` | A groundhog hybrid inspired by the Brawl Stars brawler Jacky: construction worker: yellow hard hat, ponytail, orange safety vest, hopping on a big rattling jackhammer. |
+| `nani-jellyfish.png` | A jellyfish hybrid inspired by the Brawl Stars brawler Nani: tiny white robot with one huge round camera eye, a floating orb sidekick (Peep) beside it, glowing purple energy orbs. |
+| `ruffs-corgi.png` | A corgi hybrid inspired by the Brawl Stars brawler Ruffs: space-army colonel: little green military beret with a star, epaulettes, monocle, laser pistol, proud salute. |
+| `grom-bulldog.png` | A bulldog hybrid inspired by the Brawl Stars brawler Grom: tough guy: red hood pulled tight with angry eyebrows, big toothy grin, orange-and-yellow vest, blue chain, a blue walkie-talkie bomb. |
+| `ash-possum.png` | A possum hybrid inspired by the Brawl Stars brawler Ash: grumpy trash-can robot: boxy blue robot body, little glasses, a cardboard box hat, a trash-lid shield with a castle sign, holding a mop like a broom-sword. |
+| `lola-poodle.png` | A poodle hybrid inspired by the Brawl Stars brawler Lola: movie-star diva: big glamorous wavy hair, star-shaped sunglasses, red carpet gown, a tiny golden statuette trophy, an identical mini clone (Ego) behind her. |
+| `bonnie-kangaroo.png` | A kangaroo hybrid inspired by the Brawl Stars brawler Bonnie: circus daredevil: pigtails, aviator cap and goggles, red-and-white stunt suit, riding a little circus cannon (Clyde). |
+| `buster-basset-hound.png` | A basset hound hybrid inspired by the Brawl Stars brawler Buster: movie theater bouncer: blue usher uniform with gold buttons and a bow tie, slick pompadour, a glowing film-projector shield. |
+| `r-t-meerkat.png` | A meerkat hybrid inspired by the Brawl Stars brawler R-T: robot detective: head is a retro orange computer monitor with a green screen showing big eyes, red buttons below, white body. |
+| `maisie-squirrel.png` | A squirrel hybrid inspired by the Brawl Stars brawler Maisie: tough mechanic: big fluffy white curly hair with a yellow headband, purple tank top, light-blue pants, a huge red-and-yellow power-gauntlet cannon. |
+| `pearl-mouse.png` | A mouse hybrid inspired by the Brawl Stars brawler Pearl: baking robot: round white oven body with gold dials and a little oven door, cherry-red mushroom chef hat, a fresh cookie and wavy heat lines. |
+| `charlie-jumping-spider.png` | A jumping spider hybrid inspired by the Brawl Stars brawler Charlie: circus spider-woman: red-and-black ringmaster outfit, big curly hair, glossy black spider eyes, spinning a giant yo-yo on a silk thread. |
+| `kit-calico-cat.png` | A calico cat hybrid inspired by the Brawl Stars brawler Kit: playful little cat brawler: tiny pink paws, a cardboard box it loves to hide in, a ball of yarn, ready to pounce onto a friend's head. |
+| `larry-lawrie-ducklings.png` | A ducklings hybrid inspired by the Brawl Stars brawler Larry & Lawrie: a pair of matching robot traffic officers: white faces with black visor glasses, orange helmets with a red cap and a badge, orange whistle blasters. |
+| `melodie-canary.png` | A canary hybrid inspired by the Brawl Stars brawler Melodie: K-pop idol: long pink hair with two cat-ear points, black-and-gold stage outfit, little purple music-note creatures floating around her. |
+| `angelo-dragonfly.png` | A dragonfly hybrid inspired by the Brawl Stars brawler Angelo: mosquito archer: messy dark-green hair, long pink-red nose, thin antennae, see-through wings, rope belt, holding a bow. |
+| `draco-bearded-dragon.png` | A bearded dragon hybrid inspired by the Brawl Stars brawler Draco: rock-star knight: silver horned knight helmet, black eye mask, red-and-black armor, playing a green dragon-shaped guitar. |
+| `berry-llama.png` | A llama hybrid inspired by the Brawl Stars brawler Berry: ice-cream unicorn: lilac unicorn face with an ice-cream-cone horn, pink backwards cap over a pink mane, star on its cheek, purple shirt. |
+| `clancy-lobster.png` | A lobster hybrid inspired by the Brawl Stars brawler Clancy: crab-army soldier: orange-red skin, flat brown hat, yellow goggles, huge grin, teal tank top, green gloves, a crab-claw paintball blaster. |
+| `shade-bat.png` | A bat hybrid inspired by the Brawl Stars brawler Shade: ghost in a zipped-up hoodie: white-grey hoodie with a dark shadowy face inside, purple backwards cap with a yellow button, pink rectangle glasses, long floppy sleeves. |
+| `juju-alligator.png` | A alligator hybrid inspired by the Brawl Stars brawler Juju: bayou voodoo girl: huge magenta-red hair, teal hat, teal outfit, a little green stitched voodoo doll (Gris-Gris) with X eyes. |
+| `ollie-monkey.png` | A monkey hybrid inspired by the Brawl Stars brawler Ollie: hypnotist skater: green hair with a pink X bandage on top, purple-and-white jacket, a boombox on the hip, riding a skateboard. |
+| `lumi-lamb.png` | A lamb hybrid inspired by the Brawl Stars brawler Lumi: heavy-metal drummer: spiky platinum-blonde hair, red-and-black face paint, armored chest plate with a dark cape, a spiked mace on a chain. |
+| `finx-sphinx-cat.png` | A sphinx cat hybrid inspired by the Brawl Stars brawler Finx: pharaoh time wizard: a cardboard-box pharaoh headdress with one Egyptian eye and pointy purple ears, blue headphones, bandaged arms, a golden staff with a purple gem. |
+| `jae-yong-golden-retriever.png` | A golden retriever hybrid inspired by the Brawl Stars brawler Jae-Yong: karaoke office worker: black hair, pink headband, orange-tinted sunglasses, giant grin, office shirt with a lanyard, holding a microphone. |
+| `kaze-crane.png` | A crane hybrid inspired by the Brawl Stars brawler Kaze: geisha ninja: black hair in a bun with a hairpin, green hat, round red blush on the cheeks, red outfit with a white round crest, folding fan. |
+| `alli-alligator-hatchling.png` | A alligator hatchling hybrid inspired by the Brawl Stars brawler Alli: swamp girl: pink snorkel mask with black flower lenses, pink snorkel tube, green skin, purple vest, cheeky smile. |
+| `mina-fox.png` | A fox hybrid inspired by the Brawl Stars brawler Mina: street dancer: purple beanie with little ears and a yellow crown stripe, dark hair, yellow-green jacket, white pants, dance pose. |
+| `ziggy-hawk.png` | A hawk hybrid inspired by the Brawl Stars brawler Ziggy: a hawk version of the brawler Ziggy, keeping his signature look, colors and props. |
+| `pierce-water-dragon.png` | A water dragon hybrid inspired by the Brawl Stars brawler Pierce: beach superhero: purple skin, blue backwards helmet, magenta cape, green swim trunks, a big yellow water-blaster with an orange soda tank. |
+| `gigi-magpie.png` | A magpie hybrid inspired by the Brawl Stars brawler Gigi: Brawl Stars brawler Gigi (attach her in-game picture as a reference: her outfit, hair and colors). |
+| `starr-nova-unicorn-foal.png` | A unicorn foal hybrid inspired by the Brawl Stars brawler Starr Nova: space-knight idol: white-and-silver hood with a blue gem, pink heart visor glasses, long blonde twin tails, a big golden sword. |
+| `bolt-rhino-beetle.png` | A rhino beetle hybrid inspired by the Brawl Stars brawler Bolt: chunky party robot: navy-and-purple armor, wide shoulders, yellow chest with a blue X emblem, a tiny party hat. |
+| `nori-sea-otter.png` | A sea otter hybrid inspired by the Brawl Stars brawler Nori: sushi warrior: black hair in a top-knot bun, green seaweed-wrap outfit, a cheeky red salmon fish buddy, a bamboo pole. |
+| `wendy-flying-squirrel.png` | A flying squirrel hybrid inspired by the Brawl Stars brawler Wendy: pilot girl: long teal hair, white aviator helmet with orange goggles, orange-and-white outfit, an orange-and-teal wind blaster. |
+| `vince-moth.png` | A moth hybrid inspired by the Brawl Stars brawler Vince: sleepy shopkeeper: dark-green bob hair, droopy eyelids, cream blouse with a pink bow, a magenta box, a little green-and-purple moth wearing a teacup on her head. |
+| `thunder-frogs-newts.png` | A newts hybrid inspired by the Brawl Stars brawler Thunder Frogs: a stack of three frogs: orange frog on top in a purple wizard hat with a gold emblem, pink frog in the middle, blue frog at the bottom. |
+| `rey-black-panther.png` | A black panther hybrid inspired by the Brawl Stars brawler Rey: shadow king: dark purple armor with a spiky crown and pink gems, shadowy face with glowing white eyes, a royal scepter-cannon. |
+| `ruby-cardinal.png` | A cardinal hybrid inspired by the Brawl Stars brawler Ruby: gem masquerade: ruby-red gem-shaped mask with white eyes, white dress with puffy cloud shoulders, yellow gloves, a little star. |
 
 ## Artist pets (62), add the artist line from above
 

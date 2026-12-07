@@ -64,7 +64,7 @@ python3 engine/simulate.py
   - Season-end eggs for the rank you finish a ranked season on: Diamond 1 Mythic, Mythic I 2 Mythic, Mythic II 1 Legendary + 1 Mythic, Mythic III 2 Legendary, Legendary and up 3 Legendary. The stats site saves the last rank it saw each season in its `ranked.json`.
 - **Egg tier = boss tier.** Pets are rolled when the egg drops and saved, so changing the config later never changes them.
 - **Pet types:** a fixed roster in `docs/roster.json` (126 pets).
-  - 66 brawler × animal hybrids.
+  - 111 brawler × animal hybrids (one per brawler; each drops once its art is in).
   - 60 artist pets, 2 per artist: 10% chance from Common eggs, rising to 30% from Legendary. Each artist pet plays that artist's SoundCloud embed.
   - 16 kaiju hybrids (a kaiju fused with a One Piece character), rarer than artist pets: 3% from Common eggs, rising to 10% from Legendary. All 16 are equally likely; Gear 5 Luffy SpaceGodzilla gets a special ULTRA tag. Kaiju only drop once their art is in `docs/art/pets`; until then those rolls give brawler pets.
   - Within its half, the pet is picked evenly.
@@ -86,7 +86,7 @@ python3 engine/simulate.py
   - Pet images: `docs/art/pets/<id>.png` (transparent PNG, e.g. `docs/art/pets/stu-cheetah.png`).
   - Egg images: `docs/art/eggs/<tier>.png` (`common`, `rare`, `epic`, `mythic`, `legendary`).
   - After adding art, run `bash shrink-art.sh`: it caps pets at 640px, eggs at 400px, and makes 240px thumbnails in `docs/art/pets/sm/` for the grids.
-  - Missing images show a silhouette (pets) or a drawn egg, so the site never breaks.
+  - Missing images show a silhouette (pets) or a drawn egg, so the site never breaks. A pet only drops once its art is in `docs/art/pets`.
 
 ### Commands
 

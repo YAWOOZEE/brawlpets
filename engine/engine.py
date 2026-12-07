@@ -292,7 +292,7 @@ def active_event(cfg, t):
 
 def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
     """Egg tier sets the kaiju and artist chances and the variant boost; the pet is picked evenly from its kind.
-    Kaiju hybrids only drop once their art is in docs/art/pets."""
+    Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
     boost = e["boostByTier"][tier]
@@ -307,14 +307,13 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None):
         w = [1 if p["id"] in got else ev[1].get("missingWeight", 1) for p in pool]
         pet = rng.choices(pool, weights=w)[0]
         kind = "event"
-    if kind == "kaiju":
+    if kind != "event":
+        # Pets only drop once their art is in docs/art/pets, so new roster entries never show up blank.
         has_art = lambda p: os.path.exists(os.path.join(DOCS, "art", "pets", p["id"] + ".png"))
-        pool = [p for p in roster["pets"] if p["kind"] == "kaiju" and has_art(p)]
-        if not pool:   # no kaiju art yet: fall back to a brawler pet
-            kind, pool = "brawler", [p for p in roster["pets"] if p["kind"] == "brawler"]
+        pool = [p for p in roster["pets"] if p["kind"] == kind and has_art(p)]
+        if not pool:   # none of this kind has art yet: fall back to a brawler pet
+            kind, pool = "brawler", [p for p in roster["pets"] if p["kind"] == "brawler" and has_art(p)]
         pet = rng.choice(pool)
-    elif kind != "event":
-        pet = rng.choice([p for p in roster["pets"] if p["kind"] == kind])
     def pick(table):
         r, acc = rng.random(), 0.0
         for name, p in table.items():
