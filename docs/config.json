@@ -151,9 +151,9 @@
       "epic": 225,
       "mythic": 325,
       "legendary": 450,
-      "christmas": 600,
-      "artist": 750,
-      "kaiju": 2000
+      "christmas": 700,
+      "artist": 700,
+      "kaiju": 1500
     },
     "specialVariantTier": 2
   },
