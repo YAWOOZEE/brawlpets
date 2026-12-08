@@ -15,6 +15,9 @@ Examples:
     python3 engine/meshy.py --ids lou-cub,crow-chick  # these pets
     python3 engine/meshy.py --import ~/Downloads/x.glb --id spike-hedgehog   # use a model you made on meshy.ai
     python3 engine/meshy.py --redo lou-cub            # make a pet's model again (replaces it)
+    python3 engine/meshy.py --redo lou-cub --test
+                                                      # make a test model in engine/meshy_test/ to compare first;
+                                                      # keep it with --import engine/meshy_test/lou-cub.glb --id lou-cub
 
 Safe to stop and rerun: tasks already sent to Meshy are remembered in engine/meshy_tasks.json (not committed), so a
 rerun picks them up instead of paying twice.
@@ -26,6 +29,7 @@ ART = os.path.join(ROOT, "docs", "art", "pets")
 OUT = os.path.join(ROOT, "docs", "art", "models")
 INDEX = os.path.join(OUT, "index.json")
 TASKS = os.path.join(ROOT, "engine", "meshy_tasks.json")
+TEST_OUT = os.path.join(ROOT, "engine", "meshy_test")   # --test models (not committed, not on the site)
 API = "https://api.meshy.ai/openapi/v2"
 CREDITS_PER_PET = 30          # image-to-3D with texture (meshy-7.5 + meshy-7 textures), per Meshy's pricing page
 MAX_TRIS = 150_000            # bigger than this is too heavy for phones
@@ -173,7 +177,7 @@ def shrink_glb(data):
     return write_glb(js, bytes(out))
 
 
-def install(pet_id, data, force=False):
+def install(pet_id, data, force=False, test=False):
     js, _ = read_glb(data)
     tris = triangles(js)
     if tris > MAX_TRIS and not force:
@@ -181,6 +185,11 @@ def install(pet_id, data, force=False):
               f"to about 30,000 triangles before downloading, or add --force.")
         return False
     small = shrink_glb(data)
+    if test:
+        os.makedirs(TEST_OUT, exist_ok=True)
+        open(os.path.join(TEST_OUT, f"{pet_id}.glb"), "wb").write(small)
+        print(f"  ✓ {pet_id}: test model, {tris:,} triangles → {os.path.relpath(os.path.join(TEST_OUT, pet_id + '.glb'), ROOT)}")
+        return True
     os.makedirs(OUT, exist_ok=True)
     open(os.path.join(OUT, f"{pet_id}.glb"), "wb").write(small)
     idx = sorted(set(load_json(INDEX, [])) | {pet_id})
@@ -208,7 +217,7 @@ def image_uri(pet_id):
     return "data:image/png;base64," + base64.b64encode(raw).decode()
 
 
-def run(ids, key, parallel):
+def run(ids, key, parallel, extra=None, test=False):
     tasks = load_json(TASKS, {})
     todo, live = list(ids), {}
     for i in ids:   # resume tasks sent on an earlier run
@@ -218,7 +227,7 @@ def run(ids, key, parallel):
     while todo or live:
         while todo and len(live) < parallel:
             i = todo.pop(0)
-            t = call("POST", "/image-to-3d", dict(SETTINGS, image_url=image_uri(i)), key)
+            t = call("POST", "/image-to-3d", dict(SETTINGS, **(extra or {}), image_url=image_uri(i)), key)
             live[i] = tasks[i] = t["id"]; save_json(TASKS, tasks)
             print(f"  … {i}: sent to Meshy")
         time.sleep(10)
@@ -237,7 +246,7 @@ def run(ids, key, parallel):
                         time.sleep(5)
                 if data is None:
                     print(f"  ✗ {i}: download kept failing; rerun to try again"); continue
-                ok = install(i, data)
+                ok = install(i, data, test=test)
                 done += ok; failed += not ok
             elif st in ("FAILED", "CANCELED", "EXPIRED"):
                 print(f"  ✗ {i}: {st} {(t.get('task_error') or {}).get('message', '')}")
@@ -259,6 +268,7 @@ def main():
     ap.add_argument("--yes", action="store_true", help="don't ask before spending credits")
     ap.add_argument("--import", dest="imp", help="a .glb you downloaded from meshy.ai (use with --id)")
     ap.add_argument("--id", help="pet id for --import")
+    ap.add_argument("--test", action="store_true", help="save to engine/meshy_test/ instead of the site, to compare first")
     ap.add_argument("--force", action="store_true", help="--import even if the model is very heavy")
     a = ap.parse_args()
 
@@ -292,7 +302,7 @@ def main():
     key = api_key()
     if not a.yes and input("Spend the credits? [y/N] ").strip().lower() != "y":
         print("Stopped. Nothing was spent."); return
-    run(ids, key, max(1, a.parallel))
+    run(ids, key, max(1, a.parallel), test=a.test)
 
 
 if __name__ == "__main__":

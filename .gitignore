@@ -10,3 +10,4 @@ __pycache__/
 
 # Meshy task ids in flight (engine/meshy.py)
 engine/meshy_tasks.json
+engine/meshy_test/
