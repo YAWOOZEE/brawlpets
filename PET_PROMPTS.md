@@ -76,6 +76,18 @@ Mythic egg: dark crimson-red shell covered in small dragon scales, with a swirli
 Legendary egg: radiant polished-gold shell with a swirling stripe of white pearl and ornate gold filigree engraved on it. A jeweled golden crown on top set with a big diamond and rubies, small golden angel wings on the sides, and a ring of light rays and glittering sparkles behind it. The most magical egg: a bright golden glow.
 ```
 
+### `artist.png`
+
+```
+Artist egg (egg shop): glossy purple-and-black shell with a swirling stripe of gold music notes and a few white star spots. A small golden microphone on top like a topper, a pair of chunky gold headphones wrapped around the egg, and a sparkly diamond chain hanging across the front. Stage-light purple glow.
+```
+
+### `kaiju.png`
+
+```
+Kaiju egg (egg shop): dark jungle-green shell with rough monster scales and a swirling stripe of glowing toxic-green energy cracks. A row of jagged spikes like a dinosaur's back running over the top, a big clawed footprint pressed into the front, and small rocks floating around it. A powerful green glow; the toughest-looking egg.
+```
+
 ### `christmas.png`
 
 ```

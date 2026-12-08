@@ -70,6 +70,70 @@
           }
         }
       }
+    },
+    "equip": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$equip": {
+          ".write": "!data.exists()",
+          ".validate": "$equip.matches(/^b[0-9]+-[0-9]+$/) && $equip.length >= 16 && newData.hasChildren(['pets', 't'])",
+          "pets": {
+            ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^([A-Z0-9]+_b[0-9]+-[0-9]+)?(,[A-Z0-9]+_b[0-9]+-[0-9]+){0,2}$/)"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "buys": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$buy": {
+          ".write": "!data.exists()",
+          ".validate": "$buy.matches(/^b[0-9]+-[0-9]+$/) && $buy.length >= 16 && newData.hasChildren(['egg', 'tier', 'cost', 't', 'pets'])",
+          "egg": {
+            ".validate": "newData.val() === 'common' || newData.val() === 'rare' || newData.val() === 'epic' || newData.val() === 'mythic' || newData.val() === 'legendary' || newData.val() === 'christmas' || newData.val() === 'artist' || newData.val() === 'kaiju'"
+          },
+          "tier": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+          },
+          "cost": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "pets": {
+            "$p": {
+              ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV') && newData.hasChildren(['id', 'kind'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "kind": {
+                ".validate": "newData.val() === 'brawler' || newData.val() === 'artist' || newData.val() === 'kaiju' || newData.val() === 'event'"
+              },
+              "finish": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "size": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

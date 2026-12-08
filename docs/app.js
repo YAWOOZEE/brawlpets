@@ -11,7 +11,7 @@ const icon = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
 const title = s => String(s || '').toLowerCase().replace(/(^|[\s\-&.])(\w)/g, (m, a, b) => a + b.toUpperCase());
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
-const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas' };
+const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas', artist: 'artist', kaiju: 'kaiju' };
 
 let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {}, MODELS = new Set();
 // art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
@@ -34,9 +34,11 @@ async function load() {
   for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
-const tierName = t => t === 'xmas' ? 'Christmas' : CFG.tiers[t];
-const tierColor = t => t === 'xmas' ? '#ff4d5e' : CFG.tierColors[t];
-const eT = e => e.event ? 'xmas' : e.tier;   // egg look: event eggs (Christmas bosses, gift) show as Christmas eggs
+const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], kaiju: ['Kaiju', '#3dff9a'] };
+const tierName = t => SPECIAL_TIER[t]?.[0] ?? CFG.tiers[t];
+const tierColor = t => SPECIAL_TIER[t]?.[1] ?? CFG.tierColors[t];
+// egg look: event eggs (Christmas bosses, gift, shop) show as Christmas eggs; shop Artist/Kaiju eggs have their own
+const eT = e => e.event ? 'xmas' : e.shop === 'artist' || e.shop === 'kaiju' ? e.shop : e.tier;
 const player = tag => CFG.players.find(p => p.tag === tag);
 const playerByKey = k => CFG.players.find(p => p.key === k);
 const bossById = id => STATE.bosses.find(b => b.id === id);
@@ -61,6 +63,7 @@ function eggFrom(e) {
   if (e.src === 'season') return `Season ${e.season} reward · ${titleCase(e.rank)}`;
   if (e.src === 'pity') return `Pity egg · ${bn} escaped`;
   if (e.src === 'gift') return '🎁 Christmas gift';
+  if (e.src === 'shop') return `🛒 Egg shop · bought by ${esc(player(tagOfKey(e.buyer))?.name || '?')}`;
   if (e.event) return `🎄 from ${bn}`;
   return `from ${bn}`;
 }
@@ -102,9 +105,11 @@ async function syncPush() {   // send any of my hatches the database doesn't hav
 }
 async function syncNow() {
   await syncPush();
-  const hatched = await syncPull(), traded = await pullTrades(), fused = await pullFusions();
-  if (hatched) { updateEggBadge(); if (!$('#v-eggs').hidden) renderEggs(); }
-  if (hatched || traded || fused) { updateTradeBadge(); if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
+  const hatched = await syncPull(), traded = await pullTrades(), fused = await pullFusions(), coins = await pullCoins();
+  refreshCoins();
+  if (hatched || coins) { updateEggBadge(); if (!$('#v-eggs').hidden) renderEggs(); }
+  if (hatched || traded || fused || coins) { updateTradeBadge(); if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
+  if (coins && LS.get('seen', null) !== null) buyNews();
   if (traded) tradeNews();
 }
 
@@ -129,7 +134,9 @@ function tradeOk(t, own) {
 }
 function ownership() {
   const own = {};
-  for (const p of CFG.players) { const o = opened(p.tag); for (const e of STATE.eggs[p.tag] || []) if (o[e.id]) own[uidOf(p.tag, e.id)] = p.tag; }
+  HIST = {};   // uid -> [[time, owner or null], ...] for coins (a pet only earns while you own it)
+  for (const p of CFG.players) { const o = opened(p.tag); for (const e of STATE.eggs[p.tag] || []) if (o[e.id]) { const u = uidOf(p.tag, e.id); own[u] = p.tag; HIST[u] = [[String(o[e.id]), p.tag]]; } }
+  const moved = (u, who, t) => (HIST[u] ||= []).push([t, who]);
   // accepted trades and fusions, replayed in time order (both phones get the same answer)
   const events = Object.entries(TRADES).filter(([, t]) => t.status === 'accepted').map(([id, t]) => ({ t: String(t.doneAt), id, trade: t }));
   for (const [key, list] of Object.entries(FUSIONS || {})) for (const [fid, f] of Object.entries(list || {})) events.push({ t: String(f.t), id: `${key}_${fid}`, fusion: f, key });
@@ -141,14 +148,14 @@ function ownership() {
       const t = ev.trade;
       if (!tradeOk(t, own)) { skipped.add(ev.id); continue; }
       const from = tagOfKey(t.from), to = tagOfKey(t.to);
-      sideOf(t, 'give').forEach(u => own[u] = to); sideOf(t, 'get').forEach(u => own[u] = from);
+      sideOf(t, 'give').forEach(u => { own[u] = to; moved(u, to, ev.t); }); sideOf(t, 'get').forEach(u => { own[u] = from; moved(u, from, ev.t); });
     } else {
       const tag = tagOfKey(ev.key), { a, b } = ev.fusion, A = a && eggByUidRaw(a), B = b && eggByUidRaw(b);
       if (!tag || a === b || own[a] !== tag || own[b] !== tag || !A || !B || fuseKey(A.egg.pet) !== fuseKey(B.egg.pet) || !fuseTo(A.egg.pet)) { skipped.add(ev.id); continue; }
-      delete own[a]; delete own[b];
+      delete own[a]; delete own[b]; moved(a, null, ev.t); moved(b, null, ev.t);
       FUSED[ev.id] = { tag, egg: { id: ev.id.slice(ev.key.length + 1), tier: Math.max(A.egg.tier, B.egg.tier), t: ev.t, fused: [a, b],
         pet: { ...A.egg.pet, size: fuseTo(A.egg.pet) } } };
-      own[ev.id] = tag;
+      own[ev.id] = tag; moved(ev.id, tag, ev.t);
     }
   }
   return { own, skipped };
@@ -432,7 +439,7 @@ document.addEventListener('pointerout', e => { const st = e.target.closest?.('.p
 document.addEventListener('pointerup', e => { const st = e.target.closest?.('.pstage'); if (st && e.pointerType !== 'mouse') { st.classList.remove('tilting'); setTilt(st, 0, 0); } });
 
 function eggArt(tier, cls = '') {
-  return `<div class="eggart ${cls}${tier === 'xmas' ? ' xmas' : ''}" style="--tc:${tierColor(tier)}"><img src="${artUrl(`art/eggs/${TIER_FILE[tier]}.png`)}" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
+  return `<div class="eggart ${cls}${SPECIAL_TIER[tier] ? ' ' + tier : ''}" style="--tc:${tierColor(tier)}"><img src="${artUrl(`art/eggs/${TIER_FILE[tier]}.png`)}" alt="" draggable="false" onerror="this.parentNode.classList.add('missing')"><div class="eggcss"></div></div>`;
 }
 
 // ---------------------------------------------------------------- animation helpers (respect replay speed / skip)
@@ -745,6 +752,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const when = egg.fused ? egg.t : opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
   const fg = ownerTag === ME && SYNC.url ? fuseGroups().find(l => l.some(x => x.uid === uid)) : null;
   const canTrade = SYNC.url && when && (ownerTag === ME || ownerTag === PARTNER);
+  const eqp = SYNC.url && CFG.coins && when && ownerTag === ME && ownership().own[uid] === ME ? equipPlan(uid) : null;
   const has3d = MODELS.has(pet.id);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true, model: true })}</div>
     <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
@@ -756,12 +764,15 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
       <div><small>From</small>${egg.fused ? (src => `2 × ${src.size ? src.size + ' ' : ''}${esc(petName(src))}`)(eggByUid(egg.fused[0])?.egg.pet || { ...pet, size: null }) : egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
       <div><small>${egg.fused ? 'Fused' : when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
     </div>
+    ${CFG.coins && when ? `<p class="earn">🪙 <b>${fmtC(petRate(pet))}</b> ${esc(COIN().name)}/day when equipped${petMult(pet) > 1 ? ` <small>(${+(COIN().perDay[isUltra(pet) ? 'ultra' : pet.kind])} × ${petMult(pet)})</small>` : ''}</p>` : ''}
+    ${eqp ? `<p style="text-align:center;margin:12px 0 0"><button class="btn${eqp.off ? '' : ' eqbtn'}" id="vequip">${eqp.off ? 'Unequip' : `⚡ Equip${eqp.swap ? ` (swaps out ${esc(petName(eggByUid(eqp.swap).egg.pet))}, ${(d => (d >= 0 ? '+' : '−') + fmtC(Math.abs(d)))(petRate(pet) - petRate(eggByUid(eqp.swap).egg.pet))}/day)` : ` (+${fmtC(petRate(pet))}/day)`}`}</button></p>` : ''}
     ${fg ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vfuse">🧬 Fuse 2 into ${fuseTo(pet)}${fg.length > 2 ? ` (you have ${fg.length})` : ''}</button></p>` : ''}
     ${canTrade ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vtrade">🔁 ${ownerTag === ME ? 'Trade this pet' : 'Ask for this pet'}</button></p>` : ''}
     <p class="note" style="text-align:center">${has3d ? 'Drag the pet to spin it around.' : 'Drag the pet to tilt it.'}</p>`, m => {
     wireMusic(m, true); wireModel(m);
     $('#vtrade', m)?.addEventListener('click', () => tradeBuilder(ownerTag === ME ? { give: [uid] } : { get: [uid] }));
     $('#vfuse', m)?.addEventListener('click', () => fuseFlow([fg.find(x => x.uid === uid), fg.find(x => x.uid !== uid)]));
+    $('#vequip', m)?.addEventListener('click', async e => { e.target.disabled = true; try { await saveEquip(eqp.list); closeModal(); renderPets(); } catch (err) { e.target.disabled = false; equipErr(err); } });
   });
 }
 
@@ -825,14 +836,17 @@ function updateEggBadge() { const n = unopened().length; const e = $('#eggcount'
 function renderEggs() {
   const el = $('#v-eggs'), list = unopened();
   if (!list.length) {
-    el.innerHTML = `<div class="row"><h2>Eggs</h2></div><div class="empty"><b>No eggs to hatch</b>Beat the boss to get eggs, and come back daily for a free Common egg. You both get every egg, but each of you hatches your own pet from it.</div>`;
+    el.innerHTML = `<div class="row"><h2>Eggs</h2></div><div class="empty"><b>No eggs to hatch</b>Beat the boss to get eggs, or buy one below. You both get every egg, but each of you hatches your own pet from it.</div>${shopHTML()}`;
+    $$('[data-buy]', el).forEach(b => b.onclick = () => buyFlow(b.dataset.buy));
     return;
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
     <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
     ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
-    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common egg every day, a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
+    ${shopHTML()}
+    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
+  $$('[data-buy]', el).forEach(b => b.onclick = () => buyFlow(b.dataset.buy));
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
 }
 
@@ -845,10 +859,12 @@ function petsOf(tag) {   // pets this player owns now (hatched or traded in); fo
   if (tag !== ME) list.push(...(STATE.eggs[tag] || []).filter(e => !o[e.id]).map(e => ({ egg: e, mystery: true })));
   return list.sort((a, b) => String(b.egg.t).localeCompare(String(a.egg.t)) || b.egg.id.localeCompare(a.egg.id, undefined, { numeric: true }));
 }
-const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${egg.fused ? '<span class="tag fused">🧬 Fused</span>' : ''}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
+const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${EQ_NOW.has(uid) ? 'equipped ' : ''}${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${egg.fused ? '<span class="tag fused">🧬 Fused</span>' : ''}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
+let EQ_NOW = new Set();
 function renderPets() {
   const el = $('#v-pets');
   PV.owner = PV.owner || ME;
+  EQ_NOW = new Set(SYNC.url && CFG.coins ? equippedNow(PV.owner) : []);
   const all = petsOf(PV.owner), pets = all.filter(x => !x.mystery).map(x => x.egg.pet);
   const found = new Set(pets.map(p => p.id));
   const count = (kind, only = () => true) => ROSTER.pets.filter(p => p.kind === kind && only(p)).length, has = p => found.has(p.id);
@@ -889,6 +905,7 @@ function renderPets() {
   const nIn = incoming().length;
   el.innerHTML = `<div class="row"><h2>Pets</h2>${SYNC.url ? `<button class="btn tradebtn" id="opentrades">🔁 Trades${nIn ? `<em>${nIn}</em>` : ''}</button>` : ''}<div class="seg">${seg}</div></div>
     <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
+    ${SYNC.url && CFG.coins && PV.filter !== 'index' && PV.filter !== 'fuse' ? equipPanel(PV.owner) : ''}
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     ${body}
     ${PV.owner !== ME ? `<p class="note">${!SYNC.url ? 'Hatch sharing isn\'t set up yet, so their eggs stay hidden.' : SYNC.ok ? 'Eggs they haven\'t hatched yet show as eggs.' : 'Couldn\'t reach hatch sharing right now, so some of their pets may still show as eggs.'}</p>` : ''}`;
@@ -897,6 +914,195 @@ function renderPets() {
   $$('[data-pet]', el).forEach(b => b.onclick = () => { const x = eggByUid(b.dataset.pet); if (x) viewPet(x.egg, PV.owner, x.tag); });
   $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fgs[+b.dataset.fuse]));
   $('#opentrades', el)?.addEventListener('click', () => tradesView());
+  $('#eqbest', el)?.addEventListener('click', async e => { e.target.disabled = true; try { await saveEquip(bestThree()); renderPets(); } catch (err) { e.target.disabled = false; equipErr(err); } });
+}
+
+// ---------------------------------------------------------------- coins, equipped pets, egg shop
+// Paw coins (config "coins"). Each player equips up to 3 pets; they earn coins every second. Like trades and fusions,
+// nothing about balances is stored: equips and purchases are saved, and both phones work the balance out from them.
+//   /equip/<tag key>/<id> = { pets: "uid,uid,uid", t }   (the newest one is what's equipped)
+//   /buys/<tag key>/<id>  = { egg, tier, cost, t, pets: { <tag key>: pet, ... } }   (one egg for each of you, bought by one)
+let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), HIST = {};
+const COIN = () => CFG.coins;
+const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
+const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, kaiju: { name: 'Kaiju', look: 'kaiju' } };
+const petMult = p => { const c = COIN(), f = c.finishMult[p.finish] || 0, s = c.sizeMult[p.size] || 0; return f || s ? f + s : 1; };
+const petRate = p => Math.round((isUltra(p) ? COIN().perDay.ultra : COIN().perDay[p.kind] || 0) * petMult(p) * 100) / 100;
+const fmtC = n => Math.floor(n).toLocaleString();
+const ownerAt = (uid, t) => { let o = null; for (const [ht, who] of HIST[uid] || []) { if (ht <= t) o = who; else break; } return o; };
+async function pullCoins() {
+  if (!SYNC.url) return false;
+  try {
+    const [e, b] = await Promise.all(['equip', 'buys'].map(async k => { const r = await fetch(`${SYNC.url}/${k}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()) || {}; }));
+    const changed = JSON.stringify([e, b]) !== JSON.stringify([EQUIPS, BUYS]);
+    EQUIPS = e; BUYS = b; LS.set('equips', e); LS.set('buys', b); SYNC.coinOk = true;
+    applyBuys();
+    return changed;
+  } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
+}
+// A bought egg is an egg for each of you (same id), like boss eggs.
+function applyBuys() {
+  for (const [key, list] of Object.entries(BUYS || {})) for (const [id, b] of Object.entries(list || {})) {
+    for (const p of CFG.players) {
+      const pet = b.pets?.[syncKey(p.tag)], lst = (STATE.eggs[p.tag] ||= []);
+      if (!pet || lst.some(e => e.id === id)) continue;
+      lst.push({ id, boss: null, tier: +b.tier || 0, t: b.t, src: 'shop', shop: b.egg, buyer: key, pet: { kind: pet.kind, id: pet.id, finish: pet.finish || null, size: pet.size || null },
+        ...(b.egg === 'christmas' ? { event: 'christmas' } : {}) });
+    }
+  }
+}
+function equipsOf(tag) {
+  return Object.entries(EQUIPS[syncKey(tag)] || {}).map(([id, e]) => ({ id, t: String(e.t), pets: String(e.pets || '').split(',').filter(Boolean).slice(0, COIN().slots) }))
+    .sort((a, b) => a.t.localeCompare(b.t) || a.id.localeCompare(b.id));
+}
+function equippedNow(tag) {   // pets that left (traded, fused) drop out on their own
+  const l = equipsOf(tag), { own } = ownership();
+  return (l.length ? l[l.length - 1].pets : []).filter(u => own[u] === tag && eggByUid(u));
+}
+const rateOf = tag => equippedNow(tag).reduce((n, u) => n + petRate(eggByUid(u).egg.pet), 0);
+// Balance: start + what equipped pets earned (only while you owned them) - what you spent.
+function coinsOf(tag, now = new Date().toISOString()) {
+  ownership();
+  const eq = equipsOf(tag);
+  let earned = 0;
+  eq.forEach((e, i) => {
+    const a = e.t, b = i + 1 < eq.length ? eq[i + 1].t : now;
+    if (a >= b) return;
+    const cuts = [...new Set([a, b, ...e.pets.flatMap(u => (HIST[u] || []).map(h => h[0]).filter(t => t > a && t < b))])].sort();
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const rate = e.pets.filter(u => ownerAt(u, cuts[k]) === tag).reduce((n, u) => { const x = eggByUid(u); return n + (x ? petRate(x.egg.pet) : 0); }, 0);
+      earned += rate * (Date.parse(cuts[k + 1]) - Date.parse(cuts[k])) / 864e5;
+    }
+  });
+  const spent = Object.values(BUYS[syncKey(tag)] || {}).reduce((n, b) => n + (+b.cost || 0), 0);
+  return COIN().start + earned - spent;
+}
+// live counter in the header (and anywhere with [data-coins])
+let COIN_BASE = { at: 0, bal: 0, rate: 0 };
+function refreshCoins() {
+  if (!ME || !CFG.coins) return;
+  COIN_BASE = { at: Date.now(), bal: coinsOf(ME), rate: rateOf(ME) };
+  tickCoins();
+}
+const coinsNow = () => COIN_BASE.bal + COIN_BASE.rate * (Date.now() - COIN_BASE.at) / 864e5;
+function tickCoins() {
+  const pill = $('#coins'); if (pill && SYNC.url) { pill.hidden = false; $('b', pill).textContent = fmtC(coinsNow()); }
+  $$('[data-coins]').forEach(e => e.textContent = fmtC(coinsNow()));
+}
+setInterval(tickCoins, 1000);
+async function saveEquip(list) {
+  const id = `b${Date.now()}-4`;
+  const r = await fetch(`${SYNC.url}/equip/${syncKey(ME)}/${id}.json`, { method: 'PUT', body: JSON.stringify({ pets: list.join(','), t: new Date().toISOString() }) });
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+  await pullCoins(); refreshCoins();
+}
+const equipErr = err => alert(err.message === 'rules' ? 'Coins aren\'t switched on in the database yet (it needs the new database rules).' : 'Couldn\'t reach the database. Check your connection and try again.');
+// equip one pet: fills a free slot, or swaps out the lowest earner
+function equipPlan(uid) {
+  const cur = equippedNow(ME);
+  if (cur.includes(uid)) return { list: cur.filter(u => u !== uid), off: true };
+  if (cur.length < COIN().slots) return { list: [...cur, uid] };
+  const low = [...cur].sort((a, b) => petRate(eggByUid(a).egg.pet) - petRate(eggByUid(b).egg.pet))[0];
+  return { list: cur.map(u => u === low ? uid : u), swap: low };
+}
+function bestThree() {
+  return petsOf(ME).filter(x => !x.mystery).sort((a, b) => petRate(b.egg.pet) - petRate(a.egg.pet)).slice(0, COIN().slots).map(x => x.uid);
+}
+function equipPanel(tag) {
+  const eq = equippedNow(tag), mine = tag === ME, n = COIN().slots, rate = eq.reduce((s, u) => s + petRate(eggByUid(u).egg.pet), 0);
+  const best = mine ? bestThree() : [], better = mine && best.reduce((s, u) => s + petRate(eggByUid(u).egg.pet), 0) > rate + .001;
+  return `<div class="equip"><div class="eqhead"><b>⚡ Equipped</b><span>🪙 ${fmtC(rate)}/day${mine ? ` · <b data-coins>${fmtC(coinsNow())}</b> ${esc(COIN().name)}` : ''}</span>
+    ${better ? '<button class="btn" id="eqbest">Equip best 3</button>' : ''}</div>
+    <div class="eqslots">${[...Array(n)].map((_, i) => { const u = eq[i], x = u && eggByUid(u);
+      return x ? `<button class="eqslot" data-pet="${u}">${petStage(x.egg.pet, { tier: x.egg.tier, size: 'sm' })}<span>${esc(petName(x.egg.pet))}</span><em>+${fmtC(petRate(x.egg.pet))}/day</em></button>`
+        : `<div class="eqslot empty"><i>+</i><span>${mine ? 'Open a pet and tap Equip' : 'Empty'}</span></div>`; }).join('')}</div></div>`;
+}
+// ---- the shop
+function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
+  const e = CFG.eggs, R = Math.random, boost = e.boostByTier[vt];
+  const hasArt = p => !Object.keys(ARTV).length || !!ARTV[`art/pets/${p.id}.png`];
+  let k = kind;
+  if (!k) {
+    const r = R(), kp = e.kaijuChanceByTier[tier], ap = e.artistChanceByTier[tier], ev = liveEvent();
+    k = r < kp ? 'kaiju' : r < kp + ap ? 'artist' : ev && r < kp + ap + ev.chanceByTier[tier] ? 'event' : 'brawler';
+    if (k === 'event') event = ev.key;
+  }
+  let pet;
+  if (k === 'event') {   // event pets neither of you has yet are missingWeight times as likely
+    const pool = ROSTER.pets.filter(p => p.kind === 'event' && p.event === event), got = new Set(Object.values(STATE.eggs).flat().map(x => x.pet.id));
+    const w = pool.map(p => got.has(p.id) ? 1 : (e.events[event].missingWeight || 1)); let x = R() * w.reduce((a, b) => a + b, 0);
+    pet = pool.find((p, i) => (x -= w[i]) < 0) || pool[pool.length - 1];
+  } else {
+    let pool = ROSTER.pets.filter(p => p.kind === k && hasArt(p));
+    if (!pool.length) { k = 'brawler'; pool = ROSTER.pets.filter(p => p.kind === 'brawler' && hasArt(p)); }
+    pet = pool[Math.floor(R() * pool.length)];
+  }
+  const pick = t => { const r = R(); let acc = 0; for (const [n, p] of Object.entries(t)) { acc += p * boost; if (r < acc) return n; } return null; };
+  return { kind: k, id: pet.id, finish: pick(e.finishes), size: pick(e.sizes) };
+}
+function shopList() {
+  const ev = liveEvent(), s = COIN().shop;
+  return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, price: s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
+    look: SPECIAL_EGGS[k]?.look ?? SHOP_TIER[k], name: SPECIAL_EGGS[k]?.name ?? tierName(SHOP_TIER[k]) }));
+}
+const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', kaiju: 'a kaiju hybrid, every time' };
+function shopHTML() {
+  if (!SYNC.url) return '';
+  const bal = coinsNow(), rate = COIN_BASE.rate;
+  return `<div class="row" style="margin-top:18px"><h2>🛒 Egg shop</h2><span class="coinbal">🪙 <b data-coins>${fmtC(bal)}</b></span></div>
+    <p class="note" style="margin-top:0">Every egg you buy is an egg for <b>both</b> of you. Your 3 equipped pets earn ${esc(COIN().name)}: <b>${fmtC(rate)}/day</b> right now (<a href="#pets" data-go="pets">equip pets</a>).</p>
+    <div class="shop">${shopList().map(x => { const short = x.price - bal, wait = rate > 0 ? short / rate * 24 : Infinity;
+      return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
+        ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
+        <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? 'equip pets to earn' : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
+    <p class="note">Tier eggs have the same odds as boss eggs of that tier. Artist, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
+}
+function buyFlow(key) {
+  const x = shopList().find(s => s.key === key); if (!x) return;
+  const bal = coinsNow();
+  openModal(`<div style="text-align:center">${eggArt(x.look, 'wob big')}
+    <h3 class="lilita" style="font-size:24px;margin:6px 0">${esc(x.name)} egg</h3>
+    <p class="note">🪙 ${fmtC(x.price)} · you have 🪙 ${fmtC(bal)}<br>${esc(player(PARTNER)?.name || 'Your partner')} gets one too.</p>
+    <p id="bmsg" class="tmsg bad" hidden></p>
+    <p><button class="btn big" id="bgo" ${bal < x.price ? 'disabled' : ''}>${bal < x.price ? `Need 🪙 ${fmtC(x.price - bal)} more` : `Buy for 🪙 ${fmtC(x.price)}`}</button></p></div>`, m => {
+    $('#bgo', m).onclick = async e => {
+      e.target.disabled = true; e.target.textContent = 'Buying…';
+      const id = `b${Date.now()}-3`, msg = $('#bmsg', m), opts = { vt: x.tier };
+      if (key === 'artist' || key === 'kaiju') opts.kind = key;
+      if (key === 'christmas') { opts.kind = 'event'; opts.event = 'christmas'; }
+      const pets = Object.fromEntries(CFG.players.map(p => [syncKey(p.tag), rollPet(x.tier, opts)]));
+      try {
+        await pullCoins(); refreshCoins();
+        if (coinsNow() < x.price) throw new Error('poor');
+        const r = await fetch(`${SYNC.url}/buys/${syncKey(ME)}/${id}.json`, { method: 'PUT', body: JSON.stringify({ egg: key, tier: x.tier, cost: x.price, t: new Date().toISOString(), pets }) });
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+        await pullCoins(); refreshCoins();
+        LS.set('buySeen', [...LS.get('buySeen', []), id].slice(-200));
+        const egg = myEggs().find(g => g.id === id);
+        closeModal(); updateEggBadge();
+        if (egg) hatchFlow([egg]);
+      } catch (err) {
+        msg.hidden = false; e.target.disabled = false; e.target.textContent = `Buy for 🪙 ${fmtC(x.price)}`;
+        msg.textContent = err.message === 'rules' ? 'The shop isn\'t switched on in the database yet (it needs the new database rules).'
+          : err.message === 'poor' ? 'Not enough coins.' : 'Couldn\'t reach the database. Check your connection and try again.';
+      }
+    };
+  });
+}
+// The other player bought an egg: you got one too. Shown once.
+async function buyNews() {
+  const seen = new Set(LS.get('buySeen', [])), open = opened(ME);
+  const fresh = myEggs().filter(e => e.src === 'shop' && !seen.has(e.id) && !open[e.id]);
+  if (!fresh.length) return;
+  LS.set('buySeen', [...seen, ...fresh.map(e => e.id)].slice(-200));
+  const by = fresh.filter(e => tagOfKey(e.buyer) !== ME);
+  if (!by.length) return;
+  go('boss');
+  const top = by[0], look = eT(top);
+  await Arena.dropEggs(Math.min(by.length, 3), look);
+  await banner(`🛒 +${by.length} ${tierName(look)} EGG${by.length > 1 ? 'S' : ''}!<small>${esc(player(tagOfKey(top.buyer))?.name)} bought ${by.length > 1 ? 'eggs' : 'an egg'} for both of you</small>`, tierColor(look), 2200);
+  $$('.eggdrop').forEach(e => e.remove());
+  updateEggBadge(); setTimeout(() => go('eggs'), 400);
 }
 
 // ---------------------------------------------------------------- trade screens
@@ -1065,7 +1271,7 @@ function pickPlayer() {
 function setWho() {
   const p = player(ME), w = $('#who'); w.hidden = false;
   w.innerHTML = `<i style="background:${p.color}"></i>${esc(p.name)}`;
-  w.onclick = async () => { ME = await pickPlayer(); PARTNER = CFG.players.find(x => x.tag !== ME)?.tag; PV.owner = ME; setWho(); updateEggBadge(); go('boss'); renderBossInfo(); };
+  w.onclick = async () => { ME = await pickPlayer(); PARTNER = CFG.players.find(x => x.tag !== ME)?.tag; PV.owner = ME; setWho(); updateEggBadge(); refreshCoins(); go('boss'); renderBossInfo(); };
 }
 function welcome() {
   const done = STATE.bosses.filter(b => b.status === 'dead');
@@ -1104,7 +1310,7 @@ async function bonusNews() {
 async function boot() {
   try { await load(); } catch (e) { $('#loading').textContent = 'Could not load the game data. Try again in a minute.'; console.error(e); return; }
   Arena.init();
-  window.__bp = { CFG, ROSTER, STATE, GAMES, LS, petStage, viewPet };
+  window.__bp = { CFG, ROSTER, STATE, GAMES, LS, petStage, viewPet, coinsOf, rateOf };
   $('#loading').style.opacity = 0; setTimeout(() => $('#loading').remove(), 300);
   ME = LS.get('me', null);
   if (!player(ME)) ME = await pickPlayer();
@@ -1114,7 +1320,8 @@ async function boot() {
   if (devSync && ['localhost', '127.0.0.1'].includes(location.hostname)) SYNC.url = devSync.replace(/\/+$/, '');
   await Promise.race([syncNow(), new Promise(r => setTimeout(r, 2500))]);   // don't hold the page if the database is slow
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
-  setWho(); updateEggBadge(); updateTradeBadge();
+  setWho(); updateEggBadge(); updateTradeBadge(); refreshCoins();
+  $('#coins').onclick = () => { go('eggs'); setTimeout(() => $('.shop')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); };
   const start = location.hash.slice(1);
   showBossState(); go(VIEWS[start] ? start : 'boss');
   if (LS.get('seen', null) === null) {
@@ -1127,6 +1334,7 @@ async function boot() {
   const segs = buildSegments();
   if (segs.length) { go('boss'); await replay(segs); } else markSeen();
   await bonusNews();
+  await buyNews();
   tradeNews();
 }
 boot();

@@ -61,11 +61,11 @@
 
   "bonusEggs": {
     "_help": "Eggs that don't come from beating a boss. Tiers: 0 Common, 1 Rare, 2 Epic, 3 Mythic, 4 Legendary.",
-    "dailyFrom": "2026-12-06",
+    "dailyFrom": "2026-12-06", "dailyUntil": "2026-12-07",
     "dailyTier": 0,
     "dailyHour": 7,
     "dailyZone": "America/Los_Angeles",
-    "_dailyHelp": "One egg each per Pacific day, from dailyHour (7am, when quiet hours end).",
+    "_dailyHelp": "One egg each per Pacific day, from dailyHour (7am, when quiet hours end), dailyFrom to dailyUntil. Replaced by coins (see coins).",
     "pityFrom": "2026-12-06T00:00:00Z",
     "pityTier": 0,
     "_pityHelp": "One egg each when a boss escapes (bosses that escape after pityFrom).",
@@ -89,7 +89,7 @@
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
       "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.06, 0.08, 0.10, 0.125, 0.15], "missingWeight": 5,
-        "bossTypes": ["rival", "team"], "bossChance": 0.10, "giftDays": ["2026-12-25"], "giftTier": 0, "variantTier": 3 }
+        "bossTypes": ["rival", "team"], "bossChance": 0.10, "giftDays": ["2026-12-25"], "giftTier": 0, "variantTier": 2 }
     },
     "_eventsHelp": "Limited-time pets. Eggs that drop between from and to (UTC; these are Dec 6 to the end of Jan 31, Pacific) have chanceByTier (Common..Legendary) of an event pet, taken from the brawler share. Event pets neither of you has gotten yet are missingWeight times as likely. bossChance of bosses of bossTypes spawned during the event get the event modifier: same HP and egg count, but every egg is an event egg (guaranteed event pet; egg tier still sets variant odds). giftDays: one event egg each at 7am Pacific. Event eggs roll finishes and sizes like a variantTier egg (3 = Mythic).",
     "finishes": {
@@ -115,6 +115,48 @@
     "_boostHelp": "Finish and size chances are multiplied by this for each egg tier."
   },
 
+  "coins": {
+    "_help": "Paw coins. Each player equips up to `slots` pets; they earn perDay coins (by kind) times the pet's multiplier, added up, every day, counted to the second. finishMult/sizeMult: rarer = higher; a pet with a finish and a size adds the two (Toxic Titanic = 5 + 6 = 11x). Plain pets are 1x. Everyone starts with `start` coins. Calibrated so a typical best 3 (~150/day) buys about one Rare egg a day.",
+    "name": "Paw Coins",
+    "start": 150,
+    "slots": 3,
+    "perDay": {
+      "brawler": 10,
+      "event": 20,
+      "artist": 25,
+      "kaiju": 60,
+      "ultra": 100
+    },
+    "finishMult": {
+      "Frost": 1.5,
+      "Rainbow": 2,
+      "Aqua": 2,
+      "Cosmic": 2.25,
+      "Shadow": 2.25,
+      "Electric": 2.75,
+      "Glitch": 2.75,
+      "Meteor": 3.5,
+      "Toxic": 5
+    },
+    "sizeMult": {
+      "Huge": 2,
+      "Tiny": 2.5,
+      "Titanic": 6,
+      "Mini": 10
+    },
+    "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those three roll variants like an Epic egg (specialVariantTier).",
+    "shop": {
+      "common": 75,
+      "rare": 150,
+      "epic": 275,
+      "mythic": 450,
+      "legendary": 700,
+      "christmas": 1000,
+      "artist": 1500,
+      "kaiju": 4000
+    },
+    "specialVariantTier": 2
+  },
   "sync": {
     "url": "https://brawlpets-default-rtdb.firebaseio.com/"
   },

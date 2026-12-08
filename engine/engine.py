@@ -357,7 +357,7 @@ def bonus_eggs(state, cfg, roster, now, ranked):
     """Eggs that don't come from beating a boss. Safe to run every update: each egg has a fixed id
     and is only added once. Ids keep the b<number>-<number> shape the hatch/trade database expects:
       pity   b<boss>-0         Common egg each when a boss escapes (bosses ending after pityFrom)
-      daily  b<YYYYMMDD>-1     Common egg each per Pacific day from dailyFrom
+      daily  b<YYYYMMDD>-1     Common egg each per Pacific day from dailyFrom to dailyUntil (ended; coins replaced it)
       season b99<season>-<k>   eggs for where each of us ended a ranked season (seasons >= seasonFrom)"""
     bc = cfg.get("bonusEggs")
     if not bc:
@@ -381,7 +381,8 @@ def bonus_eggs(state, cfg, roster, now, ranked):
         tz = ZoneInfo(bc.get("dailyZone", "America/Los_Angeles"))
         day = dt.date.fromisoformat(bc["dailyFrom"])
         today = now.astimezone(tz).date()
-        while day <= today:
+        last = dt.date.fromisoformat(bc["dailyUntil"]) if bc.get("dailyUntil") else today   # daily eggs ended (coins replaced them)
+        while day <= min(today, last):
             start = dt.datetime.combine(day, dt.time(bc.get("dailyHour", 7)), tz).astimezone(dt.timezone.utc)
             if start <= now:
                 give(f"b{day:%Y%m%d}-1", bc["dailyTier"], iso(start), src="daily")

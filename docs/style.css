@@ -622,3 +622,35 @@ h4.sec small { font-family: Nunito, sans-serif; font-size: 12px; color: var(--mu
 .v-Glitch.gburst .petimg .m3dw { transform: translateX(var(--gx, 4px)); clip-path: polygon(0 0, 100% 0, 100% 38%, 96% 38%, 96% 46%, 100% 46%, 100% 100%, 0 100%, 0 64%, 5% 64%, 5% 58%, 0 58%); }
 .v-Glitch.gburst .petimg .m3d { filter: drop-shadow(-5px 0 0 rgba(255, 0, 90, .85)) drop-shadow(5px 0 0 rgba(0, 255, 230, .85)) contrast(1.3); }
 .pstage.m3d-on.v-Glitch::after { display: none; }   /* the scanline box only suits the flat art */
+
+/* ---- coins, equipped pets, egg shop */
+.coinpill { margin-left: auto; border: 1px solid rgba(255, 201, 60, .45); background: linear-gradient(180deg, rgba(255, 201, 60, .18), rgba(255, 201, 60, .06)); color: #ffe7a0;
+  border-radius: 999px; padding: 6px 11px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.coinbal { margin-left: auto; color: #ffe7a0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.equip { border: 1px solid rgba(255, 201, 60, .35); background: linear-gradient(180deg, rgba(255, 201, 60, .1), transparent); border-radius: 14px; padding: 8px 10px 10px; margin-bottom: 10px; }
+.eqhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.eqhead span { color: #ffe7a0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.eqhead .btn { margin-left: auto; padding: 5px 10px; font-size: 12px; }
+.eqslots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.eqslot { position: relative; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 4px 4px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; min-height: 118px; overflow: visible; }
+.eqslot .pstage { --w: 76px; }
+.eqslot span { font-size: 11px; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eqslot em { font-style: normal; font-size: 11px; color: #ffd23c; font-weight: 700; }
+.eqslot.empty { justify-content: center; border-style: dashed; color: var(--muted); }
+.eqslot.empty i { font-style: normal; font-size: 26px; opacity: .5; }
+.pcard.equipped::before { content: "⚡"; position: absolute; top: 4px; left: 5px; z-index: 3; font-size: 14px; filter: drop-shadow(0 0 4px rgba(255, 210, 60, .9)); }
+.earn { text-align: center; margin: 10px 0 0; color: #ffe7a0; font-size: 14px; } .earn small { color: var(--muted); }
+.btn.eqbtn { background: linear-gradient(180deg, #ffd85a, #f0a020); color: #2a1a00; }
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.shopegg { border: 1px solid var(--line); background: linear-gradient(180deg, var(--panel), var(--bg2)); border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.shopegg .eggart { width: 64px; height: 64px; }
+.shopegg b { font-size: 13px; } .shopegg small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+.shopegg.special { border-color: var(--tc); box-shadow: 0 0 12px color-mix(in srgb, var(--tc) 35%, transparent); }
+.shopegg .price { margin-top: 3px; background: rgba(255, 201, 60, .16); color: #ffe7a0; border-radius: 999px; padding: 2px 9px; font-weight: 700; font-size: 12.5px; }
+.shopegg[data-short] .price { opacity: .55; } .shopegg .wait { color: #ffb4b4; }
+/* shop egg looks until their art exists (art/eggs/artist.png, kaiju.png) */
+.eggart.artist .eggcss { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.7) 0 7%, transparent 8%), linear-gradient(160deg, #e3c8ff, #9a5cff 55%, #4a1fa8) !important; }
+.eggart.artist .eggcss::after { content: '★'; position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #fff6c8; font-size: 1.3em; text-shadow: 0 0 8px #ffd23c; }
+.eggart.kaiju .eggcss { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.6) 0 7%, transparent 8%), repeating-linear-gradient(140deg, #1f8a4c 0 12%, #3dff9a 12% 16%), #1f8a4c !important; box-shadow: 0 0 16px rgba(61, 255, 154, .55) !important; }
+.eggart.kaiju .eggcss::after { content: '🦖'; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 1.1em; }
+.note a { color: #ffd23c; font-weight: 700; }
