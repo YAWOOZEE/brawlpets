@@ -139,3 +139,9 @@ meshy.ai website are usually millions of triangles (70+ MB). Remesh them there t
   any of it in `docs/config.json` under `coins`.
 - **Daily eggs ended** on Dec 7, 2026 (`bonusEggs.dailyUntil`); coins replaced them.
 - **Database rules:** the shop needs the `equip` and `buys` sections of `firebase-rules.json` published (same as fusing).
+
+## Updating the database rules
+
+`python3 engine/push_rules.py` uploads `firebase-rules.json` to the database (shows the changes and asks first; `--check`
+only compares). It uses the database secret in `~/.config/firebase/brawlpets-secret`, never in this repo. Pasting the
+file into Firebase console > Realtime Database > Rules still works too.
