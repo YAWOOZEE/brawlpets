@@ -427,7 +427,7 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   100% { opacity: 0; transform: translate(calc(var(--w) * .03), calc(var(--w) * -.6)) scale(.3); } }
 
 /* Rainbow: hue-cycle the art, plus a rainbow layer in the pet's shape so white/black/gray pets get color too */
-.v-Rainbow .petimg img.main, .v-Rainbow .petimg .m3d { animation: hue 4s linear infinite; }
+.v-Rainbow .petimg img.main { animation: hue 4s linear infinite; }
 @keyframes hue { from { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.8) hue-rotate(0deg); } to { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)) saturate(1.8) hue-rotate(360deg); } }
 .v-Rainbow .shine { display: block; opacity: .55; mix-blend-mode: hard-light;
   background: linear-gradient(125deg, #ff4d6d 0%, #ffb23f 17%, #ffe94d 33%, #3fe38a 50%, #3fc4ff 67%, #8a5cff 83%, #ff4dd2 100%); animation: rbw 3s linear infinite; }
@@ -455,7 +455,7 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .v-Glitch .petimg img.gl-r { filter: sepia(1) saturate(8) hue-rotate(-40deg) brightness(.9); }
 .v-Glitch .petimg img.gl-c { filter: sepia(1) saturate(8) hue-rotate(140deg) brightness(.9); animation-name: glc; }
 .v-Glitch .petimg.missing img { display: none; }
-.v-Glitch .petimg img.main, .v-Glitch .petimg .m3d { animation: gjit 1.6s steps(1) infinite; }
+.v-Glitch .petimg img.main { animation: gjit 1.6s steps(1) infinite; }
 @keyframes glr { 0%, 100% { transform: translate(-3px, 0); clip-path: inset(0 0 0 0); } 20% { transform: translate(-7px, 1px); clip-path: inset(20% 0 55% 0); } 40% { transform: translate(-2px, 0); clip-path: inset(0 0 0 0); } 62% { transform: translate(-9px, -1px); clip-path: inset(60% 0 10% 0); } 64% { transform: translate(-3px, 0); clip-path: inset(0 0 0 0); } }
 @keyframes glc { 0%, 100% { transform: translate(3px, 0); clip-path: inset(0 0 0 0); } 20% { transform: translate(8px, -1px); clip-path: inset(40% 0 30% 0); } 40% { transform: translate(2px, 0); clip-path: inset(0 0 0 0); } 62% { transform: translate(6px, 1px); clip-path: inset(5% 0 70% 0); } 64% { transform: translate(3px, 0); clip-path: inset(0 0 0 0); } }
 @keyframes gjit { 0%, 100% { transform: none; } 20% { transform: translateX(2px) skewX(-4deg); } 22% { transform: none; } 62% { transform: translateX(-3px); } 64% { transform: none; } }
@@ -611,13 +611,14 @@ h4.sec small { font-family: Nunito, sans-serif; font-size: 12px; color: var(--mu
 .petimg .m3dw { position: absolute; left: -12%; right: -12%; top: -6%; bottom: 0; opacity: 0; transition: opacity .4s; }
 .petimg .m3d { display: block; width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: transparent; pointer-events: auto; }
 .pstage.m3d-on .petimg .m3dw { opacity: 1; }
-/* variant colours on the model (the flat art uses a colour overlay; the model gets the same hue through a filter) */
-.v-Frost .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(160deg) saturate(1.5) brightness(1.08); }
-.v-Cosmic .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(225deg) saturate(1.7); }
-.v-Aqua .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(148deg) saturate(1.8); }
-.v-Electric .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(178deg) saturate(1.8) brightness(1.05); }
-.v-Meteor .m3dw { filter: grayscale(.6) sepia(.7) hue-rotate(-15deg) saturate(2.2); }
-.v-Toxic .m3dw { filter: grayscale(.7) sepia(.7) hue-rotate(55deg) saturate(2.2); }
-.v-Shadow .m3dw { filter: grayscale(1) sepia(.8) hue-rotate(222deg) saturate(2.4) brightness(.72); }
 .pstage.m3d-on .petimg img, .pstage.m3d-on .petimg .shine, .pstage.m3d-on .petimg::before, .pstage.m3d-on .petimg::after { visibility: hidden; }
 .pstage.has3d .bob { animation: none; }   /* the model turns on its own; no bobbing */
+/* variants on 3D models (colours are painted on the texture in app.js; these are the outer glows) */
+.v-Rainbow .petimg .m3d { filter: url(#rb3d) saturate(1.25); }   /* rainbow in the model's shape, then the whole thing cycles */
+.v-Rainbow .petimg .m3dw { animation: hue3d 5s linear infinite; }
+@keyframes hue3d { from { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7)) drop-shadow(0 0 10px rgba(255, 80, 200, .55)) hue-rotate(0deg); }
+  to { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7)) drop-shadow(0 0 10px rgba(255, 80, 200, .55)) hue-rotate(360deg); } }
+.v-Glitch .petimg .m3d { filter: drop-shadow(-1.5px 0 0 rgba(255, 0, 90, .55)) drop-shadow(1.5px 0 0 rgba(0, 255, 230, .55)); }
+.v-Glitch.gburst .petimg .m3dw { transform: translateX(var(--gx, 4px)); clip-path: polygon(0 0, 100% 0, 100% 38%, 96% 38%, 96% 46%, 100% 46%, 100% 100%, 0 100%, 0 64%, 5% 64%, 5% 58%, 0 58%); }
+.v-Glitch.gburst .petimg .m3d { filter: drop-shadow(-5px 0 0 rgba(255, 0, 90, .85)) drop-shadow(5px 0 0 rgba(0, 255, 230, .85)) contrast(1.3); }
+.pstage.m3d-on.v-Glitch::after { display: none; }   /* the scanline box only suits the flat art */

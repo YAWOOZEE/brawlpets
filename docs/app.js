@@ -264,10 +264,108 @@ const loadModelViewer = () => mvLib ||= new Promise((res, rej) => {
   const s = document.createElement('script'); s.type = 'module'; s.src = MODEL_LIB;
   s.onload = res; s.onerror = () => { mvLib = null; rej(); }; document.head.appendChild(s);
 });
+// ---- variants on 3D models. The flat art colours the pet with an overlay in its shape; a model is recoloured on
+// its own texture instead (so it works from every side), then gets material shine/glow and a little animation.
+//   map: colours by brightness, light→dark (gradient map, like the 2D overlay)   amt: how much of it (colour blend)
+//   wash: multiply with the map too, so white/black parts also take the colour   lift: lighten darks   dark: darken first (Shadow)
+//   rough/metal: surface   glow: emissive colour, pulsing every `pulse` seconds (or flickering for Electric)
+const V3D = {
+  Frost: { map: ['#ffffff', '#dff7ff', '#8fd4ff', '#3f86cc'], amt: .75, wash: .15, lift: .3, rough: .15, metal: .1, glow: [.3, .55, .75], pulse: 3.2 },
+  Aqua: { map: ['#e6ffff', '#6ff0ff', '#1aa8d8', '#0a5a9a'], amt: .65, wash: .15, lift: .15, rough: .1, metal: .05, glow: [.1, .45, .55], pulse: 2.4 },
+  Cosmic: { map: ['#fff0ff', '#d79bff', '#7a3cff', '#1a0a4a'], amt: .65, wash: .18, rough: .3, metal: .35, glow: [.45, .2, .8], pulse: 2.6 },
+  Electric: { map: ['#ffffff', '#9fe8ff', '#3f8cff', '#2a1a8a'], amt: .58, wash: .15, rough: .3, metal: .3, glow: [.55, .85, 1], flicker: true },
+  Meteor: { map: ['#fff3b0', '#ffb030', '#e8401a', '#4a0800'], amt: .65, wash: .2, rough: .45, metal: .2, glow: [1, .4, .08], pulse: 1.6 },
+  Toxic: { map: ['#f4ffb0', '#a8ff3a', '#22c93a', '#063a18'], amt: .65, wash: .2, rough: .25, metal: .1, glow: [.45, 1, .15], pulse: 1.8 },
+  Shadow: { map: ['#cdb4ff', '#6a3cf0', '#22094f', '#030008'], amt: .85, wash: .3, dark: .6, rough: .6, metal: .15, glow: [.5, .25, 1], pulse: 2.6, low: true },
+  Rainbow: { rough: .25, metal: .15 },   // colours come from the #rb3d filter (index.html), in screen space
+  Glitch: { glitch: true },
+};
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// draw an image to a canvas, apply fn(ctx, w, h), return a data URL
+async function retexture(src, fn) {
+  const img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  fn(x, c.width, c.height, img);
+  return c.toDataURL('image/jpeg', .9);
+}
+// gradient map: every pixel's brightness picks a colour from `stops` (light→dark)
+function gradMap(x, w, h, stops) {
+  const cols = stops.map(hex), d = x.getImageData(0, 0, w, h), p = d.data, n = cols.length - 1;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = 1 - (p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114) / 255, f = Math.min(n - 1e-6, l * n), k = Math.floor(f), t = f - k;
+    for (let c = 0; c < 3; c++) p[i + c] = cols[k][c] + (cols[k + 1][c] - cols[k][c]) * t;
+  }
+  return d;
+}
+function recolor(v) {
+  return (x, w, h, img) => {
+    if (v.dark) { x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgba(40,20,80,${v.dark})`; x.fillRect(0, 0, w, h); }
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mx = m.getContext('2d');
+    mx.drawImage(x.canvas, 0, 0); mx.putImageData(gradMap(mx, w, h, v.map), 0, 0);
+    x.globalCompositeOperation = 'color'; x.globalAlpha = v.amt; x.drawImage(m, 0, 0);
+    x.globalCompositeOperation = 'multiply'; x.globalAlpha = v.wash; x.drawImage(m, 0, 0);
+    if (v.lift) { x.globalCompositeOperation = 'screen'; x.globalAlpha = v.lift; x.drawImage(m, 0, 0); }   // lighten the darks (icy)
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  };
+}
+// Glitch: a corrupted copy of the texture (colour channels pulled apart, blocks shifted, posterized) flashed in bursts
+const glitchPaint = (x, w, h) => {
+  const s = x.getImageData(0, 0, w, h), d = x.createImageData(w, h), a = s.data, b = d.data, sh = Math.round(w * .02);
+  for (let y = 0; y < h; y++) {
+    const off = (y >> 5) % 3 === 0 ? Math.round(w * .04 * Math.sin(y * 7.1)) : 0;
+    for (let xx = 0; xx < w; xx++) {
+      const o = (y * w + xx) * 4, at = dx => (y * w + Math.min(w - 1, Math.max(0, xx + off + dx))) * 4;
+      b[o] = a[at(sh)] >> 5 << 5; b[o + 1] = a[at(0) + 1] >> 5 << 5; b[o + 2] = a[at(-sh) + 2] >> 5 << 5; b[o + 3] = 255;
+    }
+  }
+  x.putImageData(d, 0, 0);
+};
+async function styleModel(mv, finish) {
+  const v = V3D[finish]; if (!v) return;
+  const mats = mv.model?.materials || [];
+  for (const m of mats) {
+    const pbr = m.pbrMetallicRoughness, tex = pbr.baseColorTexture?.texture;
+    if (v.rough != null) pbr.setRoughnessFactor(v.rough);
+    if (v.metal != null) pbr.setMetallicFactor(v.metal);
+    if (!tex?.source) continue;
+    const src = await tex.source.createThumbnail(1024, 1024);
+    if (v.map) {
+      const t = await mv.createTexture(await retexture(src, recolor(v)));
+      pbr.baseColorTexture.setTexture(t);
+      m.emissiveTexture.setTexture(t);   // the glow follows the pet's own colours, so details stay
+    }
+    if (v.glitch) {
+      const clean = tex, bad = await mv.createTexture(await retexture(src, glitchPaint));
+      const burst = () => {
+        if (!mv.isConnected) return;
+        const st = mv.closest('.pstage'); st.classList.add('gburst'); pbr.baseColorTexture.setTexture(bad);
+        const orbit = mv.getCameraOrbit(); mv.cameraOrbit = `${orbit.theta + (Math.random() < .5 ? -.35 : .35)}rad ${orbit.phi}rad auto`; mv.jumpCameraToGoal();
+        setTimeout(() => { pbr.baseColorTexture.setTexture(clean); st.classList.remove('gburst'); mv.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad auto`; mv.jumpCameraToGoal(); }, 70 + Math.random() * 90);
+        setTimeout(burst, 700 + Math.random() * 1800);
+      };
+      setTimeout(burst, 900);
+    }
+  }
+  if (v.glow) {   // emissive glow that breathes (or flickers like a live wire)
+    const t0 = performance.now();
+    const tick = now => {
+      if (!mv.isConnected) return;
+      const t = (now - t0) / 1000;
+      const k = (v.flicker ? (Math.random() < .05 ? .9 : .2 + .06 * Math.sin(t * 9)) : .28 + .16 * Math.sin(t / v.pulse * Math.PI * 2)) * (v.low ? .45 : 1);
+      for (const m of mats) m.setEmissiveFactor(v.glow.map(c => c * k));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+}
 function wireModel(root) {
   const mv = $('model-viewer', root); if (!mv) return;
   const st = mv.closest('.pstage');
-  mv.addEventListener('load', () => st.classList.add('m3d-on'));   // model is in: hide the flat picture
+  mv.addEventListener('load', async () => {
+    try { await styleModel(mv, st.dataset.finish); } catch (e) { console.warn('variant', e); }
+    st.classList.add('m3d-on');   // model (with its variant look) is in: hide the flat picture
+  });
   mv.addEventListener('error', () => mv.parentNode.remove());   // keep the 2D art
   loadModelViewer().catch(() => mv.parentNode.remove());
 }
@@ -1006,7 +1104,7 @@ async function bonusNews() {
 async function boot() {
   try { await load(); } catch (e) { $('#loading').textContent = 'Could not load the game data. Try again in a minute.'; console.error(e); return; }
   Arena.init();
-  window.__bp = { CFG, ROSTER, STATE, GAMES, LS, petStage };
+  window.__bp = { CFG, ROSTER, STATE, GAMES, LS, petStage, viewPet };
   $('#loading').style.opacity = 0; setTimeout(() => $('#loading').remove(), 300);
   ME = LS.get('me', null);
   if (!player(ME)) ME = await pickPlayer();
