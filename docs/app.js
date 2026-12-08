@@ -1059,6 +1059,29 @@ function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
   const pick = t => { const r = R(); let acc = 0; for (const [n, p] of Object.entries(t)) { acc += p * boost; if (r < acc) return n; } return null; };
   return { kind: k, id: pet.id, finish: pick(e.finishes), size: pick(e.sizes) };
 }
+// odds shown before buying: pet category, then the chance of any finish / any size (same maths as rollPet)
+function eggOdds(tier, { kind = null, event = null, vt = tier } = {}) {
+  const e = CFG.eggs, boost = e.boostByTier[vt], ev = liveEvent();
+  const hasArt = p => !Object.keys(ARTV).length || !!ARTV[`art/pets/${p.id}.png`];
+  const pool = k => ROSTER.pets.filter(p => p.kind === k && hasArt(p));
+  let cat = {};
+  if (kind === 'event') cat = { [`🎄 ${e.events[event]?.name || 'Event'}`]: 1 };
+  else if (kind) cat = { [kind]: 1 };
+  else {
+    const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, xp = ev ? ev.chanceByTier[tier] : 0;
+    cat = { kaiju: kp, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - ap - xp };
+  }
+  if (cat.kaiju) {   // ultra pets are a slice of the kaiju pool
+    const kq = pool('kaiju'), u = kq.filter(isUltra).length / (kq.length || 1);
+    if (u) { cat = { ultra: cat.kaiju * u, ...cat }; cat.kaiju *= 1 - u; }
+  }
+  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', kaiju: '🦖 Kaiju hybrid', ultra: '✦ ULTRA' };
+  const sum = t => Object.values(t).reduce((a, b) => a + b, 0);
+  const pct = x => x >= .995 ? '100%' : x >= .1 ? `${Math.round(x * 100)}%` : `${+(x * 100).toFixed(x < .01 ? 2 : 1)}%`;
+  const row = (n, x) => `<li><span>${n}</span><b>${pct(x)}</b></li>`;
+  return `<div class="odds"><h4>Odds per pet</h4><ul>${Object.entries(cat).filter(([, x]) => x > 0).map(([k, x]) => row(NAME[k] || k, x)).join('')}</ul>
+    <ul>${row('✨ Any finish', Math.min(1, sum(e.finishes) * boost))}${row('📏 Any size', Math.min(1, sum(e.sizes) * boost))}</ul></div>`;
+}
 function shopList() {
   const ev = liveEvent(), s = COIN().shop;
   return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, price: s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
@@ -1074,21 +1097,21 @@ function shopHTML() {
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
         <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? 'equip pets to earn' : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
-    <p class="note">Tier eggs have the same odds as boss eggs of that tier. Artist, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
+    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
 }
+const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'kaiju' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
 function buyFlow(key) {
   const x = shopList().find(s => s.key === key); if (!x) return;
   const bal = coinsNow();
   openModal(`<div style="text-align:center">${eggArt(x.look, 'wob big')}
     <h3 class="lilita" style="font-size:24px;margin:6px 0">${esc(x.name)} egg</h3>
     <p class="note">🪙 ${fmtC(x.price)} · you have 🪙 ${fmtC(bal)}<br>${esc(player(PARTNER)?.name || 'Your partner')} gets one too.</p>
+    ${eggOdds(x.tier, buyOpts(key, x.tier))}
     <p id="bmsg" class="tmsg bad" hidden></p>
     <p><button class="btn big" id="bgo" ${bal < x.price ? 'disabled' : ''}>${bal < x.price ? `Need 🪙 ${fmtC(x.price - bal)} more` : `Buy for 🪙 ${fmtC(x.price)}`}</button></p></div>`, m => {
     $('#bgo', m).onclick = async e => {
       e.target.disabled = true; e.target.textContent = 'Buying…';
-      const id = `b${Date.now()}-3`, msg = $('#bmsg', m), opts = { vt: x.tier };
-      if (key === 'artist' || key === 'kaiju') opts.kind = key;
-      if (key === 'christmas') { opts.kind = 'event'; opts.event = 'christmas'; }
+      const id = `b${Date.now()}-3`, msg = $('#bmsg', m), opts = buyOpts(key, x.tier);
       const pets = Object.fromEntries(CFG.players.map(p => [syncKey(p.tag), rollPet(x.tier, opts)]));
       try {
         await pullCoins(); refreshCoins();
