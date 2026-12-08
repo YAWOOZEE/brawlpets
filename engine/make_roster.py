@@ -385,10 +385,34 @@ ULTRA = ("Gear 5 Luffy", "SpaceGodzilla", "a cosmic crystal monster from outer s
   "a radiant sun halo behind it, rubbery cartoon bounce lines and the crystals glowing gold; the most epic and detailed pet of all",
   "glowing white, sun gold, cosmic purple, crystal pink and blue")
 
-EGGS = {
- "common": "soft mint-green", "rare": "sky-blue", "epic": "glowing violet", "mythic": "crimson-red", "legendary": "radiant gold",
- "christmas": "candy-cane red with white and green stripes",
+EGG_STYLE = ("A single cute collectible egg for a mobile pet game, like a glossy vinyl toy: polished stylized 3D render, "
+             "rounded egg shape slightly wider at the bottom, glossy candy-like shell with a few soft round spots and a "
+             "bold swirling stripe that wraps around it, real 3D decorations sitting on the shell, soft studio lighting with "
+             "a bright highlight and a gentle rim light, rich saturated colors, slight three-quarter view, centered, fills "
+             "most of the frame, TRANSPARENT background, no ground, no shadow, no text.")
+# Rarity shows in the decorations: Common is simple, each tier up gets bigger, shinier and more magical.
+EGG_PROMPTS = {
+ "common": "Common egg: soft mint-green shell with a cream-white swirling stripe and pale green spots. A tiny green sprout "
+           "with two round leaves on top, and a little cluster of white daisies with yellow centers on one side. Fresh, "
+           "simple and friendly, with no glow.",
+ "rare": "Rare egg: sky-blue shell with a white swirling stripe and light-blue spots. A fluffy white cartoon cloud wraps "
+         "around the top like a cap, with a pair of small white feathered wings on the sides. A tiny silver star twinkles "
+         "on the cloud. Light, airy and a little shiny.",
+ "epic": "Epic egg: deep violet shell with a swirling stripe of glittering purple galaxy (tiny stars inside it) and "
+         "lavender spots. A cluster of glowing pink-and-purple crystal shards grows from the top like a crown, a small "
+         "crescent moon charm hangs on one side, and a few sparkles float around it. A soft purple glow.",
+ "mythic": "Mythic egg: dark crimson-red shell covered in small dragon scales, with a swirling stripe of glowing orange "
+           "magma cracks. Two curved black-and-gold horns on top, a fiery red gem set in the front framed in gold, and "
+           "small flickering flames licking up around the base. A warm red glow.",
+ "legendary": "Legendary egg: radiant polished-gold shell with a swirling stripe of white pearl and ornate gold filigree "
+              "engraved on it. A jeweled golden crown on top set with a big diamond and rubies, small golden angel wings "
+              "on the sides, and a ring of light rays and glittering sparkles behind it. The most magical egg: a bright "
+              "golden glow.",
+ "christmas": "Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold "
+              "star on top, a sprig of holly with red berries on one side and a dusting of snow on the top "
+              "(limited-time Christmas egg; already made).",
 }
+EGGS = list(EGG_PROMPTS)
 
 slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 pets = []
@@ -454,16 +478,17 @@ md = [f"# Brawl Pets: image prompts\n",
       "- **One fix at a time.** If one detail is off, ask for just that change (\"add the pink diamond on the forehead\") instead of rewriting the prompt.",
       "- **Keep the art style.** If a result drifts from the brawler pets' look, paste the master style again.\n",
       "## Eggs\n",
-      "Master style for eggs:\n", "```",
-      "A single cute collectible egg for a mobile pet game, polished stylized 3D render, glossy smooth shell with soft "
-      "rounded spots, soft studio lighting with a gentle rim light, front view, centered, TRANSPARENT background, "
-      "no ground, no text.", "```\n",
-      "| File | Prompt |", "|---|---|"]
-for t, col in EGGS.items():
-    extra = {"legendary": ", ornate golden filigree and a faint magical aura", "mythic": ", glowing cracks of light",
-             "epic": ", small sparkling stars", "rare": ", little white clouds pattern", "common": "",
-             "christmas": ", a little gold star on top, a sprig of holly and a dusting of snow (limited-time Christmas egg)"}[t]
-    md.append(f"| `{t}.png` | {col.capitalize()} egg{extra}. |")
+      "Each egg is a little collectible toy, like the Christmas egg: a glossy shell with a swirling pattern, plus real 3D "
+      "decorations stuck onto it. The decorations get bigger and fancier with rarity, so you can tell the tier at a glance "
+      "even when the egg is small.\n",
+      "Paste the **egg style**, then the egg's line. For the best match, also attach `christmas.png` and add: "
+      "*\"Match this egg's style, shape, gloss and level of detail. Use only its style, not its colors or Christmas decorations.\"*\n",
+      "Egg style:\n", "```", EGG_STYLE, "```\n"]
+for t, line in EGG_PROMPTS.items():
+    md += [f"### `{t}.png`\n", "```", line, "```\n"]
+md += ["Tips: if the decorations come out flat or printed on, say *\"make the decorations real 3D objects sitting on the shell, "
+       "like the star and holly on the Christmas egg\"*. If the egg gets lost behind them, say *\"keep the egg shape clear and "
+       "most of the shell visible\"*. Common should look nice but simple, and Legendary the most special.\n"]
 md += ["", f"## Brawler pets ({nb})\n", "| File | Prompt |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['prompt']} |" for p in pets if p["kind"] == "brawler"]
 md += ["", f"## Artist pets ({na}), add the artist line from above\n", "| File | Prompt |", "|---|---|"]

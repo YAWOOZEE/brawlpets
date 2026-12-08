@@ -36,20 +36,54 @@ This pet is a cute chibi tribute to a rapper's signature style. Fans should reco
 
 ## Eggs
 
-Master style for eggs:
+Each egg is a little collectible toy, like the Christmas egg: a glossy shell with a swirling pattern, plus real 3D decorations stuck onto it. The decorations get bigger and fancier with rarity, so you can tell the tier at a glance even when the egg is small.
+
+Paste the **egg style**, then the egg's line. For the best match, also attach `christmas.png` and add: *"Match this egg's style, shape, gloss and level of detail. Use only its style, not its colors or Christmas decorations."*
+
+Egg style:
 
 ```
-A single cute collectible egg for a mobile pet game, polished stylized 3D render, glossy smooth shell with soft rounded spots, soft studio lighting with a gentle rim light, front view, centered, TRANSPARENT background, no ground, no text.
+A single cute collectible egg for a mobile pet game, like a glossy vinyl toy: polished stylized 3D render, rounded egg shape slightly wider at the bottom, glossy candy-like shell with a few soft round spots and a bold swirling stripe that wraps around it, real 3D decorations sitting on the shell, soft studio lighting with a bright highlight and a gentle rim light, rich saturated colors, slight three-quarter view, centered, fills most of the frame, TRANSPARENT background, no ground, no shadow, no text.
 ```
 
-| File | Prompt |
-|---|---|
-| `common.png` | Soft mint-green egg. |
-| `rare.png` | Sky-blue egg, little white clouds pattern. |
-| `epic.png` | Glowing violet egg, small sparkling stars. |
-| `mythic.png` | Crimson-red egg, glowing cracks of light. |
-| `legendary.png` | Radiant gold egg, ornate golden filigree and a faint magical aura. |
-| `christmas.png` | Candy-cane red with white and green stripes egg, a little gold star on top, a sprig of holly and a dusting of snow (limited-time Christmas egg). |
+### `common.png`
+
+```
+Common egg: soft mint-green shell with a cream-white swirling stripe and pale green spots. A tiny green sprout with two round leaves on top, and a little cluster of white daisies with yellow centers on one side. Fresh, simple and friendly, with no glow.
+```
+
+### `rare.png`
+
+```
+Rare egg: sky-blue shell with a white swirling stripe and light-blue spots. A fluffy white cartoon cloud wraps around the top like a cap, with a pair of small white feathered wings on the sides. A tiny silver star twinkles on the cloud. Light, airy and a little shiny.
+```
+
+### `epic.png`
+
+```
+Epic egg: deep violet shell with a swirling stripe of glittering purple galaxy (tiny stars inside it) and lavender spots. A cluster of glowing pink-and-purple crystal shards grows from the top like a crown, a small crescent moon charm hangs on one side, and a few sparkles float around it. A soft purple glow.
+```
+
+### `mythic.png`
+
+```
+Mythic egg: dark crimson-red shell covered in small dragon scales, with a swirling stripe of glowing orange magma cracks. Two curved black-and-gold horns on top, a fiery red gem set in the front framed in gold, and small flickering flames licking up around the base. A warm red glow.
+```
+
+### `legendary.png`
+
+```
+Legendary egg: radiant polished-gold shell with a swirling stripe of white pearl and ornate gold filigree engraved on it. A jeweled golden crown on top set with a big diamond and rubies, small golden angel wings on the sides, and a ring of light rays and glittering sparkles behind it. The most magical egg: a bright golden glow.
+```
+
+### `christmas.png`
+
+```
+Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold star on top, a sprig of holly with red berries on one side and a dusting of snow on the top (limited-time Christmas egg; already made).
+```
+
+Tips: if the decorations come out flat or printed on, say *"make the decorations real 3D objects sitting on the shell, like the star and holly on the Christmas egg"*. If the egg gets lost behind them, say *"keep the egg shape clear and most of the shell visible"*. Common should look nice but simple, and Legendary the most special.
+
 
 ## Brawler pets (111)
 
