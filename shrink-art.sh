@@ -17,11 +17,11 @@ done
 # remove thumbnails whose full image is gone
 for t in pets/sm/*.png; do case "$t" in *" "[0-9]*.png) continue;; esac; [ -e "$t" ] && [ ! -e "pets/$(basename "$t")" ] && rm "$t"; done
 for f in eggs/*.png; do [ -e "$f" ] && sips -Z 400 "$f" >/dev/null; done
-# fingerprint every image so the site loads replaced art fresh instead of an old cached copy
+# fingerprint every image and 3D model so the site loads replaced art fresh instead of an old cached copy
 {
   echo "{"
   first=1
-  for f in pets/*.png pets/sm/*.png eggs/*.png; do
+  for f in pets/*.png pets/sm/*.png eggs/*.png models/*.glb; do
     [ -e "$f" ] || continue
     case "$f" in *" "[0-9]*.png) continue;; esac
     [ $first = 1 ] && first=0 || echo ","
