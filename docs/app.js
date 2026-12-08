@@ -287,6 +287,7 @@ const V3D = {
   Rainbow: { rough: .25, metal: .15 },   // colours come from the #rb3d filter (index.html), in screen space
   Glitch: { glitch: true },
 };
+const BASE_ROUGH = .8, SHINE_EASE = .4;   // 0 = full finish shine, 1 = no extra shine
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 // draw an image to a canvas, apply fn(ctx, w, h), return a data URL
 async function retexture(src, fn) {
@@ -333,8 +334,9 @@ async function styleModel(mv, finish) {
   const mats = mv.model?.materials || [];
   for (const m of mats) {
     const pbr = m.pbrMetallicRoughness, tex = pbr.baseColorTexture?.texture;
-    if (v.rough != null) pbr.setRoughnessFactor(v.rough);
-    if (v.metal != null) pbr.setMetallicFactor(v.metal);
+    // ease the shine part of the way back to the model's own matte surface (roughness .8, metal 0)
+    if (v.rough != null) pbr.setRoughnessFactor(v.rough + (BASE_ROUGH - v.rough) * SHINE_EASE);
+    if (v.metal != null) pbr.setMetallicFactor(v.metal * (1 - SHINE_EASE));
     if (!tex?.source) continue;
     const src = await tex.source.createThumbnail(1024, 1024);
     if (v.map) {
