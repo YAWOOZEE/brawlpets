@@ -154,7 +154,7 @@ function ownership() {
       if (!tag || a === b || own[a] !== tag || own[b] !== tag || !A || !B || fuseKey(A.egg.pet) !== fuseKey(B.egg.pet) || !fuseTo(A.egg.pet)) { skipped.add(ev.id); continue; }
       delete own[a]; delete own[b]; moved(a, null, ev.t); moved(b, null, ev.t);
       FUSED[ev.id] = { tag, egg: { id: ev.id.slice(ev.key.length + 1), tier: Math.max(A.egg.tier, B.egg.tier), t: ev.t, fused: [a, b],
-        pet: { ...A.egg.pet, size: fuseTo(A.egg.pet) } } };
+        pet: { ...A.egg.pet, finish: bestFinish(A.egg.pet.finish, B.egg.pet.finish), size: fuseTo(A.egg.pet) } } };
       own[ev.id] = tag; moved(ev.id, tag, ev.t);
     }
   }
@@ -162,14 +162,20 @@ function ownership() {
 }
 
 // ---------------------------------------------------------------- fusing
-// /fusions/<tag key>/<fusion id> = { a: uid, b: uid, t }. Two of the same pet with the same finish and size fuse into one
+// /fusions/<tag key>/<fusion id> = { a: uid, b: uid, t }. Two of the same pet with the same size fuse into one
+// (the better finish of the two stays: higher coin multiplier, then rarer; or the only one). Was: same finish too.
 // bigger pet (normal -> Huge, Huge -> Titanic, Tiny -> Mini), keeping the finish. The new pet's uid is "<tag key>_<fusion id>",
 // so it trades like any other pet. Like trades, nothing is stored about ownership; both phones replay the history.
 let FUSIONS = LS.get('fusions', {}), FUSED = {};
 const FUSIONS_READY = () => Object.keys(FUSIONS || {}).length > 0;
 const FUSE_TO = { '': 'Huge', Huge: 'Titanic', Tiny: 'Mini' };
 const fuseTo = p => FUSE_TO[p.size || ''];
-const fuseKey = p => `${p.id}|${p.finish || ''}|${p.size || ''}`;
+const fuseKey = p => `${p.id}|${p.size || ''}`;
+const finishRank = f => !f ? [0, 0, ''] : [CFG.coins?.finishMult?.[f] || 1, -(CFG.eggs.finishes[f] ?? 1), f];
+const bestFinish = (f, g) => { const a = finishRank(f), b = finishRank(g); return (a[0] - b[0] || a[1] - b[1] || (a[2] > b[2] ? 1 : a[2] < b[2] ? -1 : 0)) >= 0 ? f || null : g || null; };
+const byFinish = (x, y) => { const f = x.egg.pet.finish || null, g = y.egg.pet.finish || null; return f === g ? 0 : bestFinish(f, g) === f ? -1 : 1; };
+// which 2 to fuse from a group: the best finish (or the pet you opened) with the plainest other one, so no good finish is lost
+const fusePair = (group, uid) => { const l = [...group].sort(byFinish), x = l.find(p => p.uid === uid) || l[0]; return [x, l.filter(p => p !== x).pop()]; };
 async function pullFusions() {
   if (!SYNC.url) return false;
   try {
@@ -181,22 +187,22 @@ async function pullFusions() {
     return changed;
   } catch (e) { SYNC.fuseOk = false; console.warn('Fusions unavailable:', e); return false; }
 }
-// My pets that can fuse right now, grouped: same pet, finish and size, not locked in an open trade offer.
+// My pets that can fuse right now, grouped: same pet and size, not locked in an open trade offer. Best finish first.
 function fuseGroups() {
   const { own } = ownership();
   const locked = new Set(openTrades().filter(([, t]) => tradeOk(t, own)).flatMap(([, t]) => [...sideOf(t, 'give'), ...sideOf(t, 'get')]));
   const g = {};
   for (const x of petsOf(ME)) if (!x.mystery && fuseTo(x.egg.pet) && !locked.has(x.uid)) (g[fuseKey(x.egg.pet)] ||= []).push(x);
-  return Object.values(g).filter(l => l.length >= 2);
+  return Object.values(g).filter(l => l.length >= 2).map(l => l.sort(byFinish));
 }
-function fuseFlow(group) {
-  const [x, y] = group, pet = x.egg.pet, to = fuseTo(pet), result = { ...pet, size: to };
+function fuseFlow([x, y]) {
+  const pet = x.egg.pet, to = fuseTo(pet), fin = bestFinish(pet.finish, y.egg.pet.finish), result = { ...pet, finish: fin, size: to };
   const tier = Math.max(x.egg.tier, y.egg.tier);
   if (!SYNC.url) return;
   openModal(`<h3 class="lilita" style="font-size:24px;margin:4px 0;text-align:center">🧬 Fuse into ${to}?</h3>
-    <div class="fuserow"><div>${petStage(pet, { tier: x.egg.tier, size: 'sm' })}</div><b>+</b><div>${petStage(pet, { tier: y.egg.tier, size: 'sm' })}</div><b>→</b><div class="fuseout">${petStage(result, { tier, size: 'sm' })}</div></div>
+    <div class="fuserow"><div>${petStage(pet, { tier: x.egg.tier, size: 'sm' })}</div><b>+</b><div>${petStage(y.egg.pet, { tier: y.egg.tier, size: 'sm' })}</div><b>→</b><div class="fuseout">${petStage(result, { tier, size: 'sm' })}</div></div>
     <div class="vname" style="font-size:20px">${esc(petName(result))}</div><div class="tags" style="justify-content:center;margin-top:6px">${tagHTML(result)}</div>
-    <p class="note" style="text-align:center">Your 2 ${esc(petName(pet))} pets become 1 ${to} pet${pet.finish ? `, still ${esc(pet.finish)}` : ''}. This can't be undone.</p>
+    <p class="note" style="text-align:center">Your 2 ${esc(petName(pet))} pets become 1 ${to} pet${fin ? `, ${esc(fin)}${pet.finish && y.egg.pet.finish && pet.finish !== y.egg.pet.finish ? ` (the better finish; the ${esc(fin === pet.finish ? y.egg.pet.finish : pet.finish)} is lost)` : ''}` : ''}. This can't be undone.</p>
     <p id="fmsg" class="tmsg bad" hidden></p>
     <p style="text-align:center;margin:12px 0 0"><button class="btn big" id="fgo">🧬 Fuse!</button></p>`, m => {
     $('#fgo', m).onclick = async e => {
@@ -773,7 +779,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
     <p class="note" style="text-align:center">${has3d ? 'Drag the pet to spin it around.' : 'Drag the pet to tilt it.'}</p>`, m => {
     wireMusic(m, true); wireModel(m);
     $('#vtrade', m)?.addEventListener('click', () => tradeBuilder(ownerTag === ME ? { give: [uid] } : { get: [uid] }));
-    $('#vfuse', m)?.addEventListener('click', () => fuseFlow([fg.find(x => x.uid === uid), fg.find(x => x.uid !== uid)]));
+    $('#vfuse', m)?.addEventListener('click', () => fuseFlow(fusePair(fg, uid)));
     $('#vequip', m)?.addEventListener('click', async e => { e.target.disabled = true; try { await saveEquip(eqp.list); closeModal(); renderPets(); } catch (err) { e.target.disabled = false; equipErr(err); } });
   });
 }
@@ -895,10 +901,10 @@ function renderPets() {
   let body;
   if (PV.filter === 'fuse' && PV.owner !== ME) PV.filter = 'all';
   if (PV.filter === 'fuse') {
-    body = `<p class="note">Fuse 2 of the same pet with the same finish and size: normal → <b>Huge</b>, Huge → <b>Titanic</b>, Tiny → <b>Mini</b>. The finish stays. Pets in an open trade offer can't be fused.</p>` +
+    body = `<p class="note">Fuse 2 of the same pet with the same size: normal → <b>Huge</b>, Huge → <b>Titanic</b>, Tiny → <b>Mini</b>. The better finish stays (or the one finish if only one has it). Pets in an open trade offer can't be fused.</p>` +
       (fgs.length ? `<div class="grid">${fgs.map((l, i) => { const p = l[0].egg.pet;
         return `<button class="pcard fusecard ${p.kind} ${p.finish ? 'f-' + p.finish : ''} ${p.size || ''}" data-fuse="${i}" style="--tc:${tierColor(l[0].egg.tier)}">${petStage(p, { tier: l[0].egg.tier, size: 'sm' })}<em class="fx2">×${l.length}</em><b>${esc(petName(p))}</b><div class="tags">${tagHTML(p)}</div><span class="fuseto">🧬 → ${fuseTo(p)}</span></button>`; }).join('')}</div>`
-        : `<div class="empty"><b>Nothing to fuse yet</b>Get 2 of the same pet with the same finish and size.</div>`);
+        : `<div class="empty"><b>Nothing to fuse yet</b>Get 2 of the same pet with the same size.</div>`);
   } else if (PV.filter === 'index') {
     const card = r => `<div class="ix ${found.has(r.id) ? 'yes' : 'no'}">${petStage({ id: r.id, kind: r.kind }, { size: 'sm' })}<span>${found.has(r.id) ? esc(r.name) : '???'}</span></div>`;
     body = `<h4 class="sec">Brawler pets ${fb}/${nb}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'brawler').map(card).join('')}</div>
@@ -931,7 +937,7 @@ function renderPets() {
   $$('[data-f]', el).forEach(b => b.onclick = () => { PV.filter = b.dataset.f; renderPets(); });
   $('#psort', el)?.addEventListener('change', e => { PV.sort = e.target.value; LS.set('psort', PV.sort); renderPets(); });
   $$('[data-pet]', el).forEach(b => b.onclick = () => { const x = eggByUid(b.dataset.pet); if (x) viewPet(x.egg, PV.owner, x.tag); });
-  $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fgs[+b.dataset.fuse]));
+  $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fusePair(fgs[+b.dataset.fuse])));
   $('#opentrades', el)?.addEventListener('click', () => tradesView());
   $('#eqbest', el)?.addEventListener('click', async e => { e.target.disabled = true; try { await saveEquip(bestThree()); renderPets(); } catch (err) { e.target.disabled = false; equipErr(err); } });
 }
