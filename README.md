@@ -103,3 +103,21 @@ Rebuild the whole boss chain from every game. This rerolls all eggs, so only use
 ```bash
 python3 engine/engine.py --rebuild
 ```
+
+## 3D models (Meshy)
+
+Opening a pet shows a 3D model you can spin, if `docs/art/models/<pet id>.glb` exists. Otherwise it shows the flat
+art like before. Variants tint the model, and sizes, glows and particles work the same as on the flat art.
+`engine/meshy.py` makes the models from the pet art with Meshy's image-to-3D API. It needs a Pro plan or higher and
+costs about 30 credits per pet.
+
+1. Make an API key at https://www.meshy.ai/developers/keys and save it (never in this repo):
+   `mkdir -p ~/.config/meshy && pbpaste > ~/.config/meshy/key` (with the key copied).
+2. `python3 engine/meshy.py --dry-run` shows which pets it would do and the cost.
+3. `python3 engine/meshy.py --limit 3` makes 3 (pets you own come first). `--ids a,b` picks pets, `--all` does every
+   pet without a model, and `--redo id` remakes one. It asks before spending credits.
+4. Commit `docs/art/models` and push.
+
+It asks Meshy for about 30,000 triangles and shrinks the textures, so a model is a few MB. Models made on the
+meshy.ai website are usually millions of triangles (70+ MB). Remesh them there to about 30,000 first, then
+`python3 engine/meshy.py --import ~/Downloads/model.glb --id <pet id>`.

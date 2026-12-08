@@ -7,3 +7,6 @@ __pycache__/
 # iCloud duplicate copies ("name 2.png", "name 3.png", ...)
 * [0-9].png
 * [0-9]*.png
+
+# Meshy task ids in flight (engine/meshy.py)
+engine/meshy_tasks.json

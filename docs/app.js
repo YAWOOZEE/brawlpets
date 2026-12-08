@@ -13,7 +13,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
 const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas' };
 
-let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {};
+let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {}, MODELS = new Set();
 // art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
 const artUrl = path => ARTV[path] ? `${path}?v=${ARTV[path]}` : path;
 
@@ -26,7 +26,8 @@ async function getJSON(url, bust) {
 async function load() {
   [CFG, ROSTER, STATE, GAMES] = await Promise.all([getJSON('config.json', true), getJSON('roster.json', true),
     getJSON('state/game.json', true), getJSON('state/games.json', true),
-    getJSON('art/versions.json', true).then(v => { ARTV = v; }, () => {})]);
+    getJSON('art/versions.json', true).then(v => { ARTV = v; }, () => {}),
+    getJSON('art/models/index.json', true).then(v => { MODELS = new Set(v); }, () => {})]);   // pets with a 3D model (engine/meshy.py)
   ROSTER.by = Object.fromEntries(ROSTER.pets.map(p => [p.id, p]));
   // Shiny and Golden were replaced by Frost and Cosmic; old pets switch over
   const RENAMED = { Shiny: 'Frost', Golden: 'Cosmic' };
@@ -255,8 +256,29 @@ const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 
 
 // ---------------------------------------------------------------- pet stage (art on a pedestal)
 const SIL = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 30 L22 10 L40 22 Z M73 30 L78 10 L60 22 Z"/><circle cx="50" cy="38" r="25"/><ellipse cx="50" cy="72" rx="22" ry="19"/><ellipse cx="38" cy="91" rx="8" ry="5"/><ellipse cx="62" cy="91" rx="8" ry="5"/></svg>`;
-function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
+// 3D models (art/models/<id>.glb) show in the pet viewer with Google's <model-viewer>, loaded only when needed.
+// Variants tint the model's colours; the stage, glow and particle effects stay the same as the 2D art.
+const MODEL_LIB = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js';
+let mvLib = null;
+const loadModelViewer = () => mvLib ||= new Promise((res, rej) => {
+  const s = document.createElement('script'); s.type = 'module'; s.src = MODEL_LIB;
+  s.onload = res; s.onerror = () => { mvLib = null; rej(); }; document.head.appendChild(s);
+});
+const TINT = { Frost: [.78, .92, 1], Cosmic: [.86, .72, 1], Aqua: [.62, .95, 1], Electric: [.78, .86, 1], Meteor: [1, .72, .5], Toxic: [.72, 1, .45], Shadow: [.42, .38, .55] };
+function wireModel(root) {
+  const mv = $('model-viewer', root); if (!mv) return;
+  const st = mv.closest('.pstage'), tint = TINT[st.dataset.finish];
+  mv.addEventListener('load', () => {
+    st.classList.add('m3d-on');   // model is in: hide the flat picture
+    if (tint) for (const m of mv.model?.materials || []) m.pbrMetallicRoughness.setBaseColorFactor([...tint, 1]);
+  });
+  mv.addEventListener('error', () => mv.remove());   // keep the 2D art
+  loadModelViewer().catch(() => mv.remove());
+}
+function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = {}) {
   const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
+  const m3d = model && MODELS.has(pet.id);
+  if (m3d) tilt = false;   // dragging spins the model instead
   const src = size === 'sm' ? artUrl(`art/pets/sm/${encodeURIComponent(pet.id)}.png`) : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
   const spk = pet.finish === 'Shadow' || pet.size === 'Titanic'
@@ -288,11 +310,12 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false } = {}) {
             : pet.finish === 'Toxic'
               ? [`<div class="pops">${pops(size === 'sm' ? 4 : 6)}</div><div class="fx fxb">${fumes(Math.round(8 * few))}${sparks(Math.round(8 * few))}</div>`, `<div class="fx fxf">${fumes(Math.round(5 * few))}${sparks(Math.round(5 * few))}</div>`]
               : ['', ''];
-  const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : ''].join(' ');
-  return `<div class="${cls}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
+  const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : '', m3d ? 'has3d' : ''].join(' ');
+  const mv = m3d ? `<model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="20deg" disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer>` : '';
+  return `<div class="${cls}" data-finish="${pet.finish || ''}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
     <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>${fx[0]}
-      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div></div>${spk}</div>${fx[1]}
+      <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div>${mv}</div>${spk}</div>${fx[1]}
     </div>${pet.size === 'Titanic' ? '<div class="crown">👑</div>' : ''}</div>`;
 }
 // missing thumbnail -> try the full image -> silhouette
@@ -628,7 +651,8 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const when = egg.fused ? egg.t : opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
   const fg = ownerTag === ME && SYNC.url ? fuseGroups().find(l => l.some(x => x.uid === uid)) : null;
   const canTrade = SYNC.url && when && (ownerTag === ME || ownerTag === PARTNER);
-  openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true })}</div>
+  const has3d = MODELS.has(pet.id);
+  openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true, model: true })}</div>
     <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
@@ -640,8 +664,8 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
     </div>
     ${fg ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vfuse">🧬 Fuse 2 into ${fuseTo(pet)}${fg.length > 2 ? ` (you have ${fg.length})` : ''}</button></p>` : ''}
     ${canTrade ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vtrade">🔁 ${ownerTag === ME ? 'Trade this pet' : 'Ask for this pet'}</button></p>` : ''}
-    <p class="note" style="text-align:center">Drag the pet to tilt it.</p>`, m => {
-    wireMusic(m, true);
+    <p class="note" style="text-align:center">${has3d ? 'Drag the pet to spin it around.' : 'Drag the pet to tilt it.'}</p>`, m => {
+    wireMusic(m, true); wireModel(m);
     $('#vtrade', m)?.addEventListener('click', () => tradeBuilder(ownerTag === ME ? { give: [uid] } : { get: [uid] }));
     $('#vfuse', m)?.addEventListener('click', () => fuseFlow([fg.find(x => x.uid === uid), fg.find(x => x.uid !== uid)]));
   });
