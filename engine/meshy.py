@@ -69,7 +69,7 @@ def call(method, path, body=None, key=None):
             if e.code == 402:
                 sys.exit("Meshy says: not enough credits (or the plan can't use the API). " + msg)
             raise SystemExit(f"Meshy {method} {path} failed ({e.code}): {msg}")
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, OSError) as e:   # includes dropped connections
             if attempt < 5:
                 time.sleep(5); continue
             raise SystemExit(f"Can't reach Meshy: {e}")
@@ -227,8 +227,16 @@ def run(ids, key, parallel):
             st = t.get("status")
             if st == "SUCCEEDED":
                 url = ((t.get("output") or {}).get("model_urls") or {}).get("glb")
-                with urllib.request.urlopen(url, timeout=300) as r:
-                    data = r.read()
+                data = None
+                for attempt in range(5):
+                    try:
+                        with urllib.request.urlopen(url, timeout=300) as r:
+                            data = r.read()
+                        break
+                    except OSError:
+                        time.sleep(5)
+                if data is None:
+                    print(f"  ✗ {i}: download kept failing; rerun to try again"); continue
                 ok = install(i, data)
                 done += ok; failed += not ok
             elif st in ("FAILED", "CANCELED", "EXPIRED"):
