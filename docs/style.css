@@ -608,8 +608,16 @@ h4.sec small { font-family: Nunito, sans-serif; font-size: 12px; color: var(--mu
 @keyframes spin { from { transform: rotate(-360deg) scale(.3); } to { transform: none; } }
 
 /* 3D model in the pet viewer (engine/meshy.py). The flat picture shows until the model has loaded. */
-.petimg .m3d { position: absolute; left: -12%; right: -12%; top: -6%; bottom: 0; width: auto; height: auto; background: transparent;
-  --poster-color: transparent; --progress-bar-color: transparent; opacity: 0; transition: opacity .4s; pointer-events: auto; }
-.pstage.m3d-on .petimg .m3d { opacity: 1; }
+.petimg .m3dw { position: absolute; left: -12%; right: -12%; top: -6%; bottom: 0; opacity: 0; transition: opacity .4s; }
+.petimg .m3d { display: block; width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: transparent; pointer-events: auto; }
+.pstage.m3d-on .petimg .m3dw { opacity: 1; }
+/* variant colours on the model (the flat art uses a colour overlay; the model gets the same hue through a filter) */
+.v-Frost .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(160deg) saturate(1.5) brightness(1.08); }
+.v-Cosmic .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(225deg) saturate(1.7); }
+.v-Aqua .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(148deg) saturate(1.8); }
+.v-Electric .m3dw { filter: grayscale(.7) sepia(.6) hue-rotate(178deg) saturate(1.8) brightness(1.05); }
+.v-Meteor .m3dw { filter: grayscale(.6) sepia(.7) hue-rotate(-15deg) saturate(2.2); }
+.v-Toxic .m3dw { filter: grayscale(.7) sepia(.7) hue-rotate(55deg) saturate(2.2); }
+.v-Shadow .m3dw { filter: grayscale(1) sepia(.8) hue-rotate(222deg) saturate(2.4) brightness(.72); }
 .pstage.m3d-on .petimg img, .pstage.m3d-on .petimg .shine, .pstage.m3d-on .petimg::before, .pstage.m3d-on .petimg::after { visibility: hidden; }
 .pstage.has3d .bob { animation: none; }   /* the model turns on its own; no bobbing */

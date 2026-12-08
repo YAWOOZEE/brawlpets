@@ -264,16 +264,12 @@ const loadModelViewer = () => mvLib ||= new Promise((res, rej) => {
   const s = document.createElement('script'); s.type = 'module'; s.src = MODEL_LIB;
   s.onload = res; s.onerror = () => { mvLib = null; rej(); }; document.head.appendChild(s);
 });
-const TINT = { Frost: [.78, .92, 1], Cosmic: [.86, .72, 1], Aqua: [.62, .95, 1], Electric: [.78, .86, 1], Meteor: [1, .72, .5], Toxic: [.72, 1, .45], Shadow: [.42, .38, .55] };
 function wireModel(root) {
   const mv = $('model-viewer', root); if (!mv) return;
-  const st = mv.closest('.pstage'), tint = TINT[st.dataset.finish];
-  mv.addEventListener('load', () => {
-    st.classList.add('m3d-on');   // model is in: hide the flat picture
-    if (tint) for (const m of mv.model?.materials || []) m.pbrMetallicRoughness.setBaseColorFactor([...tint, 1]);
-  });
-  mv.addEventListener('error', () => mv.remove());   // keep the 2D art
-  loadModelViewer().catch(() => mv.remove());
+  const st = mv.closest('.pstage');
+  mv.addEventListener('load', () => st.classList.add('m3d-on'));   // model is in: hide the flat picture
+  mv.addEventListener('error', () => mv.parentNode.remove());   // keep the 2D art
+  loadModelViewer().catch(() => mv.parentNode.remove());
 }
 function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = {}) {
   const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
@@ -311,7 +307,7 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = 
               ? [`<div class="pops">${pops(size === 'sm' ? 4 : 6)}</div><div class="fx fxb">${fumes(Math.round(8 * few))}${sparks(Math.round(8 * few))}</div>`, `<div class="fx fxf">${fumes(Math.round(5 * few))}${sparks(Math.round(5 * few))}</div>`]
               : ['', ''];
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : '', m3d ? 'has3d' : ''].join(' ');
-  const mv = m3d ? `<model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="20deg" disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer>` : '';
+  const mv = m3d ? `<div class="m3dw"><model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="20deg" disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer></div>` : '';
   return `<div class="${cls}" data-finish="${pet.finish || ''}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
     <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>${fx[0]}
