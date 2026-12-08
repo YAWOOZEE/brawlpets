@@ -851,7 +851,21 @@ function renderEggs() {
 }
 
 // ---------------------------------------------------------------- pets view
-const PV = { owner: null, filter: 'all' };
+const PV = { owner: null, filter: 'all', sort: LS.get('psort', 'new') };
+// Pet list order. "Newest" is when the pet became yours (hatched, traded in or fused), not when its egg dropped.
+const SORTS = { new: 'Newest', coins: '🪙 Coins/day', rare: 'Rarest', name: 'A–Z' };
+const gotAt = (x, tag) => { let t = ''; for (const [ht, who] of HIST[x.uid] || []) if (who === tag && ht > t) t = ht; return t || String(x.egg.t || ''); };
+function sortPets(list, tag) {
+  const pets = list.filter(x => !x.mystery), eggs = list.filter(x => x.mystery);
+  const rate = x => CFG.coins ? petRate(x.egg.pet) : 0, name = x => petName(x.egg.pet);
+  const by = {
+    new: (a, b) => gotAt(b, tag).localeCompare(gotAt(a, tag)),
+    coins: (a, b) => rate(b) - rate(a),
+    rare: (a, b) => (b.egg.tier - a.egg.tier) || (rate(b) - rate(a)),
+    name: (a, b) => name(a).localeCompare(name(b)) || (rate(b) - rate(a)),
+  }[PV.sort] || (() => 0);
+  return [...pets.sort((a, b) => by(a, b) || gotAt(b, tag).localeCompare(gotAt(a, tag))), ...eggs];
+}
 function petsOf(tag) {   // pets this player owns now (hatched or traded in); for the partner also their unhatched eggs
   const { own } = ownership(), o = opened(tag);
   const list = Object.keys(own).filter(u => own[u] === tag).map(u => ({ uid: u, ...eggByUid(u) })).filter(x => x.egg)
@@ -897,6 +911,7 @@ function renderPets() {
     if (PV.filter === 'event') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'event');
     if (PV.filter === 'brawler') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'brawler');
     if (PV.filter === 'variant') list = all.filter(x => !x.mystery && (x.egg.pet.finish || x.egg.pet.size));
+    list = sortPets(list, PV.owner);
     body = list.length ? `<div class="grid">${list.map(x => x.mystery
       ? `<div class="pcard mystery" style="--tc:${tierColor(eT(x.egg))}">${eggArt(eT(x.egg), 'wob')}<b>Not hatched yet</b><small>${tierName(eT(x.egg))} egg</small></div>`
       : petCard(x, PV.owner)).join('')}</div>`
@@ -907,10 +922,12 @@ function renderPets() {
     <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
     ${SYNC.url && CFG.coins && PV.filter !== 'index' && PV.filter !== 'fuse' ? equipPanel(PV.owner) : ''}
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+    ${PV.filter !== 'index' && PV.filter !== 'fuse' ? `<div class="sortby">Sort <select id="psort">${Object.entries(SORTS).filter(([k]) => k !== 'coins' || CFG.coins).map(([k, v]) => `<option value="${k}"${PV.sort === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
     ${body}
     ${PV.owner !== ME ? `<p class="note">${!SYNC.url ? 'Hatch sharing isn\'t set up yet, so their eggs stay hidden.' : SYNC.ok ? 'Eggs they haven\'t hatched yet show as eggs.' : 'Couldn\'t reach hatch sharing right now, so some of their pets may still show as eggs.'}</p>` : ''}`;
   $$('[data-owner]', el).forEach(b => b.onclick = () => { PV.owner = b.dataset.owner; renderPets(); if (PV.owner !== ME) syncNow(); });
   $$('[data-f]', el).forEach(b => b.onclick = () => { PV.filter = b.dataset.f; renderPets(); });
+  $('#psort', el)?.addEventListener('change', e => { PV.sort = e.target.value; LS.set('psort', PV.sort); renderPets(); });
   $$('[data-pet]', el).forEach(b => b.onclick = () => { const x = eggByUid(b.dataset.pet); if (x) viewPet(x.egg, PV.owner, x.tag); });
   $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fgs[+b.dataset.fuse]));
   $('#opentrades', el)?.addEventListener('click', () => tradesView());
