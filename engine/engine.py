@@ -313,7 +313,7 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=Non
         w = [1 if p["id"] in got else ev[1].get("missingWeight", 1) for p in pool]
         pet = rng.choices(pool, weights=w)[0]
         kind = "event"
-        if force_event:   # Christmas eggs (Christmas bosses, gift) roll variants like this egg tier (3 = Mythic)
+        if force_event:   # Christmas eggs (Christmas bosses, gift) roll finishes and sizes like this egg tier (2 = Epic)
             boost = e["boostByTier"][ev[1].get("variantTier", tier)]
     if kind != "event":
         # Pets only drop once their art is in docs/art/pets, so new roster entries never show up blank.
