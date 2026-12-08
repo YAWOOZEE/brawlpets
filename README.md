@@ -126,12 +126,12 @@ meshy.ai website are usually millions of triangles (70+ MB). Remesh them there t
 
 - **Earning:** each of you equips up to 3 pets (Pets tab, or open a pet and tap ⚡ Equip). Equipped pets earn coins
   every second; a pet only earns while you own it, so trading or fusing it stops its earnings.
-- **Rates (coins a day):** Brawler 10, Christmas 20, Artist 25, Kaiju 60, ULTRA kaiju 100, times the pet's multiplier.
+- **Rates (coins a day):** Brawler 10, Artist 20, Christmas 25, Kaiju 60, ULTRA kaiju 100, times the pet's multiplier.
   - Finishes: Frost 1.5, Rainbow and Aqua 2, Cosmic and Shadow 2.25, Electric and Glitch 2.75, Meteor 3.5, Toxic 5.
   - Sizes: Huge 2, Tiny 2.5, Titanic 6, Mini 10.
   - A pet with a finish and a size adds the two (a Toxic Titanic is 5 + 6 = 11x). Plain pets are 1x.
-- **Shop (Eggs tab):** Common 75, Rare 150, Epic 275, Mythic 450, Legendary 700, Christmas 1,000 (event only),
-  Artist 1,500, Kaiju 4,000. Every egg bought is an egg for **both** of you; the buyer pays. Tier eggs roll like boss
+- **Shop (Eggs tab):** Common 100, Rare 150, Epic 225, Mythic 325, Legendary 450, Christmas 600 (event only),
+  Artist 750, Kaiju 2,000. Every egg bought is an egg for **both** of you; the buyer pays. Tier eggs roll like boss
   eggs of that tier. Artist, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.
 - **Balance:** everyone starts with 150. Nothing about balances is stored; both phones work it out from the saved equips
   (`/equip`) and purchases (`/buys`) in the database, like trades and fusions.
