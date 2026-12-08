@@ -1071,11 +1071,7 @@ function eggOdds(tier, { kind = null, event = null, vt = tier } = {}) {
     const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, xp = ev ? ev.chanceByTier[tier] : 0;
     cat = { kaiju: kp, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - ap - xp };
   }
-  if (cat.kaiju) {   // ultra pets are a slice of the kaiju pool
-    const kq = pool('kaiju'), u = kq.filter(isUltra).length / (kq.length || 1);
-    if (u) { cat = { ultra: cat.kaiju * u, ...cat }; cat.kaiju *= 1 - u; }
-  }
-  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', kaiju: '🦖 Kaiju hybrid', ultra: '✦ ULTRA' };
+  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', kaiju: '🦖 Kaiju hybrid' };
   const sum = t => Object.values(t).reduce((a, b) => a + b, 0);
   const pct = x => x >= .995 ? '100%' : x >= .1 ? `${Math.round(x * 100)}%` : `${+(x * 100).toFixed(x < .01 ? 2 : 1)}%`;
   const row = (n, x) => `<li><span>${n}</span><b>${pct(x)}</b></li>`;
