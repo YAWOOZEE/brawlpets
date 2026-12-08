@@ -405,7 +405,7 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = 
               ? [`<div class="pops">${pops(size === 'sm' ? 4 : 6)}</div><div class="fx fxb">${fumes(Math.round(8 * few))}${sparks(Math.round(8 * few))}</div>`, `<div class="fx fxf">${fumes(Math.round(5 * few))}${sparks(Math.round(5 * few))}</div>`]
               : ['', ''];
   const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : '', m3d ? 'has3d' : ''].join(' ');
-  const mv = m3d ? `<div class="m3dw"><model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="20deg" disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer></div>` : '';
+  const mv = m3d ? `<div class="m3dw"><model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer></div>` : '';
   return `<div class="${cls}" data-finish="${pet.finish || ''}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
     <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>${fx[0]}
@@ -425,7 +425,7 @@ window.petImgErr = (img, full) => {
 function setTilt(st, x, y) { st.style.setProperty('--ry', (x * 22).toFixed(1) + 'deg'); st.style.setProperty('--rx', (-y * 16).toFixed(1) + 'deg'); st.style.setProperty('--px', (x * 10).toFixed(1) + 'px'); st.style.setProperty('--py', (y * 6).toFixed(1) + 'px'); }
 function rel(st, e) { const r = st.getBoundingClientRect(); return [Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)), Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1))]; }
 document.addEventListener('pointermove', e => {
-  const st = e.target.closest?.('.pstage'); if (!st) return;
+  const st = e.target.closest?.('.pstage'); if (!st || st.classList.contains('has3d')) return;   // 3D models: drag rotates them instead
   if (e.pointerType === 'mouse' || st.classList.contains('tiltable')) { st.classList.add('tilting'); setTilt(st, ...rel(st, e)); }
 });
 document.addEventListener('pointerout', e => { const st = e.target.closest?.('.pstage'); if (st && !st.contains(e.relatedTarget)) { st.classList.remove('tilting'); setTilt(st, 0, 0); } });
