@@ -279,11 +279,11 @@ const loadModelViewer = () => mvLib ||= new Promise((res, rej) => {
 const V3D = {
   Frost: { map: ['#ffffff', '#dff7ff', '#8fd4ff', '#3f86cc'], amt: .75, wash: .15, lift: .3, rough: .15, metal: .1, glow: [.3, .55, .75], pulse: 3.2 },
   Aqua: { map: ['#e6ffff', '#6ff0ff', '#1aa8d8', '#0a5a9a'], amt: .65, wash: .15, lift: .15, rough: .1, metal: .05, glow: [.1, .45, .55], pulse: 2.4 },
-  Cosmic: { map: ['#fff0ff', '#d79bff', '#7a3cff', '#1a0a4a'], amt: .65, wash: .18, rough: .3, metal: .35, glow: [.45, .2, .8], pulse: 2.6 },
+  Cosmic: { map: ['#fff0ff', '#d79bff', '#7a3cff', '#1a0a4a'], amt: .5, wash: .12, rough: .3, metal: .35, glow: [.45, .2, .8], pulse: 2.6 },
   Electric: { map: ['#ffffff', '#9fe8ff', '#3f8cff', '#2a1a8a'], amt: .58, wash: .15, rough: .3, metal: .3, glow: [.55, .85, 1], flicker: true },
   Meteor: { map: ['#fff3b0', '#ffb030', '#e8401a', '#4a0800'], amt: .65, wash: .2, rough: .45, metal: .2, glow: [1, .4, .08], pulse: 1.6 },
   Toxic: { map: ['#f4ffb0', '#a8ff3a', '#22c93a', '#063a18'], amt: .65, wash: .2, rough: .25, metal: .1, glow: [.45, 1, .15], pulse: 1.8 },
-  Shadow: { map: ['#cdb4ff', '#6a3cf0', '#22094f', '#030008'], amt: .85, wash: .3, dark: .6, rough: .6, metal: .15, glow: [.5, .25, 1], pulse: 2.6, low: true },
+  Shadow: { map: ['#cdb4ff', '#6a3cf0', '#22094f', '#030008'], amt: .62, wash: .18, dark: .35, rough: .6, metal: .15, glow: [.5, .25, 1], pulse: 2.6, low: true },
   Rainbow: { rough: .25, metal: .15 },   // colours come from the #rb3d filter (index.html), in screen space
   Glitch: { glitch: true },
 };
@@ -361,7 +361,7 @@ async function styleModel(mv, finish) {
     const tick = now => {
       if (!mv.isConnected) return;
       const t = (now - t0) / 1000;
-      const k = (v.flicker ? (Math.random() < .05 ? .9 : .2 + .06 * Math.sin(t * 9)) : .28 + .16 * Math.sin(t / v.pulse * Math.PI * 2)) * (v.low ? .45 : 1);
+      const k = (v.flicker ? (Math.random() < .05 ? .9 : .2 + .06 * Math.sin(t * 9)) : .28 + .16 * Math.sin(t / v.pulse * Math.PI * 2)) * (v.low ? .7 : 1);
       for (const m of mats) m.setEmissiveFactor(v.glow.map(c => c * k));
       requestAnimationFrame(tick);
     };

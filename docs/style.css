@@ -284,8 +284,11 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
   80% { opacity: .9; } 100% { opacity: 0; transform: translate(calc(var(--w) * -.03), calc(var(--w) * .8)); } }
 
 /* Cosmic: nebula tint and twinkling stars inside the pet, plus a glowing ring with two orbs orbiting it, behind then in front */
-.v-Cosmic .petimg img.main, .v-Cosmic .petimg .m3d { filter: contrast(1.12) brightness(1.02) drop-shadow(0 0 1.5px #f3d9ff) drop-shadow(0 0 10px rgba(150, 90, 255, .6)); }
-.v-Cosmic .petimg::before { mix-blend-mode: color; opacity: .62; animation: nebula 8s linear infinite;
+.v-Cosmic .petimg img.main, .v-Cosmic .petimg .m3d { animation: cosmicglow 2.6s ease-in-out infinite; animation-delay: var(--bd); }
+@keyframes cosmicglow {
+  0%, 100% { filter: contrast(1.08) brightness(1.02) drop-shadow(0 0 1.5px #f3d9ff) drop-shadow(0 0 10px rgba(150, 90, 255, .75)) drop-shadow(0 0 20px rgba(200, 90, 255, .4)); }
+  50% { filter: contrast(1.08) brightness(1.06) drop-shadow(0 0 2.5px #fbefff) drop-shadow(0 0 15px rgba(160, 100, 255, .9)) drop-shadow(0 0 30px rgba(220, 110, 255, .6)); } }
+.v-Cosmic .petimg::before { mix-blend-mode: color; opacity: .48; animation: nebula 8s linear infinite;
   background: radial-gradient(circle at 25% 25%, #ff7ad9 0%, transparent 45%), radial-gradient(circle at 75% 60%, #5ad1ff 0%, transparent 50%), linear-gradient(160deg, #7b5cff, #3b2a9e 60%, #c05cff); }
 @keyframes nebula { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 .v-Cosmic .petimg::after { z-index: 2; mix-blend-mode: screen; animation: twinkle 2.6s ease-in-out infinite alternate;
@@ -438,13 +441,13 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
    dark flames behind and embers floating up */
 .v-Shadow .petimg img.main, .v-Shadow .petimg .m3d { animation: voidglow 2.6s ease-in-out infinite; animation-delay: var(--bd); }
 @keyframes voidglow {
-  0%, 100% { filter: contrast(1.2) brightness(1.02) drop-shadow(0 0 1.5px #e0c8ff) drop-shadow(0 0 8px #8a4dff); }
-  50% { filter: contrast(1.2) brightness(1.08) drop-shadow(0 0 2.5px #f0e0ff) drop-shadow(0 0 16px #a05cff); } }
-.v-Shadow .shine { display: block; mix-blend-mode: color; opacity: .85; animation: voidrise 3.2s ease-in-out infinite; animation-delay: var(--bd);
+  0%, 100% { filter: contrast(1.12) brightness(1.02) drop-shadow(0 0 1.5px #e0c8ff) drop-shadow(0 0 10px #8a4dff) drop-shadow(0 0 22px rgba(138, 77, 255, .55)); }
+  50% { filter: contrast(1.12) brightness(1.08) drop-shadow(0 0 2.5px #f0e0ff) drop-shadow(0 0 17px #a05cff) drop-shadow(0 0 34px rgba(160, 92, 255, .8)); } }
+.v-Shadow .shine { display: block; mix-blend-mode: color; opacity: .65; animation: voidrise 3.2s ease-in-out infinite; animation-delay: var(--bd);
   background: linear-gradient(0deg, #3d10b0 0%, #7a3dff 40%, #b48cff 75%, #7fd6ff 100%) 0 0 / 100% 180%; }
 @keyframes voidrise { 0%, 100% { background-position: 0 100%; } 50% { background-position: 0 30%; } }
 .pstage.v-Shadow::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 10%; height: 82%; pointer-events: none; border-radius: 45% 45% 40% 40%;
-  background: radial-gradient(ellipse at 50% 85%, rgba(150, 90, 255, .6) 0%, rgba(70, 25, 170, .45) 35%, rgba(20, 5, 50, .3) 60%, transparent 72%);
+  background: radial-gradient(ellipse at 50% 85%, rgba(150, 90, 255, .75) 0%, rgba(80, 30, 190, .55) 35%, rgba(25, 6, 60, .35) 60%, transparent 74%);
   filter: blur(6px); animation: voidflame 1.8s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 @keyframes voidflame { from { transform: scale(.94, .9); opacity: .75; } to { transform: scale(1.04, 1.08); opacity: 1; } }
 .v-Shadow .ped::before { background: radial-gradient(ellipse at 50% 45%, #05010d 0%, #1a0a3d 45%, #6a3aff 80%, #b48cff 100%);
