@@ -409,6 +409,7 @@
   "art/models/bea-bumblebee.glb": "0f837fff",
   "art/models/blue-reindeer.glb": "7ae83cc0",
   "art/models/brock-otter.glb": "fb999f2f",
+  "art/models/buzz-crocodile.glb": "532f9108",
   "art/models/carti-black-bunny.glb": "d26359b0",
   "art/models/chuck-ferret.glb": "4755ac8e",
   "art/models/cosmo-owl.glb": "f0c5e5e2",
@@ -418,6 +419,7 @@
   "art/models/doug-dachshund.glb": "bfa5eb5b",
   "art/models/el-primo-gorilla.glb": "44383f18",
   "art/models/gray-penguin.glb": "236315bb",
+  "art/models/kencarson-doberman-puppy.glb": "eb476ce5",
   "art/models/kencarson-porcupine.glb": "1b476b26",
   "art/models/liltecca-seahorse.glb": "3e8b6614",
   "art/models/lily-fennec-fox.glb": "d8727e61",
@@ -428,11 +430,13 @@
   "art/models/osamason-raccoon.glb": "de75afae",
   "art/models/piper-swan.glb": "9c91ead4",
   "art/models/prettifun-kitten.glb": "d41ac4f9",
+  "art/models/prettifun-pink-axolotl.glb": "0875e80f",
   "art/models/raininglol-duckling.glb": "48a40bfd",
   "art/models/raininglol-frog.glb": "4b173a36",
   "art/models/sandy-sloth.glb": "347536bf",
   "art/models/slayr-spider.glb": "ec10cb4a",
   "art/models/spike-hedgehog.glb": "5b2f7522",
   "art/models/summrs-capybara.glb": "fb2471ce",
-  "art/models/tick-armadillo.glb": "20059958"
+  "art/models/tick-armadillo.glb": "20059958",
+  "art/models/travisscott-camel.glb": "12d3a823"
 }
