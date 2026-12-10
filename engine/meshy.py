@@ -15,6 +15,8 @@ Examples:
     python3 engine/meshy.py --ids lou-cub,crow-chick  # these pets
     python3 engine/meshy.py --import ~/Downloads/x.glb --id spike-hedgehog   # use a model you made on meshy.ai
     python3 engine/meshy.py --redo lou-cub            # make a pet's model again (replaces it)
+                                                      # extra angles in engine/views/<id>-top.png (or -back, -left,
+                                                      # -right, -bottom) are sent too, so Meshy sees more than the front
     python3 engine/meshy.py --redo lou-cub --test
                                                       # make a test model in engine/meshy_test/ to compare first;
                                                       # keep it with --import engine/meshy_test/lou-cub.glb --id lou-cub
@@ -29,7 +31,8 @@ ART = os.path.join(ROOT, "docs", "art", "pets")
 OUT = os.path.join(ROOT, "docs", "art", "models")
 INDEX = os.path.join(OUT, "index.json")
 TASKS = os.path.join(ROOT, "engine", "meshy_tasks.json")
-TEST_OUT = os.path.join(ROOT, "engine", "meshy_test")   # --test models (not committed, not on the site)
+TEST_OUT = os.path.join(ROOT, "engine", "meshy_test")
+VIEWS = os.path.join(ROOT, "engine", "views")   # extra views: engine/views/<id>-<left|back|right|top|bottom>.png   # --test models (not committed, not on the site)
 API = "https://api.meshy.ai/openapi/v2"
 CREDITS_PER_PET = 30          # image-to-3D with texture (meshy-7.5 + meshy-7 textures), per Meshy's pricing page
 MAX_TRIS = 150_000            # bigger than this is too heavy for phones
@@ -217,6 +220,17 @@ def image_uri(pet_id):
     return "data:image/png;base64," + base64.b64encode(raw).decode()
 
 
+def extra_views(pet_id):
+    """Extra pictures of a pet (sent after the main art, which Meshy treats as the front), at most 3."""
+    order = ["left", "back", "right", "top", "bottom"]
+    out = [v for v in order if os.path.exists(os.path.join(VIEWS, f"{pet_id}-{v}.png"))]
+    return [os.path.join(VIEWS, f"{pet_id}-{v}.png") for v in out][:3]
+
+
+def file_uri(path):
+    return "data:image/png;base64," + base64.b64encode(open(path, "rb").read()).decode()
+
+
 def run(ids, key, parallel, extra=None, test=False):
     tasks = load_json(TASKS, {})
     todo, live = list(ids), {}
@@ -227,9 +241,14 @@ def run(ids, key, parallel, extra=None, test=False):
     while todo or live:
         while todo and len(live) < parallel:
             i = todo.pop(0)
-            t = call("POST", "/image-to-3d", dict(SETTINGS, **(extra or {}), image_url=image_uri(i)), key)
+            views = extra_views(i)
+            if views:   # several pictures: Meshy's multi-image task (same price)
+                t = call("POST", "/multi-image-to-3d",
+                         dict(SETTINGS, **(extra or {}), image_urls=[image_uri(i)] + [file_uri(v) for v in views]), key)
+            else:
+                t = call("POST", "/image-to-3d", dict(SETTINGS, **(extra or {}), image_url=image_uri(i)), key)
             live[i] = tasks[i] = t["id"]; save_json(TASKS, tasks)
-            print(f"  … {i}: sent to Meshy")
+            print(f"  … {i}: sent to Meshy" + (f" with {len(views)} extra view{'s' if len(views) > 1 else ''}" if views else ""))
         time.sleep(10)
         for i, tid in list(live.items()):
             t = call("GET", f"/tasks/{tid}", None, key)
