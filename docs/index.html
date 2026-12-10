@@ -19,6 +19,15 @@
   <feComponentTransfer in="rbm" result="rbs"><feFuncA type="linear" slope=".42"/></feComponentTransfer>
   <feBlend in="rbs" in2="col" mode="screen" result="lit"/>
   <feComposite in="lit" in2="SourceAlpha" operator="in"/>
+</filter>
+<!-- Meteor on 3D models: the 2D art's band of orange light sweeping up the pet, cut to the model's shape -->
+<filter id="mt3d" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+  <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='260' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='.3' stop-color='%23ff5a00' stop-opacity='0'/%3E%3Cstop offset='.42' stop-color='%23ff9628' stop-opacity='.75'/%3E%3Cstop offset='.47' stop-color='%23ffe68c' stop-opacity='.9'/%3E%3Cstop offset='.52' stop-color='%23ff7814' stop-opacity='.6'/%3E%3Cstop offset='.64' stop-color='%23ff7814' stop-opacity='0'/%3E%3C/linearGradient%3E%3Crect width='10' height='260' fill='url(%23g)'/%3E%3C/svg%3E" x="0" y="0" width="1" height="2.6" preserveAspectRatio="none" result="band">
+    <animate attributeName="y" from="0" to="-1.6" dur="2.2s" repeatCount="indefinite"/>
+  </feImage>
+  <feComposite in="band" in2="SourceAlpha" operator="in" result="bm"/>
+  <feBlend in="bm" in2="SourceGraphic" mode="screen" result="lit"/>
+  <feComposite in="lit" in2="SourceAlpha" operator="in"/>
 </filter></svg>
 
 <header class="top">

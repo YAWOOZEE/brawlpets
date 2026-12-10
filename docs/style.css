@@ -621,6 +621,7 @@ h4.sec small { font-family: Nunito, sans-serif; font-size: 12px; color: var(--mu
 /* variants on 3D models (colours are painted on the texture in app.js; these are the outer glows) */
 .v-Rainbow .petimg .m3d { filter: url(#rb3d) saturate(1.25); }   /* rainbow in the model's shape, then the whole thing cycles */
 .v-Rainbow .petimg .m3dw { animation: hue3d 5s linear infinite; }
+.v-Meteor .petimg .m3dw { filter: url(#mt3d); }   /* the heat band sweeping up, like the flat art */
 @keyframes hue3d { from { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7)) drop-shadow(0 0 10px rgba(255, 80, 200, .55)) hue-rotate(0deg); }
   to { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .7)) drop-shadow(0 0 10px rgba(255, 80, 200, .55)) hue-rotate(360deg); } }
 .v-Glitch .petimg .m3d { filter: drop-shadow(-1.5px 0 0 rgba(255, 0, 90, .55)) drop-shadow(1.5px 0 0 rgba(0, 255, 230, .55)); }
