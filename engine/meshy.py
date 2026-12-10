@@ -16,7 +16,8 @@ Examples:
     python3 engine/meshy.py --import ~/Downloads/x.glb --id spike-hedgehog   # use a model you made on meshy.ai
     python3 engine/meshy.py --redo lou-cub            # make a pet's model again (replaces it)
                                                       # extra angles in engine/views/<id>-top.png (or -back, -left,
-                                                      # -right, -bottom) are sent too, so Meshy sees more than the front
+                                                      # -right, -bottom) are sent too, so Meshy sees more than the front;
+                                                      # engine/views/<id>-front.png replaces the site art as the front
     python3 engine/meshy.py --redo lou-cub --test
                                                       # make a test model in engine/meshy_test/ to compare first;
                                                       # keep it with --import engine/meshy_test/lou-cub.glb --id lou-cub
@@ -216,7 +217,8 @@ def candidates():
 
 
 def image_uri(pet_id):
-    raw = open(os.path.join(ART, f"{pet_id}.png"), "rb").read()
+    front = os.path.join(VIEWS, f"{pet_id}-front.png")   # a straight-on front picture beats the site art for Meshy
+    raw = open(front if os.path.exists(front) else os.path.join(ART, f"{pet_id}.png"), "rb").read()
     return "data:image/png;base64," + base64.b64encode(raw).decode()
 
 
