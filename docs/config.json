@@ -84,8 +84,10 @@
   },
   "eggs": {
     "artistChanceByTier": [0.10, 0.15, 0.20, 0.25, 0.30],
+    "candyChanceByTier": [0.05, 0.07, 0.09, 0.12, 0.15],
+    "_candyHelp": "Chance a pet is a candy hybrid (cartoon character x candy), by egg tier. Rolled after kaiju and before artist, so Common = 3% kaiju, 5% candy, 10% artist, 82% brawler. All candy hybrids are equally likely; only ones with art can drop.",
     "kaijuChanceByTier": [0.03, 0.045, 0.06, 0.08, 0.10],
-    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled before the artist chance, so Common = 3% kaiju, 10% artist, 87% brawler. All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
+    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled first, then candy, then artist (see _candyHelp). All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
       "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.06, 0.08, 0.10, 0.125, 0.15], "missingWeight": 5,
@@ -124,6 +126,7 @@
       "brawler": 10,
       "event": 25,
       "artist": 20,
+      "candy": 35,
       "kaiju": 60,
       "ultra": 100
     },
@@ -144,7 +147,7 @@
       "Titanic": 6,
       "Mini": 10
     },
-    "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those three roll finishes and sizes like an Epic egg (specialVariantTier).",
+    "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like an Epic egg (specialVariantTier).",
     "shop": {
       "common": 100,
       "rare": 150,
@@ -153,6 +156,7 @@
       "legendary": 450,
       "christmas": 700,
       "artist": 700,
+      "candy": 1000,
       "kaiju": 1500
     },
     "specialVariantTier": 2

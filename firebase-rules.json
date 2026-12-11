@@ -98,7 +98,7 @@
           ".write": "!data.exists()",
           ".validate": "$buy.matches(/^b[0-9]+-[0-9]+$/) && $buy.length >= 16 && newData.hasChildren(['egg', 'tier', 'cost', 't', 'pets'])",
           "egg": {
-            ".validate": "newData.val() === 'common' || newData.val() === 'rare' || newData.val() === 'epic' || newData.val() === 'mythic' || newData.val() === 'legendary' || newData.val() === 'christmas' || newData.val() === 'artist' || newData.val() === 'kaiju'"
+            ".validate": "newData.val() === 'common' || newData.val() === 'rare' || newData.val() === 'epic' || newData.val() === 'mythic' || newData.val() === 'legendary' || newData.val() === 'christmas' || newData.val() === 'artist' || newData.val() === 'candy' || newData.val() === 'kaiju'"
           },
           "tier": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
@@ -116,7 +116,7 @@
                 ".validate": "newData.isString() && newData.val().length <= 60"
               },
               "kind": {
-                ".validate": "newData.val() === 'brawler' || newData.val() === 'artist' || newData.val() === 'kaiju' || newData.val() === 'event'"
+                ".validate": "newData.val() === 'brawler' || newData.val() === 'artist' || newData.val() === 'candy' || newData.val() === 'kaiju' || newData.val() === 'event'"
               },
               "finish": {
                 ".validate": "newData.isString() && newData.val().length <= 20"

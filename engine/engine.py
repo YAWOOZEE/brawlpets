@@ -296,17 +296,19 @@ def active_event(cfg, t):
 
 
 def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=None):
-    """Egg tier sets the kaiju and artist chances and the variant boost; the pet is picked evenly from its kind.
+    """Egg tier sets the kaiju, candy and artist chances and the variant boost; the pet is picked evenly from its kind.
     Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
     boost = e["boostByTier"][tier]
     r = rng.random()
     kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
-    kind = "kaiju" if r < kaiju_p else "artist" if r < kaiju_p + e["artistChanceByTier"][tier] else "brawler"
+    candy_p = e.get("candyChanceByTier", [0] * 5)[tier]
+    special = kaiju_p + candy_p + e["artistChanceByTier"][tier]   # kaiju, then candy, then artist; the rest are brawler pets
+    kind = "kaiju" if r < kaiju_p else "candy" if r < kaiju_p + candy_p else "artist" if r < special else "brawler"
     # force_event: an event name (Christmas boss / gift egg) gives that event's pet even if the egg drops after the event ends
     ev = (force_event, cfg["eggs"]["events"][force_event]) if force_event else active_event(cfg, t)
-    if ev and (force_event or (kind == "brawler" and r < kaiju_p + e["artistChanceByTier"][tier] + ev[1]["chanceByTier"][tier])):
+    if ev and (force_event or (kind == "brawler" and r < special + ev[1]["chanceByTier"][tier])):
         # Event pet. Ones neither of us has gotten yet are missingWeight times as likely; repeats still happen.
         pool = [p for p in roster["pets"] if p["kind"] == "event" and p.get("event") == ev[0]]
         got = {x["pet"]["id"] for lst in (state or {}).get("eggs", {}).values() for x in lst}

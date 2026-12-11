@@ -1729,6 +1729,246 @@
    "baseName": "Sour Patch Kid",
    "animal": "Skier",
    "name": "Sour Patch Kid Skier"
+  },
+  {
+   "id": "baymax-mochi",
+   "kind": "candy",
+   "base": "Baymax",
+   "baseName": "Baymax",
+   "animal": "Mochi",
+   "name": "Baymax Mochi"
+  },
+  {
+   "id": "big-nate-jawbreaker",
+   "kind": "candy",
+   "base": "Big Nate",
+   "baseName": "Big Nate",
+   "animal": "Jawbreaker",
+   "name": "Big Nate Jawbreaker"
+  },
+  {
+   "id": "charlie-brown-candy-stick",
+   "kind": "candy",
+   "base": "Charlie Brown",
+   "baseName": "Charlie Brown",
+   "animal": "Candy Stick",
+   "name": "Charlie Brown Candy Stick"
+  },
+  {
+   "id": "rico-chocolate-truffle",
+   "kind": "candy",
+   "base": "Rico",
+   "baseName": "Rico",
+   "animal": "Chocolate Truffle",
+   "name": "Rico Chocolate Truffle"
+  },
+  {
+   "id": "skipper-peppermint",
+   "kind": "candy",
+   "base": "Skipper",
+   "baseName": "Skipper",
+   "animal": "Peppermint",
+   "name": "Skipper Peppermint"
+  },
+  {
+   "id": "private-cookies-and-cream",
+   "kind": "candy",
+   "base": "Private",
+   "baseName": "Private",
+   "animal": "Cookies and Cream",
+   "name": "Private Cookies and Cream"
+  },
+  {
+   "id": "kowalski-licorice-allsort",
+   "kind": "candy",
+   "base": "Kowalski",
+   "baseName": "Kowalski",
+   "animal": "Licorice Allsort",
+   "name": "Kowalski Licorice Allsort"
+  },
+  {
+   "id": "dog-man-chocolate-bar",
+   "kind": "candy",
+   "base": "Dog Man",
+   "baseName": "Dog Man",
+   "animal": "Chocolate Bar",
+   "name": "Dog Man Chocolate Bar"
+  },
+  {
+   "id": "donatello-grape-taffy",
+   "kind": "candy",
+   "base": "Donatello",
+   "baseName": "Donatello",
+   "animal": "Grape Taffy",
+   "name": "Donatello Grape Taffy"
+  },
+  {
+   "id": "leonardo-rock-candy",
+   "kind": "candy",
+   "base": "Leonardo",
+   "baseName": "Leonardo",
+   "animal": "Rock Candy",
+   "name": "Leonardo Rock Candy"
+  },
+  {
+   "id": "raphael-cherry-gummy",
+   "kind": "candy",
+   "base": "Raphael",
+   "baseName": "Raphael",
+   "animal": "Cherry Gummy",
+   "name": "Raphael Cherry Gummy"
+  },
+  {
+   "id": "michelangelo-lollipop",
+   "kind": "candy",
+   "base": "Michelangelo",
+   "baseName": "Michelangelo",
+   "animal": "Lollipop",
+   "name": "Michelangelo Lollipop"
+  },
+  {
+   "id": "donald-duck-lemon-drop",
+   "kind": "candy",
+   "base": "Donald Duck",
+   "baseName": "Donald Duck",
+   "animal": "Lemon Drop",
+   "name": "Donald Duck Lemon Drop"
+  },
+  {
+   "id": "dumbo-cotton-candy",
+   "kind": "candy",
+   "base": "Dumbo",
+   "baseName": "Dumbo",
+   "animal": "Cotton Candy",
+   "name": "Dumbo Cotton Candy"
+  },
+  {
+   "id": "greg-heffley-gummy-bear",
+   "kind": "candy",
+   "base": "Greg Heffley",
+   "baseName": "Greg Heffley",
+   "animal": "Gummy Bear",
+   "name": "Greg Heffley Gummy Bear"
+  },
+  {
+   "id": "rodrick-licorice",
+   "kind": "candy",
+   "base": "Rodrick",
+   "baseName": "Rodrick",
+   "animal": "Licorice",
+   "name": "Rodrick Licorice"
+  },
+  {
+   "id": "rowley-marshmallow",
+   "kind": "candy",
+   "base": "Rowley",
+   "baseName": "Rowley",
+   "animal": "Marshmallow",
+   "name": "Rowley Marshmallow"
+  },
+  {
+   "id": "manny-candy-buttons",
+   "kind": "candy",
+   "base": "Manny",
+   "baseName": "Manny",
+   "animal": "Candy Buttons",
+   "name": "Manny Candy Buttons"
+  },
+  {
+   "id": "lightning-mcqueen-cinnamon-candy",
+   "kind": "candy",
+   "base": "Lightning McQueen",
+   "baseName": "Lightning McQueen",
+   "animal": "Cinnamon Candy",
+   "name": "Lightning McQueen Cinnamon Candy"
+  },
+  {
+   "id": "mickey-mouse-chocolate",
+   "kind": "candy",
+   "base": "Mickey Mouse",
+   "baseName": "Mickey Mouse",
+   "animal": "Chocolate",
+   "name": "Mickey Mouse Chocolate"
+  },
+  {
+   "id": "mike-wazowski-gumball",
+   "kind": "candy",
+   "base": "Mike Wazowski",
+   "baseName": "Mike Wazowski",
+   "animal": "Gumball",
+   "name": "Mike Wazowski Gumball"
+  },
+  {
+   "id": "sully-cotton-candy",
+   "kind": "candy",
+   "base": "Sully",
+   "baseName": "Sully",
+   "animal": "Cotton Candy",
+   "name": "Sully Cotton Candy"
+  },
+  {
+   "id": "nemo-gummy",
+   "kind": "candy",
+   "base": "Nemo",
+   "baseName": "Nemo",
+   "animal": "Gummy",
+   "name": "Nemo Gummy"
+  },
+  {
+   "id": "remy-cheese-fudge",
+   "kind": "candy",
+   "base": "Remy",
+   "baseName": "Remy",
+   "animal": "Cheese Fudge",
+   "name": "Remy Cheese Fudge"
+  },
+  {
+   "id": "simba-honey-candy",
+   "kind": "candy",
+   "base": "Simba",
+   "baseName": "Simba",
+   "animal": "Honey Candy",
+   "name": "Simba Honey Candy"
+  },
+  {
+   "id": "snoopy-marshmallow",
+   "kind": "candy",
+   "base": "Snoopy",
+   "baseName": "Snoopy",
+   "animal": "Marshmallow",
+   "name": "Snoopy Marshmallow"
+  },
+  {
+   "id": "woodstock-candy-corn",
+   "kind": "candy",
+   "base": "Woodstock",
+   "baseName": "Woodstock",
+   "animal": "Candy Corn",
+   "name": "Woodstock Candy Corn"
+  },
+  {
+   "id": "captain-underpants-ice-cream-sandwich",
+   "kind": "candy",
+   "base": "Captain Underpants",
+   "baseName": "Captain Underpants",
+   "animal": "Ice Cream Sandwich",
+   "name": "Captain Underpants Ice Cream Sandwich"
+  },
+  {
+   "id": "wall-e-butterscotch",
+   "kind": "candy",
+   "base": "WALL-E",
+   "baseName": "WALL-E",
+   "animal": "Butterscotch",
+   "name": "WALL-E Butterscotch"
+  },
+  {
+   "id": "woody-caramel",
+   "kind": "candy",
+   "base": "Woody",
+   "baseName": "Woody",
+   "animal": "Caramel",
+   "name": "Woody Caramel"
   }
  ]
 }

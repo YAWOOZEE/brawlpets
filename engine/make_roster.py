@@ -414,6 +414,9 @@ EGG_PROMPTS = {
  "kaiju": "Kaiju egg (egg shop): dark jungle-green shell with rough monster scales and a swirling stripe of glowing toxic-green "
           "energy cracks. A row of jagged spikes like a dinosaur's back running over the top, a big clawed footprint pressed "
           "into the front, and small rocks floating around it. A powerful green glow; the toughest-looking egg.",
+ "candy": "Candy egg (egg shop): glossy bubblegum-pink shell with a swirling candy-cane stripe of pink, white and mint "
+          "green, and rainbow sprinkle spots. A swirly lollipop stuck in the top like a topper, a wrapped hard candy and a "
+          "few gumdrops stuck to the sides, and a drizzle of melted chocolate dripping down from the top. Sweet pink glow.",
  "christmas": "Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold "
               "star on top, a sprig of holly with red berries on one side and a dusting of snow on the top "
               "(limited-time Christmas egg; already made).",
@@ -452,6 +455,24 @@ for ev, lst in EVENTS.items():
     for a, b in lst:
         pets.append({"id": f"{slug(a)}-{slug(b)}", "kind": "event", "event": ev, "base": a, "baseName": a, "animal": b,
                      "name": f"{a} {b}", "prompt": ""})
+# Candy hybrids: cartoon characters as candy (shop Candy egg, or rarer than artist pets in tier eggs). Art made by hand.
+# (file name the art came in, character, candy)
+CANDY = [
+ ("baymax", "Baymax", "Mochi"), ("bignate", "Big Nate", "Jawbreaker"), ("charlie", "Charlie Brown", "Candy Stick"),
+ ("chocolate penguin", "Rico", "Chocolate Truffle"), ("commander penguin", "Skipper", "Peppermint"),
+ ("cookie and cream penguine", "Private", "Cookies and Cream"), ("smart penguin", "Kowalski", "Licorice Allsort"),
+ ("dogman", "Dog Man", "Chocolate Bar"), ("don", "Donatello", "Grape Taffy"), ("leo", "Leonardo", "Rock Candy"),
+ ("raph", "Raphael", "Cherry Gummy"), ("mikey", "Michelangelo", "Lollipop"), ("donald", "Donald Duck", "Lemon Drop"),
+ ("dumbo", "Dumbo", "Cotton Candy"), ("greg", "Greg Heffley", "Gummy Bear"), ("rodrick", "Rodrick", "Licorice"),
+ ("rowley", "Rowley", "Marshmallow"), ("manny", "Manny", "Candy Buttons"), ("mcqueen", "Lightning McQueen", "Cinnamon Candy"),
+ ("mickey", "Mickey Mouse", "Chocolate"), ("mike", "Mike Wazowski", "Gumball"), ("sully", "Sully", "Cotton Candy"),
+ ("nemo", "Nemo", "Gummy"), ("ratatouille", "Remy", "Cheese Fudge"), ("simba", "Simba", "Honey Candy"),
+ ("snoopy", "Snoopy", "Marshmallow"), ("woodstock", "Woodstock", "Candy Corn"), ("underpants", "Captain Underpants", "Ice Cream Sandwich"),
+ ("walle", "WALL-E", "Butterscotch"), ("woody", "Woody", "Caramel"),
+]
+for _file, who, candy in CANDY:
+    pets.append({"id": f"{slug(who)}-{slug(candy)}", "kind": "candy", "base": who, "baseName": who, "animal": candy,
+                 "name": f"{who} {candy}", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -461,9 +482,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
     json.dump(out, f, ensure_ascii=False, indent=1)
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
-ne = sum(p["kind"] == "event" for p in pets)
+ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -509,6 +530,8 @@ for p in pets:
         md += [f"### `{p['id']}.png`{' (special: ULTRA tag)' if p.get('ultra') else ''}\n", "```", p["prompt"], "```\n"]
 md += ["", f"## Limited-time event pets ({ne})\n", "Art made separately; files listed so the names match.\n", "| File | Event |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['event'].title()} |" for p in pets if p["kind"] == "event"]
+md += ["", f"## Candy hybrids ({nc})\n", "Art made by hand (\"make a ___ candy inspired by ___ hybrid\").\n", "| File | Character | Candy |", "|---|---|---|"]
+md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "candy"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {ne} event")

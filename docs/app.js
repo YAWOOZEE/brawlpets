@@ -11,7 +11,7 @@ const icon = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
 const title = s => String(s || '').toLowerCase().replace(/(^|[\s\-&.])(\w)/g, (m, a, b) => a + b.toUpperCase());
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
-const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas', artist: 'artist', kaiju: 'kaiju' };
+const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas', artist: 'artist', candy: 'candy', kaiju: 'kaiju' };
 
 let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {}, MODELS = new Set();
 // art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
@@ -34,19 +34,19 @@ async function load() {
   for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
-const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], kaiju: ['Kaiju', '#3dff9a'] };
+const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], candy: ['Candy', '#ff6fb5'], kaiju: ['Kaiju', '#3dff9a'] };
 const tierName = t => SPECIAL_TIER[t]?.[0] ?? CFG.tiers[t];
 const tierColor = t => SPECIAL_TIER[t]?.[1] ?? CFG.tierColors[t];
-// egg look: event eggs (Christmas bosses, gift, shop) show as Christmas eggs; shop Artist/Kaiju eggs have their own
-const eT = e => e.event ? 'xmas' : e.shop === 'artist' || e.shop === 'kaiju' ? e.shop : e.tier;
+// egg look: event eggs (Christmas bosses, gift, shop) show as Christmas eggs; shop Artist/Candy/Kaiju eggs have their own
+const eT = e => e.event ? 'xmas' : e.shop === 'artist' || e.shop === 'candy' || e.shop === 'kaiju' ? e.shop : e.tier;
 const player = tag => CFG.players.find(p => p.tag === tag);
 const playerByKey = k => CFG.players.find(p => p.key === k);
 const bossById = id => STATE.bosses.find(b => b.id === id);
 const rosterPet = pet => ROSTER.by[pet.id] || { id: pet.id, name: '???', kind: pet.kind, baseName: '?', animal: '?' };
 const petName = pet => rosterPet(pet).name;
 const isUltra = pet => !!ROSTER.by[pet.id]?.ultra;
-const petTags = pet => [isUltra(pet) ? 'ultra' : null, pet.kind === 'kaiju' ? 'kaiju' : pet.kind === 'artist' ? 'artist' : pet.kind === 'event' ? ROSTER.by[pet.id]?.event : null, pet.finish, pet.size].filter(Boolean);
-const TAGNAME = { artist: '★ Artist', kaiju: '🦖 Kaiju', ultra: '✦ ULTRA', christmas: '🎄 Christmas' };
+const petTags = pet => [isUltra(pet) ? 'ultra' : null, pet.kind === 'kaiju' ? 'kaiju' : pet.kind === 'candy' ? 'candy' : pet.kind === 'artist' ? 'artist' : pet.kind === 'event' ? ROSTER.by[pet.id]?.event : null, pet.finish, pet.size].filter(Boolean);
+const TAGNAME = { artist: '★ Artist', candy: '🍬 Candy', kaiju: '🦖 Kaiju', ultra: '✦ ULTRA', christmas: '🎄 Christmas' };
 // Limited-time event running now (config eggs.events), or null.
 const liveEvent = () => { const now = new Date().toISOString(); const e = Object.entries(CFG.eggs.events || {}).find(([, v]) => v.from <= now && now < v.to); return e ? { key: e[0], ...e[1] } : null; };
 const evEnd = ev => new Date(new Date(ev.to) - 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -763,7 +763,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const eqp = SYNC.url && CFG.coins && when && ownerTag === ME && ownership().own[uid] === ME ? equipPlan(uid) : null;
   const has3d = MODELS.has(pet.id);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true, model: true })}</div>
-    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
+    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' || r.kind === 'candy' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
     <div class="vrows">
@@ -801,14 +801,14 @@ function hatchFlow(eggs) {
     const stage = $('.hstage', ov); stage.innerHTML = eggArt(eT(egg), 'big');
     const eg = $('.eggart', stage);
     await anim(eg, [{ transform: 'translateY(-60vh)' }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(-20px)', offset: .88 }, { transform: 'translateY(0)' }], 650, { easing: 'ease-in' });
-    const rare = pet.kind === 'artist' || pet.kind === 'kaiju' || pet.kind === 'event' || pet.finish || pet.size, need = pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
+    const rare = pet.kind === 'artist' || pet.kind === 'candy' || pet.kind === 'kaiju' || pet.kind === 'event' || pet.finish || pet.size, need = pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
     let taps = 0; const t0 = performance.now();
     await new Promise(res => {
       const loop = now => {
         const k = Math.min(1, taps / need + (now - t0) / 9000), t = now / 1000;
         eg.style.transform = `rotate(${(Math.sin(t * (14 + k * 22)) * (3 + k * 16)).toFixed(2)}deg) scale(${(1 + k * .08).toFixed(3)})`;
         eg.style.setProperty('--glow', (k * (rare ? 1 : .6)).toFixed(2));
-        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : pet.size === 'Mini' ? '#ff9ad5' : '#ffc93c');
+        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'candy' ? '#ff6fb5' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : pet.size === 'Mini' ? '#ff9ad5' : '#ffc93c');
         if (k >= 1) return res();
         raf = requestAnimationFrame(loop);
       };
@@ -823,7 +823,7 @@ function hatchFlow(eggs) {
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
     const r = rosterPet(pet);
     const vname = [pet.finish, pet.size].filter(Boolean).join(' ');
-    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' || pet.size === 'Mini' ? `${vname.toUpperCase()}!!` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
+    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' || pet.size === 'Mini' ? `${vname.toUpperCase()}!!` : pet.kind === 'candy' ? `🍬 ${vname ? vname.toUpperCase() + ' ' : ''}CANDY HYBRID! 🍬` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
     $('.htext', ov).innerHTML = `<div class="sub">${headline}</div><div class="lilita">${esc(r.name)}</div><div class="tags">${tagHTML(pet)}</div>`;
     const btns = $('.hbtns', ov);
     if (pet.kind === 'artist' && ROSTER.artists[r.base]?.song) {
@@ -852,7 +852,7 @@ function renderEggs() {
     <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
     ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
     ${shopHTML()}
-    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
+    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), candy hybrids (${Math.round(CFG.eggs.candyChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.candyChanceByTier[4] * 100)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-buy]', el).forEach(b => b.onclick = () => buyFlow(b.dataset.buy));
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
@@ -891,12 +891,13 @@ function renderPets() {
   const found = new Set(pets.map(p => p.id));
   const count = (kind, only = () => true) => ROSTER.pets.filter(p => p.kind === kind && only(p)).length, has = p => found.has(p.id);
   const nb = count('brawler'), na = count('artist'), nk = count('kaiju'), fb = count('brawler', has), fa = count('artist', has), fk = count('kaiju', has);
+  const nc = count('candy'), fc = count('candy', has);
   const variants = pets.filter(p => p.finish || p.size).length;
   const ne = count('event'), fe = count('event', has);
   const together = new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery).map(x => x.egg.pet.id)));
   const evName = k => CFG.eggs.events?.[k]?.name || k;
   const fgs = PV.owner === ME && SYNC.url ? fuseGroups() : [];
-  const filters = { all: 'All', ...(PV.owner === ME && SYNC.url ? { fuse: `🧬 Fuse${fgs.length ? ` (${fgs.length})` : ''}` } : {}), event: '🎄 Christmas', kaiju: '🦖 Kaiju', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
+  const filters = { all: 'All', ...(PV.owner === ME && SYNC.url ? { fuse: `🧬 Fuse${fgs.length ? ` (${fgs.length})` : ''}` } : {}), event: '🎄 Christmas', kaiju: '🦖 Kaiju', candy: '🍬 Candy', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
   const seg = CFG.players.map(p => `<button data-owner="${p.tag}" class="${PV.owner === p.tag ? 'on' : ''}">${p.tag === ME ? 'Mine' : esc(p.name) + "'s"}</button>`).join('');
   let body;
   if (PV.filter === 'fuse' && PV.owner !== ME) PV.filter = 'all';
@@ -909,12 +910,14 @@ function renderPets() {
     const card = r => `<div class="ix ${found.has(r.id) ? 'yes' : 'no'}">${petStage({ id: r.id, kind: r.kind }, { size: 'sm' })}<span>${found.has(r.id) ? esc(r.name) : '???'}</span></div>`;
     body = `<h4 class="sec">Brawler pets ${fb}/${nb}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'brawler').map(card).join('')}</div>
       <h4 class="sec">Artist pets ${fa}/${na}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'artist').map(card).join('')}</div>
+      <h4 class="sec">Candy hybrids ${fc}/${nc}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'candy').map(card).join('')}</div>
       <h4 class="sec">Kaiju hybrids ${fk}/${nk}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'kaiju').map(card).join('')}</div>
       ${[...new Set(ROSTER.pets.filter(p => p.kind === 'event').map(p => p.event))].map(k => { const l = ROSTER.pets.filter(p => p.event === k), ev = CFG.eggs.events?.[k];
         return `<h4 class="sec">🎄 ${esc(evName(k))} pets ${l.filter(has).length}/${l.length} <small>· together ${l.filter(p => together.has(p.id)).length}/${l.length}${ev ? (new Date().toISOString() < ev.to ? ` · until ${evEnd(ev)}` : ' · event over') : ''}</small></h4><div class="index">${l.map(card).join('')}</div>`; }).join('')}`;
   } else {
     let list = all;
     if (PV.filter === 'artist') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'artist');
+    if (PV.filter === 'candy') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'candy');
     if (PV.filter === 'kaiju') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'kaiju');
     if (PV.filter === 'event') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'event');
     if (PV.filter === 'brawler') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'brawler');
@@ -927,7 +930,7 @@ function renderPets() {
   }
   const nIn = incoming().length;
   el.innerHTML = `<div class="row"><h2>Pets</h2>${SYNC.url ? `<button class="btn tradebtn" id="opentrades">🔁 Trades${nIn ? `<em>${nIn}</em>` : ''}</button>` : ''}<div class="seg">${seg}</div></div>
-    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
+    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fc}/${nc}</b><small>candy</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
     ${SYNC.url && CFG.coins && PV.filter !== 'index' && PV.filter !== 'fuse' ? equipPanel(PV.owner) : ''}
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     ${PV.filter !== 'index' && PV.filter !== 'fuse' ? `<div class="sortby">Sort <select id="psort">${Object.entries(SORTS).filter(([k]) => k !== 'coins' || CFG.coins).map(([k, v]) => `<option value="${k}"${PV.sort === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
@@ -950,7 +953,7 @@ function renderPets() {
 let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), HIST = {};
 const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
-const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, kaiju: { name: 'Kaiju', look: 'kaiju' } };
+const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, kaiju: { name: 'Kaiju', look: 'kaiju' } };
 const petMult = p => { const c = COIN(), f = c.finishMult[p.finish] || 0, s = c.sizeMult[p.size] || 0; return f || s ? f + s : 1; };
 const petRate = p => Math.round((isUltra(p) ? COIN().perDay.ultra : COIN().perDay[p.kind] || 0) * petMult(p) * 100) / 100;
 const fmtC = n => Math.floor(n).toLocaleString();
@@ -1048,8 +1051,8 @@ function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
   const hasArt = p => !Object.keys(ARTV).length || !!ARTV[`art/pets/${p.id}.png`];
   let k = kind;
   if (!k) {
-    const r = R(), kp = e.kaijuChanceByTier[tier], ap = e.artistChanceByTier[tier], ev = liveEvent();
-    k = r < kp ? 'kaiju' : r < kp + ap ? 'artist' : ev && r < kp + ap + ev.chanceByTier[tier] ? 'event' : 'brawler';
+    const r = R(), kp = e.kaijuChanceByTier[tier], cp = e.candyChanceByTier?.[tier] || 0, ap = e.artistChanceByTier[tier], ev = liveEvent();
+    k = r < kp ? 'kaiju' : r < kp + cp ? 'candy' : r < kp + cp + ap ? 'artist' : ev && r < kp + cp + ap + ev.chanceByTier[tier] ? 'event' : 'brawler';
     if (k === 'event') event = ev.key;
   }
   let pet;
@@ -1074,10 +1077,10 @@ function eggOdds(tier, { kind = null, event = null, vt = tier } = {}) {
   if (kind === 'event') cat = { [`🎄 ${e.events[event]?.name || 'Event'}`]: 1 };
   else if (kind) cat = { [kind]: 1 };
   else {
-    const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, xp = ev ? ev.chanceByTier[tier] : 0;
-    cat = { kaiju: kp, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - ap - xp };
+    const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, cp = pool('candy').length ? e.candyChanceByTier?.[tier] || 0 : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, xp = ev ? ev.chanceByTier[tier] : 0;
+    cat = { kaiju: kp, candy: cp, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - cp - ap - xp };
   }
-  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', kaiju: '🦖 Kaiju hybrid' };
+  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', candy: '🍬 Candy hybrid', kaiju: '🦖 Kaiju hybrid' };
   const sum = t => Object.values(t).reduce((a, b) => a + b, 0);
   const pct = x => x >= .995 ? '100%' : x >= .1 ? `${Math.round(x * 100)}%` : `${+(x * 100).toFixed(x < .01 ? 2 : 1)}%`;
   const row = (n, x) => `<li><span>${n}</span><b>${pct(x)}</b></li>`;
@@ -1089,7 +1092,7 @@ function shopList() {
   return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, price: s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
     look: SPECIAL_EGGS[k]?.look ?? SHOP_TIER[k], name: SPECIAL_EGGS[k]?.name ?? tierName(SHOP_TIER[k]) }));
 }
-const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', kaiju: 'a kaiju hybrid, every time' };
+const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', candy: 'a candy hybrid, every time', kaiju: 'a kaiju hybrid, every time' };
 function shopHTML() {
   if (!SYNC.url) return '';
   const bal = coinsNow(), rate = COIN_BASE.rate;
@@ -1099,9 +1102,9 @@ function shopHTML() {
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
         <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? 'equip pets to earn' : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
-    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
+    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
 }
-const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'kaiju' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
+const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'kaiju' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
 function buyFlow(key) {
   const x = shopList().find(s => s.key === key); if (!x) return;
   const bal = coinsNow();

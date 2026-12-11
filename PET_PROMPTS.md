@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-199 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 10 limited-time event pets) + 5 eggs.
+229 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -86,6 +86,12 @@ Artist egg (egg shop): glossy purple-and-black shell with a swirling stripe of g
 
 ```
 Kaiju egg (egg shop): dark jungle-green shell with rough monster scales and a swirling stripe of glowing toxic-green energy cracks. A row of jagged spikes like a dinosaur's back running over the top, a big clawed footprint pressed into the front, and small rocks floating around it. A powerful green glow; the toughest-looking egg.
+```
+
+### `candy.png`
+
+```
+Candy egg (egg shop): glossy bubblegum-pink shell with a swirling candy-cane stripe of pink, white and mint green, and rainbow sprinkle spots. A swirly lollipop stuck in the top like a topper, a wrapped hard candy and a few gumdrops stuck to the sides, and a drizzle of melted chocolate dripping down from the top. Sweet pink glow.
 ```
 
 ### `christmas.png`
@@ -403,3 +409,40 @@ Art made separately; files listed so the names match.
 | `among-us-santa.png` | Christmas |
 | `minion-snowman.png` | Christmas |
 | `sour-patch-kid-skier.png` | Christmas |
+
+## Candy hybrids (30)
+
+Art made by hand ("make a ___ candy inspired by ___ hybrid").
+
+| File | Character | Candy |
+|---|---|---|
+| `baymax-mochi.png` | Baymax | Mochi |
+| `big-nate-jawbreaker.png` | Big Nate | Jawbreaker |
+| `charlie-brown-candy-stick.png` | Charlie Brown | Candy Stick |
+| `rico-chocolate-truffle.png` | Rico | Chocolate Truffle |
+| `skipper-peppermint.png` | Skipper | Peppermint |
+| `private-cookies-and-cream.png` | Private | Cookies and Cream |
+| `kowalski-licorice-allsort.png` | Kowalski | Licorice Allsort |
+| `dog-man-chocolate-bar.png` | Dog Man | Chocolate Bar |
+| `donatello-grape-taffy.png` | Donatello | Grape Taffy |
+| `leonardo-rock-candy.png` | Leonardo | Rock Candy |
+| `raphael-cherry-gummy.png` | Raphael | Cherry Gummy |
+| `michelangelo-lollipop.png` | Michelangelo | Lollipop |
+| `donald-duck-lemon-drop.png` | Donald Duck | Lemon Drop |
+| `dumbo-cotton-candy.png` | Dumbo | Cotton Candy |
+| `greg-heffley-gummy-bear.png` | Greg Heffley | Gummy Bear |
+| `rodrick-licorice.png` | Rodrick | Licorice |
+| `rowley-marshmallow.png` | Rowley | Marshmallow |
+| `manny-candy-buttons.png` | Manny | Candy Buttons |
+| `lightning-mcqueen-cinnamon-candy.png` | Lightning McQueen | Cinnamon Candy |
+| `mickey-mouse-chocolate.png` | Mickey Mouse | Chocolate |
+| `mike-wazowski-gumball.png` | Mike Wazowski | Gumball |
+| `sully-cotton-candy.png` | Sully | Cotton Candy |
+| `nemo-gummy.png` | Nemo | Gummy |
+| `remy-cheese-fudge.png` | Remy | Cheese Fudge |
+| `simba-honey-candy.png` | Simba | Honey Candy |
+| `snoopy-marshmallow.png` | Snoopy | Marshmallow |
+| `woodstock-candy-corn.png` | Woodstock | Candy Corn |
+| `captain-underpants-ice-cream-sandwich.png` | Captain Underpants | Ice Cream Sandwich |
+| `wall-e-butterscotch.png` | WALL-E | Butterscotch |
+| `woody-caramel.png` | Woody | Caramel |
