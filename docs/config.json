@@ -118,7 +118,7 @@
   },
 
   "coins": {
-    "_help": "Paw coins. Each player equips up to `slots` pets; they earn perDay coins (by kind) times the pet's multiplier, added up, every day, counted to the second. finishMult/sizeMult: rarer = higher; a pet with a finish and a size adds the two (Toxic Titanic = 5 + 6 = 11x). Plain pets are 1x. Everyone starts with `start` coins. Calibrated so a typical best 3 (~140-175/day) buys about one Rare egg a day.",
+    "_help": "Paw coins. Each player equips up to `slots` pets; they earn perDay coins (by kind) times the pet's multiplier, added up, every day, counted to the second. finishMult/sizeMult: rarer = higher; a pet with a finish and a size adds the two (Toxic Titanic = 5 + 6 = 11x). Plain pets are 1x. Everyone starts with `start` coins. Calibrated so a typical best 3 (~140-175/day) buys about one Rare egg a day (before egg prices went up 1.25x on Dec 11).",
     "name": "Paw Coins",
     "start": 150,
     "slots": 3,
@@ -149,15 +149,15 @@
     },
     "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like an Epic egg (specialVariantTier).",
     "shop": {
-      "common": 100,
-      "rare": 150,
-      "epic": 225,
-      "mythic": 325,
-      "legendary": 450,
-      "christmas": 700,
-      "artist": 700,
-      "candy": 1000,
-      "kaiju": 1500
+      "common": 125,
+      "rare": 190,
+      "epic": 280,
+      "mythic": 405,
+      "legendary": 560,
+      "christmas": 875,
+      "artist": 875,
+      "candy": 1250,
+      "kaiju": 1875
     },
     "specialVariantTier": 2
   },
