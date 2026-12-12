@@ -133,7 +133,7 @@ BRAWLERS = [
 # key: (name, song, [two animals], hair, face, outfit, signature details, colors)
 # Researched from each artist's photos and album covers (Dec 2026). Hair is the #1 thing that makes a pet read as the artist.
 ARTISTS = {
- "sofaygo": ("SoFaygo", "https://soundcloud.com/imsofaygo/off-the-map", ["cat", "bunny"],
+ "sofaygo": ("SoFaygo", "https://soundcloud.com/imsofaygo", ["cat", "bunny"],
    "chunky twisted locs dyed hot pink, tied up into a few spiky bunches on top of its head",
    "black wraparound sport sunglasses and a shiny silver grill",
    "white tank top under an oversized black leather jacket, a heavy iced-out silver Cuban link chain",
@@ -143,7 +143,7 @@ ARTISTS = {
    "a small silver nose ring and a black-and-gold grill",
    "black leather jacket over a white graphic tank top, layered silver chains",
    "a red paisley bandana tied around its neck, posing with one paw making a hand sign", "black, red, white"),
- "bleood": ("Bleood", "https://soundcloud.com/bleoodbath/flying-dutchman", ["seal", "raven"],
+ "bleood": ("Bleood", "https://soundcloud.com/bleoodbath", ["seal", "raven"],
    "shoulder-length black dreads with dark blood-red tips, falling over its face",
    "eyes half hidden behind the dreads, a mysterious shadowy look",
    "all-black layered gothic streetwear, thin silver chains",
@@ -280,7 +280,7 @@ ARTISTS = {
    "little face-tattoo marks in its skin",
    "a flowing light-blue ruffled dress, pearl necklaces",
    "dripping green slime and a small green snake", "slime green, light blue, pearl"),
- "trippieredd": ("Trippie Redd", "https://soundcloud.com/trippie-hippie-2/me-likely", ["ladybug", "fox kit"],
+ "trippieredd": ("Trippie Redd", "https://soundcloud.com/trippie-hippie-2", ["ladybug", "fox kit"],
    "bright red dreads poking out from under a head wrap",
    "head wrapped in a black paisley bandana scarf that leaves only its eyes showing, a small cross marking between its eyes",
    "black streetwear",
