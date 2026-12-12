@@ -50,3 +50,8 @@ Test only against the local fake Firebase until rules are approved.
 - Some maps have water cells at strong spots (Zigzag pond, Glacier meltwater, Twin Tides lagoons). Only swimmers can be placed there; lava (Magma Ring) takes nobody.
 - Swimmers: brawler pets whose Brawl Stars brawler moves over water (Eve, Angelo, Juju, Shade, Alli); swimming kaiju (Godzilla, King Kong, Destroyah, Scylla, Tiamat); candy pets of characters who swim (Nemo, Donald Duck, the 4 penguins, the 4 Ninja Turtles); Christmas: Narwhal. Artist pets never swim.
 - Map health after water: Glacier x1.35, Twin Tides x0.65 (lagoons took its best non-swimmer spots).
+
+## Pest models
+- The 7 pests are Meshy models made from art in engine/pest_art/ by engine/siege_pests.py. Files: docs/siege/pests/<type>.glb (12k triangles each).
+- Meshy's quadruped rig failed on all 7 (6-8 legs, wings, a legless grub: "skeleton not recognized"), so dog_run couldn't be applied. Cost 245 credits (7 x 30 models + 7 x 5 rigs). Re-rigging won't help for these shapes.
+- Instead siege.js animates them in a vertex shader (PEST_MOVE): alternating leg steps, wing flaps (Ghostmoth, Gremlin), a caterpillar ripple (Grub) and a tail sway (Glowworm scorpion). Steps speed up with the pest and stop when frozen. If a file is missing it falls back to the code-built pest. The Boss is still a corrupted rival pet.

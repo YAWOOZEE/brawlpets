@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import * as S from './sim.js?v=6';
 import { THEMES } from './themes.js?v=5';
 
@@ -389,6 +390,71 @@ const PEST_LOOK = {
   gremlin: { color: 0x5be0c0, body: [0.26, 0.24, 0.28], wings: 0x2e8c78, ears: 1 },
   boss:    { color: 0x4a2a7a, body: [0.9, 0.8, 0.95], ears: 1, emissive: 0 },
 };
+// Animated Meshy pests (docs/siege/pests/<type>.glb, made by engine/siege_pests.py). Length = nose to tail on the board.
+// If a file is missing the code-built pest below is used instead.
+const PEST_GLB = { grub: 0.62, skitter: 0.5, beetle: 0.7, ghost: 0.66, glow: 0.72, mom: 1.0, gremlin: 0.8 };
+// Meshy couldn't rig 6- and 8-legged bugs, so they move in a vertex shader instead (model space: Y up, face +Z).
+// legs: [height share that moves, inner edge (0 centre .. 1 side), stride, steps/s]; wing: [inner edge, flap, flaps/s];
+// ripple: caterpillar wave; tail: scorpion tail sway.
+const PEST_MOVE = {
+  grub:    { legs: [0.22, 0.0, 0.05, 9], ripple: 0.07 },
+  skitter: { legs: [0.48, 0.3, 0.11, 15] },
+  beetle:  { legs: [0.36, 0.45, 0.07, 10] },
+  ghost:   { legs: [0.3, 0.0, 0.04, 6], wing: [0.38, 0.32, 9] },
+  glow:    { legs: [0.36, 0.45, 0.07, 11], tail: 0.08 },
+  mom:     { legs: [0.42, 0.4, 0.07, 9] },
+  gremlin: { legs: [0.34, 0.0, 0.05, 8], wing: [0.36, 0.38, 11] },
+};
+function scurryMat(mat, geo, mv, uT) {
+  geo.computeBoundingBox(); const b = geo.boundingBox;
+  const lg = mv.legs || [0, 0, 0, 0], wg = mv.wing || [2, 0, 0];
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uT, uMin: { value: b.min }, uSize: { value: b.getSize(new THREE.Vector3()) },
+      uLeg: { value: new THREE.Vector4(...lg) }, uWing: { value: new THREE.Vector3(...wg) }, uRip: { value: new THREE.Vector2(mv.ripple || 0, mv.tail || 0) } });
+    sh.vertexShader = 'uniform float uT; uniform vec3 uMin, uSize, uWing; uniform vec4 uLeg; uniform vec2 uRip;\n' + sh.vertexShader.replace('#include begin_vertex', `#include begin_vertex
+      {
+        vec3 n = (transformed - uMin) / uSize;           // 0..1 in each axis
+        float xn = n.x * 2.0 - 1.0, h = n.y, zn = n.z;
+        float side = xn < 0.0 ? 0.0 : 3.14159;
+        // Legs: low vertices out to the side step in an alternating (tripod) gait.
+        float lw = smoothstep(uLeg.x, 0.0, h) * smoothstep(uLeg.y, uLeg.y + 0.2, abs(xn));
+        float ph = uT * uLeg.w + side + zn * 9.0;
+        transformed.z += sin(ph) * uLeg.z * uSize.z * lw;
+        transformed.y += max(0.0, cos(ph)) * uLeg.z * 0.7 * uSize.y * lw;
+        // Wings: outer vertices flap up and down, more toward the tips.
+        float ww = smoothstep(uWing.x, 1.0, abs(xn)) * step(0.25, h);
+        transformed.y += sin(uT * uWing.z) * uWing.y * uSize.y * ww * abs(xn);
+        // Grub: a wave rolls from tail to head.
+        transformed.y += sin(zn * 10.0 - uT * 8.0) * uRip.x * uSize.y * h;
+        // Scorpion: the raised tail at the back sways.
+        float tw = smoothstep(0.45, 0.0, zn) * smoothstep(0.35, 0.8, h);
+        transformed.x += sin(uT * 4.0) * uRip.y * uSize.x * tw * 3.0;
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'scurry';
+}
+const pestGlb = {};   // type -> { scene, clip } once loaded, null if missing
+function loadPests() {
+  return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=1`,
+    g => { pestGlb[t] = { scene: g.scene, clip: g.animations[0] || null }; res(); }, undefined, () => { pestGlb[t] = null; res(); }))));
+}
+function glbPest(type) {
+  const src = pestGlb[type]; if (!src) return null;
+  const m = cloneSkinned(src.scene);
+  const uT = { value: Math.random() * 10 };
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.userData.own = 1;
+    if (type === 'ghost') { o.material.transparent = true; o.material.opacity = .6; o.material.depthWrite = false; }
+    if (!src.clip && PEST_MOVE[type]) scurryMat(o.material, o.geometry, PEST_MOVE[type], uT); } });
+  // Size by the rest pose: longest flat side = the pest's length, feet on the ground.
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+  const k = PEST_GLB[type] / (Math.max(size.x, size.z) || 1); m.scale.setScalar(k);
+  const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3());
+  m.position.set(-c.x, -b2.min.y, -c.z);
+  const wrap = new THREE.Group(); wrap.add(m);
+  let mixer = null;
+  if (src.clip) { mixer = new THREE.AnimationMixer(m); const a = mixer.clipAction(src.clip); a.time = Math.random() * src.clip.duration; a.play(); }
+  return { obj: wrap, mixer, uT, height: b2.max.y - b2.min.y };
+}
 const sphere = new THREE.SphereGeometry(1, 20, 14);
 const eyeW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3 }), eyeB = new THREE.MeshStandardMaterial({ color: 0x111111 });
 const pestMats = {};
@@ -402,7 +468,10 @@ function pestMat(type) {
 }
 function makePest(e) {
   const L = PEST_LOOK[e.type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const [rx, ry, rz] = L.body;
+  let [rx, ry, rz] = L.body;
+  const gp = e.type !== 'boss' && glbPest(e.type);
+  if (gp) { body.add(gp.obj); g.userData.mixer = gp.mixer; g.userData.uT = gp.uT; g.userData.glb = 1; ry = gp.height / 2; }
+  else {
   const b = new THREE.Mesh(sphere, pestMat(e.type)); b.scale.set(rx, ry, rz); b.position.y = ry; b.castShadow = true; body.add(b);
   if (L.shell) { const sh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: L.shell, roughness: .25, metalness: .3 })); sh.scale.set(rx * 1.08, ry * 0.8, rz * 1.02); sh.position.set(0, ry * 1.25, -rz * 0.12); body.add(sh); }
   for (const s of [-1, 1]) {
@@ -411,6 +480,7 @@ function makePest(e) {
     if (L.legs) for (const z of [-0.5, 0, 0.5]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, rx * 0.9), eyeB); lg.rotation.z = s * 1.1; lg.position.set(s * rx * 0.95, ry * 0.4, z * rz); body.add(lg); }
     if (L.wings) { const w = new THREE.Mesh(new THREE.CircleGeometry(rx * 0.95, 16), new THREE.MeshStandardMaterial({ color: L.wings, transparent: true, opacity: .55, side: THREE.DoubleSide })); w.position.set(s * rx * 0.95, ry * 1.45, -rz * 0.2); w.rotation.set(0, s * 0.4, s * 0.5); body.add(w); g.userData.wings = (g.userData.wings || []).concat(w); }
     if (L.ears) { const ear = new THREE.Mesh(new THREE.ConeGeometry(rx * 0.22, rx * 0.6, 6), pestMat(e.type)); ear.position.set(s * rx * 0.55, ry * 1.95, 0); ear.rotation.z = -s * 0.4; body.add(ear); }
+  }
   }
   if (e.type === 'boss') {
     g.userData.bossCode = body;
@@ -489,7 +559,7 @@ function startGame() {
   towerObjs.clear(); enemyObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
-  Promise.all(loadout.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [])).then(() => { $('loading').hidden = true; });
+  Promise.all(loadout.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [], [loadPests()])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
@@ -726,8 +796,15 @@ function frame(now) {
     o.position.set(x, fly, z); o.rotation.y = hd;
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
     const ph = time * sp * 9 + o.userData.phase;
-    body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.07;
-    body.scale.set(1 + Math.sin(ph * 2) * 0.04, 1 - Math.sin(ph * 2) * 0.05, 1);
+    if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * (0.6 + sp * 0.55));
+    else if (o.userData.uT) {   // shader scurry: legs speed up with the pest, stop when frozen; a little body sway
+      if (!paused) o.userData.uT.value += dt * speed * (sp > 0 ? 0.55 + sp * 0.45 : 0);
+      body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.025;
+      body.rotation.z = Math.sin(ph) * 0.06;
+    } else {
+      body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.07;
+      body.scale.set(1 + Math.sin(ph * 2) * 0.04, 1 - Math.sin(ph * 2) * 0.05, 1);
+    }
     if (o.userData.wings) o.userData.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.5 + Math.sin(time * 22) * 0.45); });
     if (o.userData.aura) o.userData.aura.rotation.z = time;
     const hb = o.userData.hb;
@@ -735,7 +812,7 @@ function frame(now) {
     if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
     // Frozen pests turn icy; slowed ones tint blue.
     const tint = e.frozeT > 0 ? 0x9fe3ff : null;
-    if (o.userData.tint !== tint) { o.userData.tint = tint; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } m.material.emissive.set(tint ?? (PEST_LOOK[e.type].emissive ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (PEST_LOOK[e.type].emissive ? .55 : 0); } }); }
+    if (o.userData.tint !== tint) { o.userData.tint = tint; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); } }); }
   }
   for (const [id, o] of enemyObjs) if (!alive.has(id)) { o.removeFromParent(); enemyObjs.delete(id); }
   // Towers: hop on attack, turn to face the target, standees face the camera.
@@ -767,7 +844,7 @@ function hslPulse(finish, t) {
 }
 
 window.__siege = () => G;   // for debugging in the console
-window.__siegeR = () => ({ renderer, scene, camera });
+window.__siegeR = () => ({ renderer, scene, camera, controls });
 
 // ---------- boot ----------
 (async () => {
