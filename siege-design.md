@@ -1,0 +1,40 @@
+# Pet Siege — design (agreed 2026-12-12)
+
+A 3D co-op tower defense game inside Brawl Pets (`docs/siege.html`). Your hatched pets are the towers; pests attack the den.
+
+## Match flow
+1. Pick a map and a mode, any time.
+2. Lobby: one player creates it, the other joins. Each picks a 5-pet loadout and taps Ready. Solo is allowed.
+3. Entry fee in Paw Coins is paid by each player when both are ready (nobody pays if someone backs out).
+4. Shared map and lives; each player has their own cash and places their own pets.
+5. Clear = rewards for both (pick coins or an egg where offered). Loss = small payout per wave survived.
+
+| Mode | Waves | Entry (each) | Clear reward (each) |
+|---|---|---|---|
+| Easy | 20 | 50 | 120 coins |
+| Normal | 30 | 120 | 300 coins or a Rare egg |
+| Hard | 40 | 250 | 600 coins + an Epic egg |
+| Nightmare | 50 | 500 | Legendary egg + chance at a Kaiju egg |
+| Endless | until you lose | 100 | coins per wave + leaderboard |
+
+Soft daily cap: rewards drop off after ~5 clears a day.
+
+Maps to start: straight path, zigzag, split path (one lane each).
+
+## Towers (your pets)
+- Kind → role. Brawler pets use the base brawler's class (Damage Dealer, Tank, Marksman, Artillery, Controller, Assassin, Support). Artist = aura buff. Candy = sticky slow + splash. Event = freeze. Kaiju = titan (1 per run).
+- Finish → effect: Frost slow, Aqua knockback, Electric chain, Toxic poison, Meteor burn area, Shadow/Cosmic see hidden, Rainbow extra cash, Glitch crits.
+- Size → stats: Huge more damage, Tiny faster, Titanic huge damage, Mini cheap and very fast.
+- In-run cash to place and upgrade (4 upgrades).
+
+## Pests (code-built 3D, pop into confetti)
+Grub (basic), Skitter (fast), Beetle (armored, cracks into a Grub), Swarm Mom (splits into 4 Skitters), Ghostmoth (hidden), Glowworm (heals nearby), Gremlin (flying).
+Bosses every 10 waves: a giant corrupted version of a pet based on a rival who beat us in ranked (pet model scaled up with a dark tint; code-built if no model).
+
+## Ranked tie-ins
+Daily modifier from the last day of duo games (good day = starting cash; bad day / D-Day = Punishment Wave for bonus rewards). Badges give buffs (Flawless = one life back, Super Team = damage buff for a day).
+
+## Tech
+Three.js; existing Meshy GLBs (lighter in-game copies later); standees for pets with no model.
+Deterministic fixed-tick simulation; co-op sends only player actions through Firebase (lockstep), so both browsers run the same game.
+Test only against the local fake Firebase until rules are approved.

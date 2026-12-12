@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120f24">
+<title>Pet Siege · Brawl Pets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="siege/siege.css?v=2">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<!-- Setup: map, mode, loadout -->
+<section id="setup">
+  <header class="stop">
+    <a class="back" href="./">‹ Brawl Pets</a>
+    <h1>Pet <b>Siege</b></h1>
+    <span class="proto">Prototype</span>
+  </header>
+  <div class="swrap">
+    <h2>Map</h2>
+    <div class="choices" id="maps"></div>
+    <h2>Mode</h2>
+    <div class="choices" id="modes"></div>
+    <h2>Loadout <small>5 pets · tap a slot to change it</small></h2>
+    <div class="loadout" id="loadout"></div>
+    <p class="note" id="lnote">Prototype: any pet can be picked, and finish and size can be set by hand. The real version uses only pets you own, with their real finish and size. Nothing here costs or pays Paw Coins yet.</p>
+    <button class="go" id="play">Play</button>
+  </div>
+</section>
+
+<!-- Pet picker -->
+<div class="sheet" id="picker" hidden>
+  <div class="sheetbox">
+    <div class="shead"><b id="pk-title">Pick a pet</b><button class="x" id="pk-close" aria-label="Close">✕</button></div>
+    <div class="pkvar">
+      <label>Finish <select id="pk-finish"></select></label>
+      <label>Size <select id="pk-size"></select></label>
+    </div>
+    <input id="pk-search" type="search" placeholder="Search pets" autocomplete="off">
+    <div class="pkgrid" id="pk-grid"></div>
+  </div>
+</div>
+
+<!-- Game -->
+<section id="game" hidden>
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="hbar">
+      <button class="hb" id="exit" aria-label="Leave">✕</button>
+      <div class="hstat"><span>Wave</span><b id="h-wave">0/30</b></div>
+      <div class="hstat lives"><span>Lives</span><b id="h-lives">100</b></div>
+      <div class="hstat cash"><span>Cash</span><b id="h-cash">0</b></div>
+      <div class="hsp"></div>
+      <button class="hb" id="speed">1x</button>
+      <button class="hb" id="pause" aria-label="Pause">⏸</button>
+      <button class="hb tog" id="auto" title="Start the next wave sooner">Auto</button>
+    </div>
+    <div class="wavebox" id="wavebox"><button class="go small" id="startwave">Start wave 1</button><span id="nextin"></span></div>
+    <div class="toast" id="toast"></div>
+    <div class="tpanel" id="tpanel" hidden></div>
+    <div class="hotbar" id="hotbar"></div>
+  </div>
+  <div class="endbox" id="endbox" hidden></div>
+  <div class="loading" id="loading">Loading pets…</div>
+</section>
+
+<script type="module" src="siege/siege.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,664 @@
+// Pet Siege: setup screen, 3D view and HUD. The game rules live in sim.js.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as S from './sim.js?v=2';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const thumb = id => `art/pets/sm/${encodeURIComponent(id)}.png`;
+const ME = 'Y';   // prototype: one local player
+
+// ---------- data ----------
+let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [];
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', event: 'Festive', kaiju: 'Kaiju' };
+const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
+const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, event: 0xff4d5e, kaiju: 0x3dff9a };
+function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function roleOf(pet) {
+  if (KIND_ROLE[pet.kind]) return KIND_ROLE[pet.kind];
+  const c = CLASSES[String(pet.baseName || '').toUpperCase()];
+  return BRAWLER_ROLES.includes(c) ? c : BRAWLER_ROLES[hash(pet.id) % BRAWLER_ROLES.length];
+}
+
+async function loadData() {
+  const j = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [roster, models, classes, game] = await Promise.all([j('roster.json'), j('art/models/index.json'), j('siege/classes.json'), j('state/game.json')]);
+  PETS = roster?.pets || []; PETS.forEach(p => BYID[p.id] = p);
+  MODELS = new Set(models || []); CLASSES = classes || {};
+  // Rivals who beat us most: their brawler pets become bosses.
+  RIVALS = (game?.bosses || []).filter(b => b.type === 'rival').sort((a, b) => (b.facts?.beatUs || 0) - (a.facts?.beatUs || 0)).map(b => b.key);
+}
+function pickBossPet() {
+  for (const key of RIVALS) {
+    const p = PETS.find(x => x.kind === 'brawler' && x.base === key && MODELS.has(x.id));
+    if (p) return p.id;
+  }
+  const withModel = PETS.filter(p => p.kind === 'brawler' && MODELS.has(p.id));
+  return withModel.length ? withModel[hash(String(RIVALS[0] || 'x')) % withModel.length].id : null;
+}
+
+// ---------- setup screen ----------
+const LS = 'siege.v1';
+let setup = { map: 'zigzag', mode: 'normal', loadout: [] };
+try { Object.assign(setup, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { /* fresh */ }
+const save = () => localStorage.setItem(LS, JSON.stringify(setup));
+
+function defaultLoadout() {
+  const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin'];
+  return want.map(role => {
+    const p = PETS.find(x => MODELS.has(x.id) && roleOf(x) === role) || PETS.find(x => roleOf(x) === role);
+    return p ? { pet: p.id, finish: '', size: '' } : null;
+  });
+}
+
+function renderSetup() {
+  $('maps').innerHTML = Object.entries(S.MAPS).map(([k, m]) =>
+    `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}"><b>${esc(m.name)}</b><span>${k === 'zigzag' ? 'Winding path, lots of corners' : 'One long straight lane'}</span></button>`).join('');
+  $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
+    `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}"><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives</span></button>`).join('');
+  $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
+    const s = setup.loadout[i], p = s && BYID[s.pet];
+    if (!p) return `<button class="slot empty" data-slot="${i}">+</button>`;
+    const role = roleOf(p), st = S.towerStats({ role, size: s.size, finish: s.finish });
+    return `<button class="slot" data-slot="${i}"><img src="${thumb(p.id)}" alt=""><span class="nm">${esc(p.name)}</span>
+      <span class="rl">${S.ROLES[role].icon} ${role} · $${st.cost}</span>${s.finish || s.size ? `<span class="vr">${esc([s.finish, s.size].filter(Boolean).join(' '))}</span>` : ''}
+      ${MODELS.has(p.id) ? '<span class="m3">3D</span>' : ''}</button>`;
+  }).join('');
+  $('play').disabled = !setup.loadout.some(s => s && BYID[s.pet]);
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-map]'), md = e.target.closest('[data-mode]'), sl = e.target.closest('[data-slot]');
+  if (m) { setup.map = m.dataset.map; save(); renderSetup(); }
+  if (md) { setup.mode = md.dataset.mode; save(); renderSetup(); }
+  if (sl) openPicker(+sl.dataset.slot);
+});
+
+// Pet picker
+let pickSlot = 0;
+function openPicker(i) {
+  pickSlot = i;
+  const s = setup.loadout[i] || {};
+  $('pk-title').textContent = `Slot ${i + 1}`;
+  $('pk-finish').innerHTML = '<option value="">No finish</option>' + Object.entries(S.FINISHES).map(([f, v]) => `<option${s.finish === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
+  $('pk-size').innerHTML = '<option value="">Normal size</option>' + Object.entries(S.SIZES).map(([f, v]) => `<option${s.size === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
+  $('pk-search').value = '';
+  drawPicker();
+  $('picker').hidden = false;
+}
+function drawPicker() {
+  const q = $('pk-search').value.trim().toLowerCase(), cur = setup.loadout[pickSlot]?.pet;
+  const list = PETS.filter(p => !q || (p.name + ' ' + roleOf(p) + ' ' + p.kind).toLowerCase().includes(q));
+  const card = p => `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}</small></button>`;
+  const a = list.filter(p => MODELS.has(p.id)), b = list.filter(p => !MODELS.has(p.id));
+  $('pk-grid').innerHTML = (a.length ? `<div class="pkh">With 3D models (${a.length})</div>` + a.map(card).join('') : '') +
+    (b.length ? `<div class="pkh">Shown as standees until they get a model (${b.length})</div>` + b.map(card).join('') : '');
+}
+$('pk-search').addEventListener('input', drawPicker);
+$('pk-close').onclick = () => { $('picker').hidden = true; };
+$('picker').addEventListener('click', e => {
+  if (e.target === $('picker')) { $('picker').hidden = true; return; }
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  setup.loadout[pickSlot] = { pet: b.dataset.pick, finish: $('pk-finish').value, size: $('pk-size').value };
+  save(); renderSetup(); $('picker').hidden = true;
+});
+['pk-finish', 'pk-size'].forEach(id => $(id).addEventListener('change', () => {
+  const s = setup.loadout[pickSlot]; if (!s) return;
+  s.finish = $('pk-finish').value; s.size = $('pk-size').value; save(); renderSetup();
+}));
+
+// ---------- 3D ----------
+const loader = new GLTFLoader();
+const modelCache = {};
+function loadModel(id) {
+  if (!modelCache[id]) modelCache[id] = new Promise(res => loader.load(`art/models/${encodeURIComponent(id)}.glb`, g => res(g.scene), undefined, () => res(null)));
+  return modelCache[id];
+}
+const texLoader = new THREE.TextureLoader();
+
+let renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
+let G = null, speed = 1, paused = false, acc = 0, last = 0;
+let towerObjs = new Map(), enemyObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
+let bossPetId = null, specsUI = [];
+
+function initThree() {
+  const cv = $('cv');
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1a1438);
+  scene.fog = new THREE.Fog(0x1a1438, 30, 60);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+  controls = new OrbitControls(camera, cv);
+  controls.enableDamping = true; controls.minDistance = 7; controls.maxDistance = 32;
+  controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.15; controls.screenSpacePanning = false;
+  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x3a2a55, 1.4));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(-8, 16, 10); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 });
+  scene.add(sun);
+  addEventListener('resize', resize);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  frameCamera();
+}
+
+// Board: grid in sim coordinates, shifted so the map's centre is the world origin.
+function buildBoard() {
+  if (board) scene.remove(board);
+  board = new THREE.Group();
+  const { w, h } = G;
+  board.position.set(-w / 2, 0, -h / 2);
+  scene.add(board);
+  // Grass tiles from a canvas checker.
+  const c = document.createElement('canvas'); c.width = w * 32; c.height = h * 32;
+  const x = c.getContext('2d');
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { x.fillStyle = (i + j) % 2 ? '#4f9b4a' : '#58a852'; x.fillRect(i * 32, j * 32, 32, 32); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const grass = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, h), [0, 0, new THREE.MeshStandardMaterial({ map: tex }), 0, 0, 0].map(m => m || new THREE.MeshStandardMaterial({ color: 0x6b4a2f })));
+  grass.position.set(w / 2, -0.2, h / 2); grass.receiveShadow = true; board.add(grass);
+  groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  // Outer ground and decorations.
+  const outer = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x2d4a33 }));
+  outer.rotation.x = -Math.PI / 2; outer.position.set(w / 2, -0.41, h / 2); outer.receiveShadow = true; board.add(outer);
+  const rnd = S.makeRng(hash(G.map));
+  const trunk = new THREE.MeshStandardMaterial({ color: 0x6b4a2f }), leaf = [0x2f7d46, 0x3b8f4f, 0x5aa35a, 0x2a6b3c].map(c2 => new THREE.MeshStandardMaterial({ color: c2, flatShading: true }));
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.max(w, h) * 0.62 + rnd() * 10;
+    const tx = w / 2 + Math.cos(a) * r * (w / Math.max(w, h) + 0.15), tz = h / 2 + Math.sin(a) * r * (h / Math.max(w, h) + 0.25);
+    if (tx > -1.5 && tx < w + 1.5 && tz > -1.5 && tz < h + 1.5) continue;
+    const t = new THREE.Group(), s = 0.7 + rnd() * 0.9;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6), trunk); tr.position.y = 0.3 - 0.4;
+    const lf = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.6, 7), leaf[i % 4]); lf.position.y = 1.3 - 0.4; lf.castShadow = true;
+    t.add(tr, lf); t.scale.setScalar(s); t.position.set(tx, 0, tz); board.add(t);
+  }
+  // Path tiles.
+  const sand = new THREE.MeshStandardMaterial({ color: 0xd9b97a }), edge = new THREE.MeshStandardMaterial({ color: 0xb8955c });
+  const tile = new THREE.BoxGeometry(1, 0.1, 1);
+  for (const k of G.path.cells) {
+    const [cx, cz] = k.split(',').map(Number);
+    const m = new THREE.Mesh(tile, (cx + cz) % 2 ? sand : edge);
+    m.position.set(cx + 0.5, 0.01, cz + 0.5); m.receiveShadow = true; board.add(m);
+  }
+  // Burrow at the start, den at the end.
+  const s0 = G.path.segs[0], sN = G.path.segs[G.path.segs.length - 1];
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x1b0f22 }));
+  hole.position.set(s0.ax, 0.03, s0.az); board.add(hole);
+  const mound = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.16, 8, 24), new THREE.MeshStandardMaterial({ color: 0x5a3b2a, flatShading: true }));
+  mound.rotation.x = Math.PI / 2; mound.position.set(s0.ax, 0.08, s0.az); board.add(mound);
+  const den = new THREE.Group();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.2), new THREE.MeshStandardMaterial({ color: 0xffe1b0 }));
+  wall.position.y = 0.45; wall.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.8, 4), new THREE.MeshStandardMaterial({ color: 0xff6b7a, flatShading: true }));
+  roof.position.y = 1.3; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x4a2c1d }));
+  door.position.set(0, 0.02, -0.61); door.rotation.y = Math.PI;
+  const paw = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xffa000, emissiveIntensity: .4 }));
+  paw.position.set(0, 0.62, -0.61); paw.rotation.y = Math.PI;
+  den.add(wall, roof, door, paw);
+  den.position.set(sN.bx + 0.2, 0, sN.bz); den.rotation.y = Math.atan2(sN.ax - sN.bx, sN.az - sN.bz) + Math.PI;
+  board.add(den);
+  frameCamera();
+}
+// Fit the whole board on screen. Tall (phone) screens look along the board's long side.
+function frameCamera() {
+  if (!G || !camera) return;
+  const aspect = innerWidth / innerHeight, tall = aspect < 0.9, polar = 0.72;
+  const across = (tall ? G.h : G.w) + 1.5, deep = (tall ? G.w : G.h) + 1.5;
+  const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * aspect);
+  const dist = Math.max((across / 2) / Math.tan(hf), (deep * Math.cos(polar) * 0.62) / Math.tan(vf)) * 1.04;
+  const dir = tall ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+  controls.target.set(0, 0, 0);
+  camera.position.copy(dir.multiplyScalar(Math.sin(polar) * dist)).setY(Math.cos(polar) * dist);
+  controls.maxDistance = dist * 1.6; controls.update();
+}
+
+// ---------- towers ----------
+const pedGeo = new THREE.CylinderGeometry(0.42, 0.46, 0.14, 24);
+const ringGeo = new THREE.TorusGeometry(0.44, 0.035, 8, 32);
+function rangeRing(r, color = 0xffffff) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.05, r, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.06;
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08, depthWrite: false }));
+  fill.rotation.x = -Math.PI / 2; fill.position.y = 0.055;
+  const g = new THREE.Group(); g.add(m, fill); return g;
+}
+function sizeHeight(spec, pet) {
+  let h = pet?.kind === 'kaiju' ? 1.7 : 1.3;
+  h *= { Huge: 1.2, Tiny: 0.75, Titanic: 1.45, Mini: 0.6 }[spec.size] || 1;
+  return h;
+}
+function fitModel(src, height, maxW) {
+  const m = src.clone(true);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+  let s = height / (size.y || 1);
+  if (Math.max(size.x, size.z) * s > maxW) s = maxW / Math.max(size.x, size.z);
+  m.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3());
+  m.position.set(-c.x, -b2.min.y, -c.z);
+  const wrap = new THREE.Group(); wrap.add(m); return wrap;
+}
+function standee(petId, height) {
+  const g = new THREE.Group();
+  const tex = texLoader.load(thumb(petId)); tex.colorSpace = THREE.SRGBColorSpace;
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+  card.position.y = height / 2 + 0.05; card.castShadow = true;
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a3366 }));
+  g.add(card, stand); g.userData.billboard = true; return g;
+}
+function makeTowerVisual(spec, forGhost = false) {
+  const pet = BYID[spec.pet];
+  const root = new THREE.Group();
+  const kc = KIND_COLOR[pet?.kind] ?? 0x4dc3ff;
+  const ped = new THREE.Mesh(pedGeo, new THREE.MeshStandardMaterial({ color: 0x2c2552, roughness: .6, transparent: forGhost, opacity: forGhost ? .6 : 1 }));
+  ped.position.y = 0.07; ped.receiveShadow = true; ped.castShadow = !forGhost;
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ color: kc, emissive: kc, emissiveIntensity: .6 }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.14;
+  root.add(ped, ring);
+  if (spec.finish && S.FINISHES[spec.finish]) {
+    const fc = S.FINISHES[spec.finish].color;
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 32), new THREE.MeshBasicMaterial({ color: fc }));
+    glow.rotation.x = Math.PI / 2; glow.position.y = 0.16; root.add(glow);
+    root.userData.glow = glow;
+  }
+  const body = new THREE.Group(); body.position.y = 0.14; root.add(body);
+  root.userData.body = body;
+  const h = sizeHeight(spec, pet);
+  if (MODELS.has(spec.pet)) {
+    loadModel(spec.pet).then(src => {
+      const v = src ? fitModel(src, h, 1.15 * (h / 1.0)) : standee(spec.pet, h);
+      if (forGhost) v.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; } });
+      body.add(v); if (v.userData.billboard) root.userData.billboard = v;
+    });
+  } else {
+    const v = standee(spec.pet, h * 0.95); body.add(v); root.userData.billboard = v;
+  }
+  return root;
+}
+
+// ---------- pests ----------
+const PEST_LOOK = {
+  grub:    { color: 0x8fd14f, body: [0.32, 0.26, 0.42] },
+  skitter: { color: 0xff6b4a, body: [0.2, 0.17, 0.24], legs: 1 },
+  beetle:  { color: 0x3b3f8f, body: [0.36, 0.3, 0.4], shell: 0x262a66 },
+  ghost:   { color: 0xe8e4ff, body: [0.28, 0.26, 0.3], wings: 0xffffff, ghost: 1 },
+  glow:    { color: 0xffe14a, body: [0.3, 0.26, 0.46], emissive: 1 },
+  mom:     { color: 0xc04bd6, body: [0.5, 0.42, 0.56], legs: 1 },
+  gremlin: { color: 0x5be0c0, body: [0.26, 0.24, 0.28], wings: 0x2e8c78, ears: 1 },
+  boss:    { color: 0x4a2a7a, body: [0.9, 0.8, 0.95], ears: 1, emissive: 0 },
+};
+const sphere = new THREE.SphereGeometry(1, 20, 14);
+const eyeW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3 }), eyeB = new THREE.MeshStandardMaterial({ color: 0x111111 });
+const pestMats = {};
+function pestMat(type) {
+  if (!pestMats[type]) {
+    const L = PEST_LOOK[type];
+    pestMats[type] = new THREE.MeshStandardMaterial({ color: L.color, roughness: .55, emissive: L.emissive ? L.color : 0x000000, emissiveIntensity: L.emissive ? .55 : 0,
+      transparent: !!L.ghost, opacity: L.ghost ? .55 : 1 });
+  }
+  return pestMats[type];
+}
+function makePest(e) {
+  const L = PEST_LOOK[e.type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const [rx, ry, rz] = L.body;
+  const b = new THREE.Mesh(sphere, pestMat(e.type)); b.scale.set(rx, ry, rz); b.position.y = ry; b.castShadow = true; body.add(b);
+  if (L.shell) { const sh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: L.shell, roughness: .25, metalness: .3 })); sh.scale.set(rx * 1.08, ry * 0.8, rz * 1.02); sh.position.set(0, ry * 1.25, -rz * 0.12); body.add(sh); }
+  for (const s of [-1, 1]) {
+    const ew = new THREE.Mesh(sphere, eyeW); ew.scale.setScalar(rx * 0.32); ew.position.set(s * rx * 0.38, ry * 1.35, rz * 0.72); body.add(ew);
+    const eb = new THREE.Mesh(sphere, eyeB); eb.scale.setScalar(rx * 0.16); eb.position.set(s * rx * 0.38, ry * 1.37, rz * 0.72 + rx * 0.22); body.add(eb);
+    if (L.legs) for (const z of [-0.5, 0, 0.5]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, rx * 0.9), eyeB); lg.rotation.z = s * 1.1; lg.position.set(s * rx * 0.95, ry * 0.4, z * rz); body.add(lg); }
+    if (L.wings) { const w = new THREE.Mesh(new THREE.CircleGeometry(rx * 0.95, 16), new THREE.MeshStandardMaterial({ color: L.wings, transparent: true, opacity: .55, side: THREE.DoubleSide })); w.position.set(s * rx * 0.95, ry * 1.45, -rz * 0.2); w.rotation.set(0, s * 0.4, s * 0.5); body.add(w); g.userData.wings = (g.userData.wings || []).concat(w); }
+    if (L.ears) { const ear = new THREE.Mesh(new THREE.ConeGeometry(rx * 0.22, rx * 0.6, 6), pestMat(e.type)); ear.position.set(s * rx * 0.55, ry * 1.95, 0); ear.rotation.z = -s * 0.4; body.add(ear); }
+  }
+  if (e.type === 'boss') {
+    g.userData.bossCode = body;
+    if (bossPetId) loadModel(bossPetId).then(src => {
+      if (!src || !g.parent) return;
+      const v = fitModel(src, 2.2, 2.4);
+      v.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(0x9a70ff)); o.material.emissive = new THREE.Color(0x3a0a6a); o.material.emissiveIntensity = .6; } });
+      body.clear(); body.add(v);
+    });
+    const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0x9b5cff, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false }));
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05; g.add(aura); g.userData.aura = aura;
+  }
+  // Health bar (billboard).
+  const hb = new THREE.Group();
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.08), new THREE.MeshBasicMaterial({ color: 0x1b1530, depthTest: false }));
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.06), new THREE.MeshBasicMaterial({ color: e.type === 'boss' ? 0xc49bff : 0x5fe39a, depthTest: false }));
+  fg.position.z = 0.001; bg.renderOrder = 5; fg.renderOrder = 6; hb.add(bg, fg);
+  hb.position.y = (e.type === 'boss' ? 2.6 : ry * 2 + 0.35); hb.scale.setScalar(e.type === 'boss' ? 2.2 : 1); hb.visible = false;
+  g.add(hb); g.userData.hb = hb; g.userData.fg = fg;
+  g.userData.phase = (e.id * 1.7) % 6.28;
+  board.add(g);
+  return g;
+}
+
+// ---------- effects ----------
+const fxSphere = new THREE.SphereGeometry(0.07, 8, 6);
+const confettiGeo = new THREE.BoxGeometry(0.07, 0.07, 0.02);
+const CONF = [0xff6b7a, 0xffc93c, 0x4dc3ff, 0x5fe39a, 0xb57bff, 0xff7ad9];
+function addFx(o) { fx.push(o); board.add(o.mesh); }
+function shotFx(from, to, color) {
+  const m = new THREE.Mesh(fxSphere, new THREE.MeshBasicMaterial({ color }));
+  addFx({ mesh: m, t: 0, dur: 0.14, upd(f) { m.position.lerpVectors(from, to, f); m.position.y += Math.sin(f * Math.PI) * 0.25; } });
+}
+function ringFx(x, z, r, color, dur = 0.35) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
+  addFx({ mesh: m, t: 0, dur, upd(f) { m.scale.setScalar(Math.max(0.01, r * f)); m.material.opacity = 0.8 * (1 - f); } });
+}
+function zapFx(a, b) {
+  const geo = new THREE.BufferGeometry().setFromPoints([a, new THREE.Vector3((a.x + b.x) / 2 + .15, a.y + .2, (a.z + b.z) / 2 - .1), b]);
+  const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe14a }));
+  addFx({ mesh: m, t: 0, dur: 0.12, upd() {} });
+}
+function popFx(x, z, big) {
+  for (let i = 0; i < (big ? 60 : 14); i++) {
+    const m = new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: CONF[i % CONF.length], side: THREE.DoubleSide }));
+    const v = new THREE.Vector3((Math.random() - .5) * 2.4, 2 + Math.random() * 2.2, (Math.random() - .5) * 2.4).multiplyScalar(big ? 1.6 : 1);
+    m.position.set(x, 0.3, z);
+    const spin = new THREE.Vector3(Math.random() * 12, Math.random() * 12, 0);
+    addFx({ mesh: m, t: 0, dur: 0.9, last: 0, upd(f) {
+      const dt = (f - this.last) * this.dur; this.last = f;
+      v.y -= 9 * dt; m.position.addScaledVector(v, dt); if (m.position.y < 0.05) { m.position.y = 0.05; v.multiplyScalar(0.5); }
+      m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.material.transparent = true; m.material.opacity = 1 - Math.max(0, f - .6) / .4;
+    } });
+  }
+}
+const floatTxt = (text, x, z, color = '#ffc93c') => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 48;
+  const ctx = c.getContext('2d'); ctx.font = '32px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+  ctx.strokeText(text, 64, 36); ctx.fillStyle = color; ctx.fillText(text, 64, 36);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sp.scale.set(1, 0.38, 1); sp.position.set(x, 1, z); sp.renderOrder = 9;
+  addFx({ mesh: sp, t: 0, dur: 0.9, upd(f) { sp.position.y = 1 + f * 0.8; sp.material.opacity = 1 - f; } });
+};
+
+// ---------- game flow ----------
+function startGame() {
+  const loadout = setup.loadout.filter(s => s && BYID[s.pet]).map(s => ({ ...s, role: roleOf(BYID[s.pet]) }));
+  bossPetId = pickBossPet();
+  G = S.newGame({ map: setup.map, mode: setup.mode, seed: (Date.now() & 0x7fffffff), players: [{ id: ME, name: 'You', loadout }] });
+  specsUI = loadout;
+  $('setup').hidden = true; $('game').hidden = false; $('endbox').hidden = true;
+  if (!renderer) initThree();
+  resize();
+  for (const o of towerObjs.values()) o.removeFromParent();
+  towerObjs.clear(); enemyObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  buildBoard();
+  // Preload loadout models so placing is instant.
+  Promise.all(loadout.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [])).then(() => { $('loading').hidden = true; });
+  setTimeout(() => { $('loading').hidden = true; }, 8000);
+  $('loading').hidden = false;
+  drawHotbar(); drawHud(); drawPanel();
+  last = performance.now();
+  if (!looping) { looping = true; requestAnimationFrame(frame); }
+}
+
+function cmd(c) {
+  const ok = S.apply(G, { p: ME, ...c });
+  handleEvents(); drawHud(); drawHotbar(); drawPanel();
+  return ok;
+}
+
+function handleEvents() {
+  for (const ev of G.events) {
+    if (ev.e === 'place') {
+      const t = G.towers.find(x => x.id === ev.id); if (!t) continue;
+      const o = makeTowerVisual(t.spec); o.position.set(t.x, 0, t.z); o.userData.t = t; o.userData.hop = 0;
+      board.add(o); towerObjs.set(t.id, o); ringFx(t.x, t.z, 0.8, 0xffffff, 0.3);
+    } else if (ev.e === 'sell') {
+      const o = towerObjs.get(ev.id); if (o) { popFx(o.position.x, o.position.z, false); o.removeFromParent(); towerObjs.delete(ev.id); }
+      if (selected === ev.id) selected = null;
+    } else if (ev.e === 'upgrade') {
+      const o = towerObjs.get(ev.id); if (o) { ringFx(o.position.x, o.position.z, 1, 0xffc93c, 0.4); o.userData.lvl = (G.towers.find(x => x.id === ev.id) || {}).level; }
+    } else if (ev.e === 'shot') {
+      const o = towerObjs.get(ev.id); if (!o) continue;
+      o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
+      const spec = o.userData.t.spec;
+      const color = S.FINISHES[spec.finish]?.color ?? (KIND_COLOR[BYID[spec.pet]?.kind] || 0xffffff);
+      shotFx(new THREE.Vector3(o.position.x, 0.8, o.position.z), new THREE.Vector3(ev.x, 0.3, ev.z), color);
+      if (ev.splash) ringFx(ev.x, ev.z, ev.splash, color, 0.3);
+    } else if (ev.e === 'stomp' || ev.e === 'pulse') {
+      const o = towerObjs.get(ev.id); if (!o) continue;
+      o.userData.hop = 1;
+      ringFx(o.position.x, o.position.z, ev.r, ev.e === 'pulse' ? 0x9fe3ff : 0xffb36b, 0.4);
+    } else if (ev.e === 'burst') ringFx(ev.x, ev.z, 0.9, ev.color, 0.3);
+    else if (ev.e === 'zap') {
+      const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
+      if (a && b) zapFx(a.position.clone().setY(0.3), b.position.clone().setY(0.3));
+    } else if (ev.e === 'crit') {
+      const o = enemyObjs.get(ev.id); if (o) floatTxt('CRIT', o.position.x, o.position.z, '#3dff9a');
+    } else if (ev.e === 'pop') {
+      const o = enemyObjs.get(ev.id);
+      if (o) { popFx(o.position.x, o.position.z, ev.type === 'boss'); floatTxt('+' + S.PESTS[ev.type].cash, o.position.x, o.position.z); }
+    } else if (ev.e === 'leak') {
+      flashLives();
+    } else if (ev.e === 'wave') {
+      const boss = G.spawns.some(s => s.type === 'boss');
+      toast(`Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetId]?.name || 'Pest King'}` : '', boss);
+    } else if (ev.e === 'cleared') {
+      toast(`Wave ${ev.wave} cleared`, `+$${ev.bonus}`);
+    } else if (ev.e === 'won' || ev.e === 'lost') showEnd(ev.e);
+  }
+  G.events.length = 0;
+}
+
+let toastT;
+function toast(a, b = '', boss = false) {
+  const t = $('toast'); t.innerHTML = esc(a) + (b ? `<small>${esc(b)}</small>` : ''); t.className = 'toast show' + (boss ? ' boss' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function flashLives() { const b = $('h-lives'); b.animate([{ transform: 'scale(1.4)', color: '#fff' }, { transform: 'scale(1)' }], 300); }
+
+function drawHud() {
+  const p = G.players[0];
+  $('h-wave').textContent = `${G.wave}/${G.maxWaves}`;
+  $('h-lives').textContent = Math.max(0, Math.ceil(G.lives));
+  $('h-cash').textContent = '$' + Math.floor(p.cash);
+  $('speed').textContent = speed + 'x';
+  $('pause').textContent = paused ? '▶' : '⏸';
+  $('auto').classList.toggle('on', G.autoSkip);
+  const sb = $('startwave');
+  if (G.phase === 'ready') { sb.hidden = false; sb.textContent = 'Start wave 1'; $('nextin').textContent = 'Place some pets, then start'; }
+  else if (G.phase === 'between') { sb.hidden = false; sb.textContent = `Skip to wave ${G.wave + 1}`; $('nextin').textContent = `Next wave in ${Math.ceil(G.betweenT / S.TPS)}s`; }
+  else { sb.hidden = true; $('nextin').textContent = ''; }
+}
+
+function drawHotbar() {
+  const p = G.players[0];
+  $('hotbar').innerHTML = specsUI.map((s, i) => {
+    const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
+    const maxed = lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim;
+    return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span><span class="r">${S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
+  }).join('');
+}
+$('hotbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-hs]'); if (!b) return;
+  const i = +b.dataset.hs;
+  placing = placing === i ? -1 : i; selected = null;
+  setGhost(); drawHotbar(); drawPanel();
+});
+
+function setGhost() {
+  if (ghost) { ghost.removeFromParent(); ghost = null; }
+  if (placing < 0) return;
+  const spec = specsUI[placing];
+  ghost = makeTowerVisual(spec, true);
+  const ring = rangeRing(S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
+  ghost.visible = false; board.add(ghost);
+}
+
+const fmt = n => n >= 100 ? Math.round(n) : n >= 10 ? n.toFixed(0) : n.toFixed(1);
+function drawPanel() {
+  const el = $('tpanel');
+  const t = selected && G.towers.find(x => x.id === selected);
+  if (!t) { el.hidden = true; return; }
+  const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
+  const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
+  const pet = BYID[t.spec.pet], mine = t.p === ME, cash = G.players.find(p => p.id === ME).cash;
+  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+    S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
+    t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
+  const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
+  el.innerHTML = `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
+    <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
+    <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
+    <div class="fx">${fx2.map(esc).join(' · ')}</div>
+    ${S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
+    ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : '<div class="owner">Teammate\'s pet</div>'}`;
+  el.hidden = false;
+}
+$('tpanel').addEventListener('click', e => {
+  if (!selected) return;
+  if (e.target.closest('[data-up]')) cmd({ t: 'upgrade', id: selected });
+  else if (e.target.closest('[data-sell]')) cmd({ t: 'sell', id: selected });
+  else { const m = e.target.closest('[data-tm]'); if (m) cmd({ t: 'target', id: selected, mode: m.dataset.tm }); }
+});
+let selRing = null;
+function updateSelRing() {
+  if (selRing) { selRing.removeFromParent(); selRing = null; }
+  const t = selected && G.towers.find(x => x.id === selected); if (!t) return;
+  selRing = rangeRing(S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
+}
+
+$('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });
+$('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; drawHud(); };
+$('pause').onclick = () => { paused = !paused; drawHud(); };
+$('auto').onclick = () => cmd({ t: 'auto', on: !G.autoSkip });
+$('exit').onclick = () => { if (G.phase === 'won' || G.phase === 'lost' || confirm('Leave this game?')) leave(); };
+function leave() { G = null; $('game').hidden = true; $('setup').hidden = false; renderSetup(); }
+
+function showEnd(kind) {
+  const won = kind === 'won', p = G.players[0], md = S.MODES[G.mode];
+  const REW = { easy: '120 coins', normal: '300 coins or a Rare egg', hard: '600 coins + an Epic egg', nightmare: 'Legendary egg + Kaiju egg chance' };
+  const survived = won ? G.wave : G.wave - 1;
+  $('endbox').innerHTML = `<div class="endcard ${kind}"><h2>${won ? 'Victory!' : 'Den overrun'}</h2>
+    <p>${md.name} · ${esc(S.MAPS[G.map].name)} · ${won ? `all ${G.maxWaves} waves` : `survived ${survived} of ${G.maxWaves} waves`}</p>
+    <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>
+    <div class="rw">${won ? `Reward: <b>${REW[G.mode]}</b>` : `Reward: <b>${survived * 5} coins</b> for waves survived`}<small>Prototype: rewards and entry fees aren't real yet</small></div>
+    <div class="row"><button class="go small" id="again">Play again</button></div>
+    <button class="alt" id="toSetup">Change loadout</button></div>`;
+  $('endbox').hidden = false;
+  $('again').onclick = startGame; $('toSetup').onclick = leave;
+}
+
+// ---------- input: placing and selecting ----------
+const ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+function cellAt(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  if (!raycaster.ray.intersectPlane(groundPlane, hit)) return null;
+  const x = hit.x - board.position.x, z = hit.z - board.position.z;
+  return [Math.floor(x), Math.floor(z)];
+}
+let downAt = null;
+$('cv').addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+$('cv').addEventListener('pointermove', e => {
+  if (!G || placing < 0 || !ghost) return;
+  const c = cellAt(e); hoverCell = c;
+  if (!c) { ghost.visible = false; return; }
+  ghost.visible = true; ghost.position.set(c[0] + 0.5, 0, c[1] + 0.5);
+  const ok = S.canPlace(G, c[0], c[1]) && G.players.find(p => p.id === ME).cash >= S.towerStats(specsUI[placing], 0).cost;
+  ghost.userData.ring.children.forEach(m => m.material.color.set(ok ? 0xffffff : 0xff4d5e));
+});
+$('cv').addEventListener('pointerup', e => {
+  if (!G || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) { downAt = null; return; }
+  downAt = null;
+  const c = cellAt(e); if (!c) return;
+  if (placing >= 0) {
+    if (cmd({ t: 'place', slot: placing, cx: c[0], cz: c[1] })) { placing = -1; setGhost(); drawHotbar(); }
+    else if (ghost) { ghost.visible = true; ghost.position.set(c[0] + 0.5, 0, c[1] + 0.5); }
+    return;
+  }
+  const t = G.towers.find(x => x.cx === c[0] && x.cz === c[1]);
+  selected = t ? t.id : null; drawPanel(); updateSelRing();
+});
+addEventListener('keydown', e => {
+  if (!G) return;
+  if (e.key === 'Escape') { placing = -1; selected = null; setGhost(); drawHotbar(); drawPanel(); updateSelRing(); }
+  const n = +e.key; if (n >= 1 && n <= 5 && specsUI[n - 1]) { placing = placing === n - 1 ? -1 : n - 1; setGhost(); drawHotbar(); }
+  if (e.key === ' ') { e.preventDefault(); if (G.phase === 'ready' || G.phase === 'between') $('startwave').click(); }
+  if ((e.key === 'u' || e.key === 'e') && selected) cmd({ t: 'upgrade', id: selected });
+});
+
+// ---------- frame loop ----------
+let hudTick = 0, looping = false;
+function frame(now) {
+  if (!G) { looping = false; return; }
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused && G.phase !== 'won' && G.phase !== 'lost') {
+    acc += dt * speed;
+    let n = 0;
+    while (acc >= 1 / S.TPS && n < 12) { S.step(G); acc -= 1 / S.TPS; n++; }
+    if (n) handleEvents();
+    if ((hudTick += n) >= 6) { hudTick = 0; drawHud(); drawHotbar(); if (selected) drawPanel(); }
+    if (selected && !G.towers.some(t => t.id === selected)) { selected = null; drawPanel(); updateSelRing(); }
+  }
+  const alpha = Math.min(1, acc * S.TPS), time = now / 1000;
+  // Pests.
+  const alive = new Set();
+  for (const e of G.enemies) {
+    alive.add(e.id);
+    let o = enemyObjs.get(e.id);
+    if (!o) { o = makePest(e); enemyObjs.set(e.id, o); }
+    const d = e.pd + (e.d - e.pd) * alpha;
+    const [x, z, hd] = S.posAt(G.path, d);
+    const fly = e.flying ? 1.1 + Math.sin(time * 4 + o.userData.phase) * 0.12 : 0;
+    o.position.set(x, fly, z); o.rotation.y = hd;
+    const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
+    const ph = time * sp * 9 + o.userData.phase;
+    body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.07;
+    body.scale.set(1 + Math.sin(ph * 2) * 0.04, 1 - Math.sin(ph * 2) * 0.05, 1);
+    if (o.userData.wings) o.userData.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.5 + Math.sin(time * 22) * 0.45); });
+    if (o.userData.aura) o.userData.aura.rotation.z = time;
+    const hb = o.userData.hb;
+    hb.visible = e.hp < e.max || e.type === 'boss';
+    if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
+    // Frozen pests turn icy; slowed ones tint blue.
+    const tint = e.frozeT > 0 ? 0x9fe3ff : null;
+    if (o.userData.tint !== tint) { o.userData.tint = tint; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } m.material.emissive.set(tint ?? (PEST_LOOK[e.type].emissive ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (PEST_LOOK[e.type].emissive ? .55 : 0); } }); }
+  }
+  for (const [id, o] of enemyObjs) if (!alive.has(id)) { o.removeFromParent(); enemyObjs.delete(id); }
+  // Towers: hop on attack, turn to face the target, standees face the camera.
+  for (const o of towerObjs.values()) {
+    const u = o.userData;
+    if (u.hop > 0) u.hop = Math.max(0, u.hop - dt * 5);
+    const k = Math.sin((1 - u.hop) * Math.PI) * (u.hop > 0 ? 1 : 0);
+    u.body.position.y = 0.14 + k * 0.14;
+    u.body.scale.set(1 + k * 0.06, 1 - k * 0.04, 1 + k * 0.06);
+    if (u.face != null) { let d = u.face - u.body.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.body.rotation.y += d * Math.min(1, dt * 12); }
+    if (u.billboard) u.billboard.rotation.y = Math.atan2(camera.position.x - o.position.x - board.position.x, camera.position.z - o.position.z - board.position.z) - u.body.rotation.y;
+    if (u.glow) u.glow.material.color.setHSL(...hslPulse(u.t.spec.finish, time));
+  }
+  if (ghost?.userData.billboard) ghost.userData.billboard.rotation.y = Math.atan2(camera.position.x - ghost.position.x - board.position.x, camera.position.z - ghost.position.z - board.position.z);
+  // Effects.
+  fx = fx.filter(f => { f.t += dt; const k = Math.min(1, f.t / f.dur); f.upd(k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true; });
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+const _c = new THREE.Color(), _h = {};
+function hslPulse(finish, t) {
+  if (finish === 'Rainbow') return [(t * 0.3) % 1, 1, 0.6];
+  _c.set(S.FINISHES[finish]?.color ?? 0xffffff).getHSL(_h);
+  return [_h.h, _h.s, _h.l * (0.75 + 0.25 * Math.sin(t * 4))];
+}
+
+window.__siege = () => G;   // for debugging in the console
+window.__siegeR = () => ({ renderer, scene, camera });
+
+// ---------- boot ----------
+(async () => {
+  await loadData();
+  if (!setup.loadout.length || !setup.loadout.some(s => s && BYID[s?.pet])) { setup.loadout = defaultLoadout(); save(); }
+  renderSetup();
+  $('play').onclick = startGame;
+})();
