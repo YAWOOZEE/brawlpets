@@ -395,7 +395,7 @@ const PEST_LOOK = {
 const PEST_GLB = { grub: 0.62, skitter: 0.5, beetle: 0.7, ghost: 0.66, glow: 0.72, mom: 1.0, gremlin: 0.8 };
 const pestGlb = {};   // type -> { scene, clip } once loaded, null if missing
 function loadPests() {
-  return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=2`,
+  return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=3`,
     g => { pestGlb[t] = { scene: g.scene, clip: g.animations[0] || null }; res(); }, undefined, () => { pestGlb[t] = null; res(); }))));
 }
 function glbPest(type) {

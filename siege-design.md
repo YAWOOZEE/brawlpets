@@ -54,6 +54,6 @@ Test only against the local fake Firebase until rules are approved.
 ## Pest models
 - The 7 pests are Meshy models made from art in engine/pest_art/ by engine/siege_pests.py (12k triangles each). Files: docs/siege/pests/<type>.glb.
 - dog_run (Meshy action 1106) was added by engine/siege_pests_rig2.py, using v2 rigging as a four-legged animal ("quadruped"). Meshy's rigging check calls most of these bugs "other", but rigging the GLB file directly still works after a few tries with different height_meters (0.6, 0.3). v1 rigging never gave a usable skeleton.
-- dog_run: Grub, Beetle, Ghostmoth, Glowworm, Swarm Mom, Gremlin. The Skitter failed 4 rigs, so it keeps a still model that the game hops and wiggles.
+- dog_run: all 7. The Skitter failed 4 API rigs, so it was rigged by hand on meshy.ai (leg markers placed manually), exported as FBX and converted to GLB in the browser (three.js FBXLoader -> GLTFExporter).
 - Credits: 245 (models + v1 rigs) + 105 (checks, v2 rigs, animations) = 350.
 - The game plays the run clip faster for faster pests and stops it when frozen. If a file is missing it falls back to the code-built pest. The Boss is still a corrupted rival pet.
