@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=3';
+import * as S from './sim.js?v=4';
+import { THEMES } from './themes.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -80,7 +81,7 @@ function defaultLoadout() {
 
 function renderSetup() {
   $('maps').innerHTML = Object.entries(S.MAPS).map(([k, m]) =>
-    `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}"><b>${esc(m.name)}</b><span>${k === 'zigzag' ? 'Winding path, lots of corners' : 'One long straight lane'}</span></button>`).join('');
+    `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}"><b>${esc(m.name)}</b><span>${esc(m.blurb || '')}</span></button>`).join('');
   $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
     `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}"><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives</span></button>`).join('');
   $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
@@ -171,7 +172,7 @@ function loadModel(id) {
 }
 const texLoader = new THREE.TextureLoader();
 
-let renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
+let hemiLight, sunLight, renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
 let G = null, speed = 1, paused = false, acc = 0, last = 0;
 let towerObjs = new Map(), enemyObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
 let bossPetId = null, specsUI = [];
@@ -189,8 +190,8 @@ function initThree() {
   controls = new OrbitControls(camera, cv);
   controls.enableDamping = true; controls.minDistance = 7; controls.maxDistance = 32;
   controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.15; controls.screenSpacePanning = false;
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x3a2a55, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x3a2a55, 1.4); scene.add(hemiLight);
+  const sun = sunLight = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(-8, 16, 10); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 });
@@ -204,59 +205,59 @@ function resize() {
 }
 
 // Board: grid in sim coordinates, shifted so the map's centre is the world origin.
+let ambientUpd = null, spinners = [];
 function buildBoard() {
   if (board) scene.remove(board);
   board = new THREE.Group();
-  const { w, h } = G;
+  const { w, h } = G, MAP = S.MAPS[G.map], T = THEMES[MAP.theme] || THEMES.meadow;
   board.position.set(-w / 2, 0, -h / 2);
   scene.add(board);
-  // Grass tiles from a canvas checker.
-  const c = document.createElement('canvas'); c.width = w * 32; c.height = h * 32;
-  const x = c.getContext('2d');
-  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { x.fillStyle = (i + j) % 2 ? '#4f9b4a' : '#58a852'; x.fillRect(i * 32, j * 32, 32, 32); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
-  const grass = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, h), [0, 0, new THREE.MeshStandardMaterial({ map: tex }), 0, 0, 0].map(m => m || new THREE.MeshStandardMaterial({ color: 0x6b4a2f })));
-  grass.position.set(w / 2, -0.2, h / 2); grass.receiveShadow = true; board.add(grass);
+  // Sky and light.
+  scene.background = new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.sky, T.fogNear, T.fogFar);
+  hemiLight.color.set(T.hemi[0]); hemiLight.groundColor.set(T.hemi[1]); hemiLight.intensity = T.hemi[2];
+  sunLight.color.set(T.sun[0]); sunLight.intensity = T.sun[1];
+  // Ground block: themed top, plain sides.
+  const top = new THREE.MeshStandardMaterial({ map: T.ground(w, h) }), side = new THREE.MeshStandardMaterial({ color: T.side });
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, h), [side, side, top, side, side, side]);
+  ground.position.set(w / 2, -0.2, h / 2); ground.receiveShadow = true; board.add(ground);
   groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  // Outer ground and decorations.
-  const outer = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x2d4a33 }));
-  outer.rotation.x = -Math.PI / 2; outer.position.set(w / 2, -0.41, h / 2); outer.receiveShadow = true; board.add(outer);
+  if (T.outer != null) {
+    const outer = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshStandardMaterial({ color: T.outer }));
+    outer.rotation.x = -Math.PI / 2; outer.position.set(w / 2, -0.41, h / 2); outer.receiveShadow = true; board.add(outer);
+  }
+  ambientUpd = T.ambient ? T.ambient(board, w, h) : null;
+  // Scenery around the board (kept off the board and, on islands, on the beach).
   const rnd = S.makeRng(hash(G.map));
-  const trunk = new THREE.MeshStandardMaterial({ color: 0x6b4a2f }), leaf = [0x2f7d46, 0x3b8f4f, 0x5aa35a, 0x2a6b3c].map(c2 => new THREE.MeshStandardMaterial({ color: c2, flatShading: true }));
-  for (let i = 0; i < 70; i++) {
-    const a = rnd() * Math.PI * 2, r = Math.max(w, h) * 0.62 + rnd() * 10;
-    const tx = w / 2 + Math.cos(a) * r * (w / Math.max(w, h) + 0.15), tz = h / 2 + Math.sin(a) * r * (h / Math.max(w, h) + 0.25);
-    if (tx > -1.5 && tx < w + 1.5 && tz > -1.5 && tz < h + 1.5) continue;
-    const t = new THREE.Group(), s = 0.7 + rnd() * 0.9;
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6), trunk); tr.position.y = 0.3 - 0.4;
-    const lf = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.6, 7), leaf[i % 4]); lf.position.y = 1.3 - 0.4; lf.castShadow = true;
-    t.add(tr, lf); t.scale.setScalar(s); t.position.set(tx, 0, tz); board.add(t);
+  spinners = [];
+  let placed = 0;
+  for (let i = 0; placed < (T.decorCount || 60) && i < 600; i++) {
+    let tx, tz;
+    if (T.decorMaxR) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); tx = w / 2 + Math.cos(a) * r * (w / 2 + T.decorMaxR - 0.8); tz = h / 2 + Math.sin(a) * r * (h / 2 + T.decorMaxR - 0.8); }
+    else { const a = rnd() * Math.PI * 2, r = Math.max(w, h) * 0.62 + rnd() * 10; tx = w / 2 + Math.cos(a) * r * (w / Math.max(w, h) + 0.15); tz = h / 2 + Math.sin(a) * r * (h / Math.max(w, h) + 0.25); }
+    if (tx > -1.4 && tx < w + 1.4 && tz > -1.4 && tz < h + 1.4) continue;
+    if (T.decorMaxR && (tz > h + 0.6 || tx > w + 0.6)) continue;   // keep the camera side of small islands clear
+    const d = T.decor(rnd, placed++); if (!d) continue;
+    d.position.set(tx, T.decorMaxR ? -0.22 : 0, tz); board.add(d);
+    if (d.userData.spin) spinners.push(d);
   }
   // Path tiles.
-  const sand = new THREE.MeshStandardMaterial({ color: 0xd9b97a }), edge = new THREE.MeshStandardMaterial({ color: 0xb8955c });
-  const tile = new THREE.BoxGeometry(1, 0.1, 1);
-  for (const k of G.path.cells) {
+  const tile = new THREE.BoxGeometry(1, 0.1, 1), pathMat = T.path();
+  for (const k of G.cells) {
     const [cx, cz] = k.split(',').map(Number);
-    const m = new THREE.Mesh(tile, (cx + cz) % 2 ? sand : edge);
+    const m = new THREE.Mesh(tile, pathMat(cx, cz));
     m.position.set(cx + 0.5, 0.01, cz + 0.5); m.receiveShadow = true; board.add(m);
   }
-  // Burrow at the start, den at the end.
-  const s0 = G.path.segs[0], sN = G.path.segs[G.path.segs.length - 1];
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x1b0f22 }));
-  hole.position.set(s0.ax, 0.03, s0.az); board.add(hole);
-  const mound = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.16, 8, 24), new THREE.MeshStandardMaterial({ color: 0x5a3b2a, flatShading: true }));
-  mound.rotation.x = Math.PI / 2; mound.position.set(s0.ax, 0.08, s0.az); board.add(mound);
-  const den = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.2), new THREE.MeshStandardMaterial({ color: 0xffe1b0 }));
-  wall.position.y = 0.45; wall.castShadow = true;
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.8, 4), new THREE.MeshStandardMaterial({ color: 0xff6b7a, flatShading: true }));
-  roof.position.y = 1.3; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
-  const door = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x4a2c1d }));
-  door.position.set(0, 0.02, -0.61); door.rotation.y = Math.PI;
-  const paw = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xffa000, emissiveIntensity: .4 }));
-  paw.position.set(0, 0.62, -0.61); paw.rotation.y = Math.PI;
-  den.add(wall, roof, door, paw);
-  den.position.set(sN.bx + 0.2, 0, sN.bz); den.rotation.y = Math.atan2(sN.ax - sN.bx, sN.az - sN.bz) + Math.PI;
+  // A burrow at the start of every lane, the den at the end.
+  const starts = new Set();
+  for (const p of G.paths) {
+    const s0 = p.segs[0], key = s0.ax + ',' + s0.az; if (starts.has(key)) continue; starts.add(key);
+    const b = T.burrow(); b.position.set(s0.ax, 0, s0.az); board.add(b);
+  }
+  const sN = G.paths[0].segs[G.paths[0].segs.length - 1];
+  const den = T.den();
+  const inside = sN.bx > 0 && sN.bx < w && sN.bz > 0 && sN.bz < h;
+  den.position.set(sN.bx + (inside ? 0 : 0.2), 0, sN.bz); den.rotation.y = Math.atan2(sN.ax - sN.bx, sN.az - sN.bz) + Math.PI;
+  if (inside) den.position.add(new THREE.Vector3(sN.bx - sN.ax, 0, sN.bz - sN.az).normalize().multiplyScalar(0.3));
   board.add(den);
   frameCamera();
 }
@@ -264,13 +265,14 @@ function buildBoard() {
 function frameCamera() {
   if (!G || !camera) return;
   const aspect = innerWidth / innerHeight, tall = aspect < 0.9, polar = 0.72;
-  const across = (tall ? G.h : G.w) + 1.5, deep = (tall ? G.w : G.h) + 1.5;
+  const across = tall ? G.h + 1.2 : G.w + 3, deep = (tall ? G.w : G.h) + 2;
   const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * aspect);
   const dist = Math.max((across / 2) / Math.tan(hf), (deep * Math.cos(polar) * 0.62) / Math.tan(vf)) * 1.04;
   const dir = tall ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
   controls.target.set(0, 0, 0);
   camera.position.copy(dir.multiplyScalar(Math.sin(polar) * dist)).setY(Math.cos(polar) * dist);
   controls.maxDistance = dist * 1.6; controls.update();
+  if (scene.fog) { const T = THEMES[S.MAPS[G.map].theme] || THEMES.meadow; scene.fog.near = Math.max(T.fogNear, dist * 1.15); scene.fog.far = Math.max(T.fogFar, dist * 2.4); }
 }
 
 // ---------- towers ----------
@@ -665,7 +667,7 @@ function frame(now) {
     let o = enemyObjs.get(e.id);
     if (!o) { o = makePest(e); enemyObjs.set(e.id, o); }
     const d = e.pd + (e.d - e.pd) * alpha;
-    const [x, z, hd] = S.posAt(G.path, d);
+    const [x, z, hd] = S.posAt(G.paths[e.lane || 0], d);
     const fly = e.flying ? 1.1 + Math.sin(time * 4 + o.userData.phase) * 0.12 : 0;
     o.position.set(x, fly, z); o.rotation.y = hd;
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
@@ -694,6 +696,8 @@ function frame(now) {
     if (u.glow) u.glow.material.color.setHSL(...hslPulse(u.t.spec.finish, time));
   }
   if (ghost?.userData.billboard) ghost.userData.billboard.rotation.y = Math.atan2(camera.position.x - ghost.position.x - board.position.x, camera.position.z - ghost.position.z - board.position.z);
+  if (ambientUpd) ambientUpd(dt, time);
+  for (const sp of spinners) sp.rotation.y += sp.userData.spin * dt;
   // Effects.
   fx = fx.filter(f => { f.t += dt; const k = Math.min(1, f.t / f.dur); f.upd(k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true; });
   controls.update();

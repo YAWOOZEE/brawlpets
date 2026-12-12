@@ -17,14 +17,29 @@ export function makeRng(seed) {
 
 // ---------- maps ----------
 // Grid cells; waypoints are cell coordinates the path runs through (centre of each cell).
+// A map has one or more lanes; pests take turns between lanes. hp evens out difficulty
+// between maps (from bot runs), so one map isn't a free win.
 export const MAPS = {
   zigzag: {
-    name: 'Zigzag Meadow', w: 20, h: 12,
-    points: [[-1, 2], [15, 2], [15, 6], [4, 6], [4, 9], [20, 9]],
+    name: 'Zigzag Meadow', theme: 'meadow', blurb: 'Winding path, lots of corners', w: 20, h: 12, hp: 1,
+    lanes: [[[-1, 2], [15, 2], [15, 6], [4, 6], [4, 9], [20, 9]]],
   },
   straight: {
-    name: 'Straight Shot', w: 20, h: 9,
-    points: [[-1, 4], [20, 4]],
+    name: 'Straight Shot', theme: 'meadow', blurb: 'One long straight lane', w: 20, h: 9, hp: 0.65,
+    lanes: [[[-1, 4], [20, 4]]],
+  },
+  candy: {
+    name: 'Sugar Spiral', theme: 'candy', blurb: 'Spirals in to the gingerbread house in the middle', w: 17, h: 15, hp: 1.1,
+    lanes: [[[-1, 1], [15, 1], [15, 13], [1, 13], [1, 4], [12, 4], [12, 10], [4, 10], [4, 7], [9, 7]]],
+  },
+  frost: {
+    name: 'Glacier Crossroads', theme: 'frost', blurb: 'The path crosses itself twice', w: 20, h: 12, hp: 1.3,
+    lanes: [[[-1, 3], [6, 3], [6, 9], [13, 9], [13, 2], [17, 2], [17, 6], [2, 6], [2, 11], [20, 11]]],
+  },
+  tides: {
+    name: 'Twin Tides', theme: 'tides', blurb: 'Two lanes merge into one. Made for duos', w: 20, h: 13, hp: 0.85,
+    lanes: [[[-1, 2], [7, 2], [7, 6], [12, 6], [12, 2], [16, 2], [16, 10], [20, 10]],
+            [[-1, 10], [7, 10], [7, 6], [12, 6], [12, 2], [16, 2], [16, 10], [20, 10]]],
   },
 };
 
@@ -35,8 +50,13 @@ export const MODES = {
   nightmare: { name: 'Nightmare', waves: 50, hp: 1.7, cash: 600, lives: 75 },
 };
 
-export function buildPath(map) {
-  const pts = map.points.map(([x, z]) => [x + 0.5, z + 0.5]);
+export function buildPaths(map) {
+  const paths = map.lanes.map(buildPath), cells = new Set();
+  for (const p of paths) for (const c of p.cells) cells.add(c);
+  return { paths, cells };
+}
+export function buildPath(points) {
+  const pts = points.map(([x, z]) => [x + 0.5, z + 0.5]);
   const segs = []; let total = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
@@ -165,7 +185,7 @@ export const DUO_HP = 2;
 export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
   const m = MAPS[map], md = MODES[mode];
   return {
-    map, mode, seed, tick: 0, rnd: makeRng(seed), path: buildPath(m), w: m.w, h: m.h,
+    map, mode, seed, tick: 0, rnd: makeRng(seed), ...buildPaths(m), spawned: 0, w: m.w, h: m.h, mapHp: m.hp || 1,
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
@@ -173,7 +193,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
   };
 }
 
-const cellFree = (g, cx, cz) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.path.cells.has(cx + ',' + cz) && !g.towers.some(t => t.cx === cx && t.cz === cz);
+const cellFree = (g, cx, cz) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.cells.has(cx + ',' + cz) && !g.towers.some(t => t.cx === cx && t.cz === cz);
 export const canPlace = cellFree;
 
 // Commands come in from the local UI (and, in co-op, from the other player).
@@ -218,11 +238,11 @@ function startWave(g) {
   g.events.push({ e: 'wave', wave: g.wave });
 }
 
-function spawn(g, type, d = 0) {
+function spawn(g, type, d = 0, lane = null) {
   const P = PESTS[type], s = hpScale(g.wave, g.mode) * (P.boss ? 1 + g.wave / 20 : 1);
-  const hp = Math.round(P.hp * s * (g.hpMul || 1));
+  const hp = Math.round(P.hp * s * (g.hpMul || 1) * (g.mapHp || 1));
   const e = { id: g.nextId++, type, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(g.wave / 12) : 0),
-    hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };
+    lane: lane ?? (g.spawned++ % g.paths.length), hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };
   g.enemies.push(e);
   return e;
 }
@@ -257,7 +277,7 @@ function kill(g, e, t) {
   if (t) { const p = g.players.find(x => x.id === t.p); if (p) p.kills++; }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
   if (P.child) for (let i = 0; i < P.child[1]; i++) {
-    const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i)); c.pd = c.d;
+    const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i), e.lane); c.pd = c.d;
   }
 }
 
@@ -271,17 +291,19 @@ function onHit(g, t, st, e, dmg) {
   if (f === 'Toxic') { e.poison = Math.max(e.poison, dmg * 0.3); e.poisonT = 3; e.poisonBy = t.id; }
   if (f === 'Aqua' && g.rnd() < 0.2 && !PESTS[e.type].boss) e.d = Math.max(0, e.d - 0.45);
   if (f === 'Meteor') {
-    const [x, z] = posAt(g.path, e.d);
-    for (const o of g.enemies) if (o !== e && o.hp > 0 && Math.hypot(...sub(posAt(g.path, o.d), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
+    const [x, z] = epos(g, e);
+    for (const o of g.enemies) if (o !== e && o.hp > 0 && Math.hypot(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
     g.events.push({ e: 'burst', x, z, color: FINISHES.Meteor.color });
   }
   if (f === 'Electric') {
-    const [x, z] = posAt(g.path, e.d);
-    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, Math.hypot(...sub(posAt(g.path, o.d), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    const [x, z] = epos(g, e);
+    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, Math.hypot(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
     for (const [o] of near) { hurt(g, t, o, dmg * 0.5, false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
   }
 }
 const sub = (p, x, z) => [p[0] - x, p[1] - z];
+export const epos = (g, e) => posAt(g.paths[e.lane || 0], e.d);
+const left = (g, e) => g.paths[e.lane || 0].total - e.d;
 
 export function step(g) {
   g.tick++;
@@ -308,9 +330,9 @@ export function step(g) {
     }
     const P = PESTS[e.type];
     if (P.heal && e.hp > 0 && g.tick % 15 === 0) {
-      for (const o of g.enemies) if (o.hp > 0 && o !== e && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal);
+      { for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal); }
     }
-    if (e.hp > 0 && e.d >= g.path.total) {
+    if (e.hp > 0 && e.d >= g.paths[e.lane || 0].total) {
       g.lives -= P.leak; e.hp = 0; e.leaked = true;
       g.events.push({ e: 'leak', id: e.id, n: P.leak });
     }
@@ -326,7 +348,7 @@ export function step(g) {
       if (e.hp <= 0) continue;
       if (e.hidden && !st.detect) continue;
       if (e.flying && st.ground) continue;
-      const [x, z] = posAt(g.path, e.d);
+      const [x, z] = epos(g, e);
       if (Math.hypot(x - t.x, z - t.z) <= range) inRange.push(e);
     }
     if (!inRange.length) continue;
@@ -338,17 +360,17 @@ export function step(g) {
       continue;
     }
     const pick = {
-      first: (a2, b2) => b2.d - a2.d, last: (a2, b2) => a2.d - b2.d, strong: (a2, b2) => b2.hp - a2.hp || b2.d - a2.d,
-    }[t.mode] || ((a2, b2) => b2.d - a2.d);
+      first: (a2, b2) => left(g, a2) - left(g, b2), last: (a2, b2) => left(g, b2) - left(g, a2), strong: (a2, b2) => b2.hp - a2.hp || left(g, a2) - left(g, b2),
+    }[t.mode] || ((a2, b2) => left(g, a2) - left(g, b2));
     inRange.sort(pick);
     const e = inRange[0];
-    const [ex, ez] = posAt(g.path, e.d);
+    const [ex, ez] = epos(g, e);
     t.face = Math.atan2(ex - t.x, ez - t.z);
     g.events.push({ e: 'shot', id: t.id, to: e.id, x: ex, z: ez, splash: st.splash });
     if (st.kind === 'splash') {
       for (const o of g.enemies) {
         if (o.hp <= 0 || (o.flying && st.ground)) continue;
-        const [ox, oz] = posAt(g.path, o.d);
+        const [ox, oz] = epos(g, o);
         if (Math.hypot(ox - ex, oz - ez) <= st.splash) onHit(g, t, st, o, o === e ? dmg : dmg * 0.7);
       }
     } else onHit(g, t, st, e, dmg);

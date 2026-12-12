@@ -21,7 +21,11 @@ Duo games: pests have 2x health (each player gets full starting cash and every k
 
 Soft daily cap: rewards drop off after ~5 clears a day.
 
-Maps to start: straight path, zigzag, split path (one lane each).
+Maps (each has a theme and a health multiplier from bot runs so they're about equally hard):
+- Zigzag Meadow (meadow, x1) and Straight Shot (meadow, x0.65, short path)
+- Sugar Spiral (candy: candy-cane path spiralling in to a gingerbread house, x1.1)
+- Glacier Crossroads (frost: ice path that crosses itself twice, falling snow, igloo, x1.3)
+- Twin Tides (tropical island: two lanes merge into one, boardwalks, waves, tiki hut, x0.85)
 
 ## Towers (your pets)
 - Kind → role. Brawler pets use the base brawler's class (Damage Dealer, Tank, Marksman, Artillery, Controller, Assassin, Support). Artist = aura buff. Candy = sticky slow + splash. Event = freeze. Kaiju = titan (1 per run).
