@@ -468,11 +468,12 @@
   "art/eggs/rare.png": "606d7801",
   "art/models/among-us-santa.glb": "c54d52a1",
   "art/models/bea-bumblebee.glb": "0f837fff",
+  "art/models/bleood-raven.glb": "3b1be9bf",
   "art/models/blue-reindeer.glb": "7ae83cc0",
   "art/models/brock-otter.glb": "fb999f2f",
   "art/models/buzz-crocodile.glb": "532f9108",
   "art/models/carti-black-bunny.glb": "d26359b0",
-  "art/models/chopper-behemoth.glb": "3c25aa46",
+  "art/models/chopper-behemoth.glb": "497d7c70",
   "art/models/chuck-ferret.glb": "4755ac8e",
   "art/models/cosmo-owl.glb": "f0c5e5e2",
   "art/models/crow-raven-chick.glb": "5370863b",
@@ -502,5 +503,6 @@
   "art/models/spike-hedgehog.glb": "5b2f7522",
   "art/models/summrs-capybara.glb": "fb2471ce",
   "art/models/tick-armadillo.glb": "20059958",
-  "art/models/travisscott-camel.glb": "cc62fa77"
+  "art/models/travisscott-camel.glb": "cc62fa77",
+  "art/models/yeti-kevin.glb": "02ae57cd"
 }
