@@ -567,16 +567,20 @@ function drawHud() {
   else { sb.hidden = true; $('nextin').textContent = ''; }
 }
 
+// Only rewrite the HTML when it changed: replacing a button between press and release drops the click.
+const setHTML = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
 function drawHotbar() {
   const p = G.players[0];
-  $('hotbar').innerHTML = specsUI.map((s, i) => {
+  setHTML($('hotbar'), specsUI.map((s, i) => {
     const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
     const maxed = lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim;
     return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span><span class="r">${s.swim ? '🌊' : S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
-  }).join('');
+  }).join(''));
 }
-$('hotbar').addEventListener('click', e => {
+$('hotbar').addEventListener('pointerdown', e => {
+  if (e.button) return;
   const b = e.target.closest('[data-hs]'); if (!b) return;
+  e.preventDefault();
   const i = +b.dataset.hs;
   placing = placing === i ? -1 : i; selected = null;
   setGhost(); drawHotbar(); drawPanel();
@@ -603,16 +607,18 @@ function drawPanel() {
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
-  el.innerHTML = `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
+  setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>
     ${S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
-    ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : '<div class="owner">Teammate\'s pet</div>'}`;
+    ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : '<div class="owner">Teammate\'s pet</div>'}`);
   el.hidden = false;
 }
-$('tpanel').addEventListener('click', e => {
-  if (!selected) return;
+$('tpanel').addEventListener('pointerdown', e => {
+  if (!selected || e.button) return;
+  const btn = e.target.closest('button'); if (!btn || btn.disabled) return;
+  e.preventDefault();
   if (e.target.closest('[data-up]')) cmd({ t: 'upgrade', id: selected });
   else if (e.target.closest('[data-sell]')) cmd({ t: 'sell', id: selected });
   else { const m = e.target.closest('[data-tm]'); if (m) cmd({ t: 'target', id: selected, mode: m.dataset.tm }); }
@@ -655,6 +661,15 @@ function cellAt(ev) {
   const x = hit.x - board.position.x, z = hit.z - board.position.z;
   return [Math.floor(x), Math.floor(z)];
 }
+// The pet whose 3D model is under the pointer (nearest hit), if any.
+function towerUnder(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects([...towerObjs.values()], true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.t) o = o.parent; if (o && G.towers.includes(o.userData.t)) return o.userData.t; }
+  return null;
+}
 let downAt = null;
 $('cv').addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 $('cv').addEventListener('pointermove', e => {
@@ -674,7 +689,7 @@ $('cv').addEventListener('pointerup', e => {
     else if (ghost) { ghost.visible = true; ghost.position.set(c[0] + 0.5, 0, c[1] + 0.5); }
     return;
   }
-  const t = G.towers.find(x => x.cx === c[0] && x.cz === c[1]);
+  const t = towerUnder(e) || G.towers.find(x => x.cx === c[0] && x.cz === c[1]);
   selected = t ? t.id : null; drawPanel(); updateSelRing();
 });
 addEventListener('keydown', e => {
