@@ -50,6 +50,13 @@ export const THEMES = {
     ground: (w, h) => checker(w, h, '#4f9b4a', '#58a852'), side: 0x6b4a2f, outer: 0x2d4a33,
     path: () => { const a = M(0xd9b97a), b = M(0xb8955c); return (cx, cz) => (cx + cz) % 2 ? a : b; },
     decor: rnd => pine(rnd, false), decorCount: 70,
+    water: [0x2f8fcf, 0x9fdcf8],
+    waterDecor: rnd => {   // lily pad, sometimes with a flower
+      const g = new THREE.Group(), pad = new THREE.Mesh(new THREE.CircleGeometry(0.16 + rnd() * 0.08, 16, 0.4, Math.PI * 2 - 0.4), M(0x3fa34d, { side: THREE.DoubleSide }));
+      pad.rotation.x = -Math.PI / 2; g.add(pad);
+      if (rnd() < .5) g.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), M(0xff9ad0), 0, 0.03, 0));
+      return g;
+    },
     burrow: () => burrow(0x1b0f22, 0x5a3b2a),
     den: () => house(0xffe1b0, 0xff6b7a),
   },
@@ -118,6 +125,8 @@ export const THEMES = {
   frost: {
     sky: 0x0f1a33, fogNear: 26, fogFar: 56, hemi: [0xe2f3ff, 0x3a4a78, 1.55], sun: [0xeaf4ff, 2.0],
     ground: (w, h) => checker(w, h, '#eef5ff', '#e0ebfa'), side: 0x8fb0d6, outer: 0xd3e5f6,
+    water: [0x1f5f92, 0x8fd0f5],
+    waterDecor: rnd => { const f = mesh(new THREE.CylinderGeometry(0.12 + rnd() * 0.12, 0.14 + rnd() * 0.12, 0.05, 5 + (rnd() * 3 | 0)), M(0xf4faff, { flatShading: true })); f.rotation.y = rnd() * 6; return f; },
     path: () => { const a = M(0x4fa6dc, { roughness: .06, metalness: .2, emissive: 0x0f4a78, emissiveIntensity: .35 }), b = M(0x66b8e6, { roughness: .06, metalness: .2, emissive: 0x0f4a78, emissiveIntensity: .35 }); return (cx, cz) => (cx + cz) % 2 ? a : b; },
     decorCount: 70,
     decor: (rnd, i) => {
@@ -260,6 +269,8 @@ export const THEMES = {
   tides: {
     sky: 0x6cc7ee, fogNear: 34, fogFar: 70, hemi: [0xffffff, 0x2a7fa0, 1.6], sun: [0xfff0d0, 2.5],
     ground: (w, h) => checker(w, h, '#f3dfa2', '#ead28f'), side: 0xd2b273, outer: null,
+    water: [0x1bb6c9, 0xb8f6ff],
+    waterDecor: rnd => { const st = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 5), M(rnd() < .5 ? 0xff8a5a : 0xffd24a, { flatShading: true })); st.rotation.y = rnd() * 6; return st; },
     path: () => {
       const tex = canvasTex(64, (x, n) => { x.fillStyle = '#a8743f'; x.fillRect(0, 0, n, n); x.fillStyle = '#8d5f31'; for (let i = 0; i < n; i += 16) x.fillRect(0, i, n, 2); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(10, 0, 2, n); x.fillRect(48, 0, 2, n); });
       const m = M(0xffffff, { map: tex, roughness: .8 });

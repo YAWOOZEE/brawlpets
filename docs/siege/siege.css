@@ -138,3 +138,5 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .pivar { margin: 0; padding: 0 0 0 2px; list-style: none; font-size: 12px; color: var(--muted); } .pivar b { color: var(--gold); margin-right: 4px; }
 .piab { display: flex; gap: 8px; margin-top: 4px; } .piab .go { flex: 2; } 
 .alt2 { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; font-family: "Lilita One"; font-size: 18px; }
+
+.slot .m3.sw { background: #123c5a; color: #9fe3ff; }

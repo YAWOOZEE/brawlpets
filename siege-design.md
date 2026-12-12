@@ -45,3 +45,8 @@ Daily modifier from the last day of duo games (good day = starting cash; bad day
 Three.js; existing Meshy GLBs (lighter in-game copies later); standees for pets with no model.
 Deterministic fixed-tick simulation; co-op sends only player actions through Firebase (lockstep), so both browsers run the same game.
 Test only against the local fake Firebase until rules are approved.
+
+## Water and swimmers
+- Some maps have water cells at strong spots (Zigzag pond, Glacier meltwater, Twin Tides lagoons). Only swimmers can be placed there; lava (Magma Ring) takes nobody.
+- Swimmers: brawler pets whose Brawl Stars brawler moves over water (Eve, Angelo, Juju, Shade, Alli); swimming kaiju (Godzilla, King Kong, Destroyah, Scylla, Tiamat); candy pets of characters who swim (Nemo, Donald Duck, the 4 penguins, the 4 Ninja Turtles); Christmas: Narwhal. Artist pets never swim.
+- Map health after water: Glacier x1.35, Twin Tides x0.65 (lagoons took its best non-swimmer spots).

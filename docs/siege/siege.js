@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=5';
-import { THEMES } from './themes.js?v=4';
+import * as S from './sim.js?v=6';
+import { THEMES } from './themes.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,6 +15,14 @@ let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [];
 const KIND_ROLE = { artist: 'Artist', candy: 'Candy', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, event: 0xff4d5e, kaiju: 0x3dff9a };
+// Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
+// water in Brawl Stars. Kaiju: the ones that swim. Candy and Christmas: characters who swim.
+// Artist pets never swim.
+const SWIM_BRAWLERS = new Set(['Eve', 'Angelo', 'Juju', 'Shade', 'Alli']);
+const SWIM_PETS = new Set(['whitebeard-godzilla', 'luffy-king-kong', 'shanks-destroyah', 'sanji-scylla', 'nami-tiamat',
+  'nemo-gummy', 'donald-duck-lemon-drop', 'skipper-peppermint', 'private-cookies-and-cream', 'kowalski-licorice-allsort', 'rico-chocolate-truffle',
+  'donatello-grape-taffy', 'leonardo-rock-candy', 'raphael-cherry-gummy', 'michelangelo-lollipop', 'fall-guys-narwhal']);
+const canSwim = pet => !!pet && pet.kind !== 'artist' && (SWIM_PETS.has(pet.id) || (pet.kind === 'brawler' && SWIM_BRAWLERS.has(pet.baseName)));
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 function roleOf(pet) {
   if (KIND_ROLE[pet.kind]) return KIND_ROLE[pet.kind];
@@ -62,7 +70,8 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
-    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : ''].filter(Boolean);
+    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : '',
+    spec.swim ? '🌊 Swimmer: can be placed on water' : ''].filter(Boolean);
 }
 
 // ---------- setup screen ----------
@@ -92,7 +101,7 @@ function renderSetup() {
     const role = roleOf(p), st = S.towerStats({ role, size: s.size, finish: s.finish });
     return `<button class="slot" data-slot="${i}"><img src="${thumb(p.id)}" alt=""><span class="nm">${esc(p.name)}</span>
       <span class="rl">${S.ROLES[role].icon} ${role} · $${st.cost}</span>${s.finish || s.size ? `<span class="vr">${esc([s.finish, s.size].filter(Boolean).join(' '))}</span>` : ''}
-      ${MODELS.has(p.id) ? '<span class="m3">3D</span>' : ''}</button>`;
+      ${MODELS.has(p.id) ? '<span class="m3">3D</span>' : ''}${canSwim(p) ? '<span class="m3 sw">🌊 Swims</span>' : ''}</button>`;
   }).join('');
   $('play').disabled = !setup.loadout.some(s => s && BYID[s.pet]);
 }
@@ -117,8 +126,8 @@ function openPicker(i) {
 }
 function drawPicker() {
   const q = $('pk-search').value.trim().toLowerCase(), cur = setup.loadout[pickSlot]?.pet;
-  const list = PETS.filter(p => !q || (p.name + ' ' + roleOf(p) + ' ' + p.kind).toLowerCase().includes(q));
-  const card = p => `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}</small></button>`;
+  const list = PETS.filter(p => !q || (p.name + ' ' + roleOf(p) + ' ' + p.kind + (canSwim(p) ? ' swimmer swim water' : '')).toLowerCase().includes(q));
+  const card = p => `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small></button>`;
   const a = list.filter(p => MODELS.has(p.id)), b = list.filter(p => !MODELS.has(p.id));
   $('pk-grid').innerHTML = (a.length ? `<div class="pkh">With 3D models (${a.length})</div>` + a.map(card).join('') : '') +
     (b.length ? `<div class="pkh">Shown as standees until they get a model (${b.length})</div>` + b.map(card).join('') : '');
@@ -140,7 +149,7 @@ function closeInfo() { infoPet = null; $('pk-info').hidden = true; $('pk-info').
 // Pet card: what this pet does as a tower, with the chosen finish and size.
 function showInfo(id) {
   infoPet = id;
-  const p = BYID[id], role = roleOf(p), spec = { pet: id, role, finish: $('pk-finish').value, size: $('pk-size').value };
+  const p = BYID[id], role = roleOf(p), spec = { pet: id, role, finish: $('pk-finish').value, size: $('pk-size').value, swim: canSwim(p) };
   const st = S.towerStats(spec, 0), mx = S.towerStats(spec, S.MAX_LEVEL), R = S.ROLES[role];
   let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
@@ -206,12 +215,24 @@ function resize() {
   frameCamera();
 }
 
+// Rippling water: two shades and light streaks, scrolled every frame.
+function waterMat([deep, light]) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), d = new THREE.Color(deep), l = new THREE.Color(light);
+  x.fillStyle = '#' + d.getHexString(); x.fillRect(0, 0, 128, 128);
+  let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  x.strokeStyle = '#' + l.getHexString(); x.lineCap = 'round';
+  for (let i = 0; i < 26; i++) { x.globalAlpha = .25 + r() * .45; x.lineWidth = 1.5 + r() * 2; const px = r() * 128, py = r() * 128; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 8, py - 4, px + 18 + r() * 10, py); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: .08, metalness: .15, transparent: true, opacity: .92, emissive: deep, emissiveIntensity: .15 });
+}
+let curTheme = null;
 // Board: grid in sim coordinates, shifted so the map's centre is the world origin.
 let ambientUpd = null, spinners = [];
 function buildBoard() {
   if (board) scene.remove(board);
   board = new THREE.Group();
-  const { w, h } = G, MAP = S.MAPS[G.map], T = THEMES[MAP.theme] || THEMES.meadow;
+  const { w, h } = G, MAP = S.MAPS[G.map], T = curTheme = THEMES[MAP.theme] || THEMES.meadow;
   board.position.set(-w / 2, 0, -h / 2);
   scene.add(board);
   // Sky and light.
@@ -229,6 +250,15 @@ function buildBoard() {
   }
   // Lava cells (can't build there), sunk a little below the ground.
   T._lava = G.lava.size && T.lava ? T.lava() : null;
+  // Water cells (swimmers only), sunk a little, with the theme's floating bits.
+  T._water = G.water.size ? waterMat(T.water || [0x3aa0d8, 0x7fd0f5]) : null;
+  const wrnd = S.makeRng(hash(G.map + 'w'));
+  for (const k of G.water) {
+    const [cx, cz] = k.split(',').map(Number);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 1), T._water);
+    m.position.set(cx + 0.5, -0.015, cz + 0.5); m.receiveShadow = true; board.add(m);
+    if (T.waterDecor && wrnd() < 0.45) { const d = T.waterDecor(wrnd); d.position.set(cx + 0.2 + wrnd() * 0.6, 0.02, cz + 0.2 + wrnd() * 0.6); board.add(d); }
+  }
   for (const k of G.lava) {
     const [cx, cz] = k.split(',').map(Number);
     const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), T._lava || new THREE.MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff4a00 }));
@@ -448,7 +478,7 @@ const floatTxt = (text, x, z, color = '#ffc93c') => {
 
 // ---------- game flow ----------
 function startGame() {
-  const loadout = setup.loadout.filter(s => s && BYID[s.pet]).map(s => ({ ...s, role: roleOf(BYID[s.pet]) }));
+  const loadout = setup.loadout.filter(s => s && BYID[s.pet]).map(s => ({ ...s, role: roleOf(BYID[s.pet]), swim: canSwim(BYID[s.pet]) }));
   bossPetId = pickBossPet();
   G = S.newGame({ map: setup.map, mode: setup.mode, seed: (Date.now() & 0x7fffffff), players: [{ id: ME, name: 'You', loadout }] });
   specsUI = loadout;
@@ -542,7 +572,7 @@ function drawHotbar() {
   $('hotbar').innerHTML = specsUI.map((s, i) => {
     const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
     const maxed = lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim;
-    return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span><span class="r">${S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
+    return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span><span class="r">${s.swim ? '🌊' : S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
   }).join('');
 }
 $('hotbar').addEventListener('click', e => {
@@ -571,7 +601,7 @@ function drawPanel() {
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = G.players.find(p => p.id === ME).cash;
   const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
-    t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
+    t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
   el.innerHTML = `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
@@ -632,7 +662,7 @@ $('cv').addEventListener('pointermove', e => {
   const c = cellAt(e); hoverCell = c;
   if (!c) { ghost.visible = false; return; }
   ghost.visible = true; ghost.position.set(c[0] + 0.5, 0, c[1] + 0.5);
-  const ok = S.canPlace(G, c[0], c[1]) && G.players.find(p => p.id === ME).cash >= S.towerStats(specsUI[placing], 0).cost;
+  const ok = S.canPlace(G, c[0], c[1], specsUI[placing]) && G.players.find(p => p.id === ME).cash >= S.towerStats(specsUI[placing], 0).cost;
   ghost.userData.ring.children.forEach(m => m.material.color.set(ok ? 0xffffff : 0xff4d5e));
 });
 $('cv').addEventListener('pointerup', e => {
@@ -706,6 +736,7 @@ function frame(now) {
   }
   if (ghost?.userData.billboard) ghost.userData.billboard.rotation.y = Math.atan2(camera.position.x - ghost.position.x - board.position.x, camera.position.z - ghost.position.z - board.position.z);
   if (ambientUpd) ambientUpd(dt, time);
+  if (curTheme?._water) curTheme._water.map.offset.set(time * 0.02, Math.sin(time * 0.4) * 0.05);
   for (const sp of spinners) sp.rotation.y += sp.userData.spin * dt;
   // Effects.
   fx = fx.filter(f => { f.t += dt; const k = Math.min(1, f.t / f.dur); f.upd(k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true; });
