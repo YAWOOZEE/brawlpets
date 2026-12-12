@@ -17,6 +17,8 @@ A 3D co-op tower defense game inside Brawl Pets (`docs/siege.html`). Your hatche
 | Nightmare | 50 | 500 | Legendary egg + chance at a Kaiju egg |
 | Endless | until you lose | 100 | coins per wave + leaderboard |
 
+Duo games: pests have 2x health (each player gets full starting cash and every kill pays both, so the team has twice the money; bot runs on Hard showed 2x makes duo about as hard as solo, 1.75x was noticeably easier).
+
 Soft daily cap: rewards drop off after ~5 clears a day.
 
 Maps to start: straight path, zigzag, split path (one lane each).

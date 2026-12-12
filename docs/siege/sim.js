@@ -157,6 +157,10 @@ export function wavePlan(w, rnd) {
 export function hpScale(w, mode) { const k = w - 1; return MODES[mode].hp * (1 + 0.11 * k + 0.0055 * k * k); }
 
 // ---------- game ----------
+// Duo games: both players get full starting cash and every kill pays both, so the team has
+// twice the money. Pests get extra health to match (tuned with bot runs, see siege-design.md).
+export const DUO_HP = 2;
+
 // players: [{ id, name, loadout: [spec x5] }]
 export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
   const m = MAPS[map], md = MODES[mode];
@@ -165,7 +169,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
-    towers: [], enemies: [], nextId: 1, events: [], bossPet,
+    towers: [], enemies: [], nextId: 1, events: [], bossPet, hpMul: players.length > 1 ? DUO_HP : 1,
   };
 }
 
@@ -216,7 +220,7 @@ function startWave(g) {
 
 function spawn(g, type, d = 0) {
   const P = PESTS[type], s = hpScale(g.wave, g.mode) * (P.boss ? 1 + g.wave / 20 : 1);
-  const hp = Math.round(P.hp * s);
+  const hp = Math.round(P.hp * s * (g.hpMul || 1));
   const e = { id: g.nextId++, type, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(g.wave / 12) : 0),
     hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };
   g.enemies.push(e);

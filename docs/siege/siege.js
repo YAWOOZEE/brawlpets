@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=2';
+import * as S from './sim.js?v=3';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -36,6 +36,32 @@ function pickBossPet() {
   }
   const withModel = PETS.filter(p => p.kind === 'brawler' && MODELS.has(p.id));
   return withModel.length ? withModel[hash(String(RIVALS[0] || 'x')) % withModel.length].id : null;
+}
+
+const ROLE_DESC = {
+  'Damage Dealer': 'Steady single-target shots. A good all-rounder.',
+  Tank: 'Stomps every pest around it at once. Short range, and it can\'t hit flying pests.',
+  Marksman: 'Long range and big hits that ignore armor. Sees hidden pests from the start, but fires slowly.',
+  Artillery: 'Lobs shots that splash a whole group. Can\'t hit flying pests.',
+  Controller: 'Weak hits that slow pests down a lot, so other pets get more time.',
+  Assassin: 'Very fast hits at short range. Shreds anything that walks past.',
+  Support: 'Boosts the damage and range of pets near it. Barely attacks itself.',
+  Artist: 'Boosts the attack speed of pets near it, and attacks a little.',
+  Candy: 'Sticky splash shots that slow down whole groups.',
+  Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
+  Kaiju: 'Huge splash hits that ignore armor. Very expensive, and only one per game.',
+};
+const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
+let mvLoading = null;
+function loadModelViewer() {
+  if (!mvLoading) mvLoading = new Promise(res => { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+  return mvLoading;
+}
+function effectsList(spec, st) {
+  const R = S.ROLES[spec.role];
+  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
+    st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
+    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : ''].filter(Boolean);
 }
 
 // ---------- setup screen ----------
@@ -83,7 +109,7 @@ function openPicker(i) {
   $('pk-finish').innerHTML = '<option value="">No finish</option>' + Object.entries(S.FINISHES).map(([f, v]) => `<option${s.finish === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
   $('pk-size').innerHTML = '<option value="">Normal size</option>' + Object.entries(S.SIZES).map(([f, v]) => `<option${s.size === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
   $('pk-search').value = '';
-  drawPicker();
+  closeInfo(); drawPicker();
   $('picker').hidden = false;
 }
 function drawPicker() {
@@ -95,15 +121,44 @@ function drawPicker() {
     (b.length ? `<div class="pkh">Shown as standees until they get a model (${b.length})</div>` + b.map(card).join('') : '');
 }
 $('pk-search').addEventListener('input', drawPicker);
-$('pk-close').onclick = () => { $('picker').hidden = true; };
+$('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
 $('picker').addEventListener('click', e => {
   if (e.target === $('picker')) { $('picker').hidden = true; return; }
+  if (e.target.closest('[data-use]')) {
+    setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
+    save(); renderSetup(); closeInfo(); $('picker').hidden = true; return;
+  }
+  if (e.target.closest('[data-back]')) { closeInfo(); return; }
   const b = e.target.closest('[data-pick]'); if (!b) return;
-  setup.loadout[pickSlot] = { pet: b.dataset.pick, finish: $('pk-finish').value, size: $('pk-size').value };
-  save(); renderSetup(); $('picker').hidden = true;
+  showInfo(b.dataset.pick);
 });
+let infoPet = null;
+function closeInfo() { infoPet = null; $('pk-info').hidden = true; $('pk-info').innerHTML = ''; $('pk-grid').hidden = false; $('pk-search').hidden = false; }
+// Pet card: what this pet does as a tower, with the chosen finish and size.
+function showInfo(id) {
+  infoPet = id;
+  const p = BYID[id], role = roleOf(p), spec = { pet: id, role, finish: $('pk-finish').value, size: $('pk-size').value };
+  const st = S.towerStats(spec, 0), mx = S.towerStats(spec, S.MAX_LEVEL), R = S.ROLES[role];
+  let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
+  const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
+  const fx = effectsList(spec, st);
+  const vari = [spec.finish && `<li><b>${spec.finish}</b> ${esc(S.FINISHES[spec.finish].note)}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(S.SIZES[spec.size].note)}</li>`].filter(Boolean).join('');
+  const hasModel = MODELS.has(id);
+  $('pk-info').innerHTML = `<div class="pi">
+    <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
+    <div class="pitop"><b class="lil">${esc(p.name)}</b><small>${KIND_NAME[p.kind] || p.kind}${hasModel ? ' · 3D' : ' · standee'}</small></div>
+    <div class="pirole">${R.icon} <b>${role}</b> — ${esc(ROLE_DESC[role])}</div>
+    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${row('Damage', fmt(st.dmg), fmt(mx.dmg))}${row('Range', st.range.toFixed(1), mx.range.toFixed(1))}${row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
+    <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
+    ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
+    <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
+  $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true;
+  if (hasModel) loadModelViewer();
+}
 ['pk-finish', 'pk-size'].forEach(id => $(id).addEventListener('change', () => {
-  const s = setup.loadout[pickSlot]; if (!s) return;
+  const s = setup.loadout[pickSlot];
+  if (infoPet) showInfo(infoPet);
+  if (!s) return;
   s.finish = $('pk-finish').value; s.size = $('pk-size').value; save(); renderSetup();
 }));
 

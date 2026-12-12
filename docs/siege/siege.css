@@ -120,3 +120,21 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
   .tpanel { left: 10px; right: 10px; width: auto; bottom: calc(92px + env(safe-area-inset-bottom)); }
   .loadout { gap: 5px; } .slot img { width: 48px; height: 48px; } .slot { min-height: 128px; }
 }
+
+/* pet info card in the picker */
+.pkinfo { overflow: auto; padding-bottom: 6px; }
+.pi { display: flex; flex-direction: column; gap: 8px; }
+.piart { height: 220px; background: radial-gradient(60% 60% at 50% 45%, #3a2f7a, var(--bg2) 75%); border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.piart model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+.piart img { max-height: 200px; max-width: 80%; object-fit: contain; }
+.pitop b { font-size: 24px; display: block; line-height: 1.1; } .pitop small { color: var(--muted); font-size: 12px; }
+.pirole { font-size: 14px; background: var(--panel); border-radius: 12px; padding: 8px 10px; }
+.pistats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.pistats div { background: var(--panel); border-radius: 10px; padding: 5px 2px; }
+.pistats span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pistats b { font-family: "Lilita One"; font-weight: 400; font-size: 18px; display: block; }
+.pistats em { font-style: normal; font-size: 10px; color: var(--win); }
+.pifx { display: flex; flex-wrap: wrap; gap: 5px; } .pifx span { font-size: 12px; background: #2f2860; border-radius: 999px; padding: 3px 9px; }
+.pivar { margin: 0; padding: 0 0 0 2px; list-style: none; font-size: 12px; color: var(--muted); } .pivar b { color: var(--gold); margin-right: 4px; }
+.piab { display: flex; gap: 8px; margin-top: 4px; } .piab .go { flex: 2; } 
+.alt2 { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; font-family: "Lilita One"; font-size: 18px; }
