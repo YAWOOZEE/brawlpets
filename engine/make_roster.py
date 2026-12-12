@@ -260,7 +260,7 @@ ARTISTS = {
    "moody stare",
    "black leather jacket over a black-and-white striped shirt, a leopard-print scarf",
    "looks like a grainy black-and-white photo come to life", "black, white"),
- "diamond": ("Diamond", "", ["arctic hare", "snow leopard"],
+ "diamond": ("Diamond", "https://soundcloud.com/diamond-554292457", ["arctic hare", "snow leopard"],
    "short black dreads",
    "cool confident stare",
    "black suit jacket over a crisp white shirt",
