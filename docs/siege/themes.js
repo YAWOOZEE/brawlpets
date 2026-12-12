@@ -156,6 +156,106 @@ export const THEMES = {
     },
   },
 
+  // Volcano: basalt ground with glowing cracks, obsidian path with hot edges, lava you can't build
+  // on, a smoking volcano behind, embers in the air, and a stone fortress to defend.
+  volcano: {
+    sky: 0x24100d, fogNear: 30, fogFar: 64, hemi: [0xffc4a0, 0x3a1410, 1.6], sun: [0xffd8b0, 2.2],
+    ground: (w, h) => checker(w, h, '#4a4245', '#544a4d', (x, W, H) => {
+      let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      x.lineCap = 'round';
+      for (let i = 0; i < W * H / 3; i++) {
+        let px = r() * W * 32, py = r() * H * 32;
+        x.strokeStyle = `rgba(255,${90 + r() * 80 | 0},20,${0.35 + r() * 0.4})`; x.lineWidth = 1 + r() * 1.5;
+        x.beginPath(); x.moveTo(px, py);
+        for (let k = 0; k < 4; k++) { px += (r() - .5) * 22; py += (r() - .5) * 22; x.lineTo(px, py); }
+        x.stroke();
+      }
+    }),
+    side: 0x2a2224, outer: 0x1d1819,
+    path: () => {
+      const tex = canvasTex(64, (x, n) => { x.fillStyle = '#231c1f'; x.fillRect(0, 0, n, n); x.strokeStyle = '#ff7a1a'; x.lineWidth = 3; x.strokeRect(2, 2, n - 4, n - 4); x.strokeStyle = 'rgba(255,170,60,.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(8, 40); x.lineTo(26, 30); x.lineTo(40, 44); x.stroke(); });
+      const m = M(0xffffff, { map: tex, emissiveMap: tex, emissive: 0xff6a00, emissiveIntensity: .55, roughness: .3, metalness: .2 });
+      return () => m;
+    },
+    lava: () => {
+      const tex = canvasTex(128, (x, n) => {
+        const g = x.createLinearGradient(0, 0, n, n); g.addColorStop(0, '#ff4a00'); g.addColorStop(.5, '#ffb01e'); g.addColorStop(1, '#ff3a00');
+        x.fillStyle = g; x.fillRect(0, 0, n, n);
+        let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${r() < .5 ? '120,20,0' : '255,240,140'},${.25 + r() * .35})`; x.beginPath(); x.arc(r() * n, r() * n, 3 + r() * 10, 0, 7); x.fill(); }
+      }, 1);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xff5a00, emissiveIntensity: 1.3, roughness: .6 });
+    },
+    decorCount: 55,
+    decor: (rnd, i) => {
+      const k = i % 4, g = new THREE.Group();
+      if (k === 0) {         // obsidian spikes
+        const ob = M(0x15101a, { roughness: .1, metalness: .4, flatShading: true });
+        for (let j = 0; j < 3; j++) { const c = mesh(new THREE.ConeGeometry(0.22 + rnd() * .15, 1 + rnd() * 1.2, 5), ob, (rnd() - .5) * .8, 0.5, (rnd() - .5) * .8); c.rotation.z = (rnd() - .5) * .5; g.add(c); }
+      } else if (k === 1) {  // charred tree
+        const wood = M(0x1e1614, { roughness: 1 });
+        g.add(mesh(new THREE.CylinderGeometry(0.06, 0.13, 1.6, 6), wood, 0, 0.8, 0));
+        for (let j = 0; j < 3; j++) { const b = mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.7, 5), wood, 0, 1 + j * .2, 0); b.rotation.z = (j % 2 ? 1 : -1) * (0.7 + rnd() * .4); b.rotation.y = rnd() * 6; b.translateY(0.3); g.add(b); }
+      } else if (k === 2) {  // lava vent
+        g.add(mesh(new THREE.ConeGeometry(0.5, 0.5, 9, 1, true), M(0x2b2224, { flatShading: true, side: THREE.DoubleSide }), 0, 0.25, 0));
+        g.add(mesh(new THREE.CircleGeometry(0.17, 12), M(0xff7a1a, { emissive: 0xff5a00, emissiveIntensity: 2 }), 0, 0.42, 0));
+        g.children[1].rotation.x = -Math.PI / 2;
+      } else {               // boulders
+        for (let j = 0; j < 2; j++) g.add(mesh(new THREE.DodecahedronGeometry(0.3 + rnd() * .3), M(0x3a3034, { flatShading: true }), (rnd() - .5) * .8, 0.2, (rnd() - .5) * .8));
+      }
+      g.scale.multiplyScalar(0.8 + rnd() * 0.6); return g;
+    },
+    burrow: () => {
+      const g = burrow(0xff5a00, 0x2b2224);
+      g.children[0].material.emissive = new THREE.Color(0xff4a00); g.children[0].material.emissiveIntensity = 1.4;
+      return g;
+    },
+    den: () => {
+      const g = new THREE.Group(), stone = M(0x6e6a70, { flatShading: true, roughness: .9 }), dark = M(0x4a464d, { flatShading: true });
+      g.add(mesh(new THREE.BoxGeometry(1.5, 0.9, 1.3), stone, 0, 0.45, 0));
+      for (const [x, z] of [[-.75, -.65], [.75, -.65], [-.75, .65], [.75, .65]]) {
+        g.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 1.35, 8), dark, x, 0.67, z));
+        for (let c = 0; c < 4; c++) g.add(mesh(new THREE.BoxGeometry(0.1, 0.14, 0.1), dark, x + Math.cos(c * 1.57) * .19, 1.41, z + Math.sin(c * 1.57) * .19));
+      }
+      const gate = mesh(new THREE.CircleGeometry(0.3, 16, 0, Math.PI), M(0x241b18), 0, 0.02, -0.66); gate.rotation.y = Math.PI; g.add(gate);
+      const banner = mesh(new THREE.PlaneGeometry(0.4, 0.5), M(0xffc93c, { side: THREE.DoubleSide, emissive: 0x7a4a00, emissiveIntensity: .3 }), 0, 0.95, -0.67); banner.rotation.y = Math.PI; g.add(banner);
+      for (const s2 of [-1, 1]) {
+        g.add(mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.3, 8), dark, s2 * 1.05, 0.15, -0.8));
+        const fire = mesh(new THREE.ConeGeometry(0.12, 0.35, 8), M(0xffa020, { emissive: 0xff5a00, emissiveIntensity: 2 }), s2 * 1.05, 0.45, -0.8); fire.userData.flicker = 1; g.add(fire);
+      }
+      g.scale.setScalar(1.1); return g;
+    },
+    ambient: (board, w, h, T) => {
+      // A big volcano behind the board, with a glowing crater and smoke.
+      const vol = new THREE.Group();
+      vol.add(mesh(new THREE.CylinderGeometry(2.2, 9, 7, 14, 1, true), M(0x2e2528, { flatShading: true, side: THREE.DoubleSide }), 0, 3.5, 0));
+      vol.add(mesh(new THREE.CircleGeometry(2.2, 14), M(0xff6a10, { emissive: 0xff4a00, emissiveIntensity: 2 }), 0, 6.6, 0));
+      vol.children[1].rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 6; i++) { const flow = mesh(new THREE.BoxGeometry(0.35, 6.5, 0.1), M(0xff5a00, { emissive: 0xff4a00, emissiveIntensity: 1.4 }), Math.cos(i) * 5, 3.2, Math.sin(i) * 5); flow.lookAt(0, 3.2, 0); flow.rotateX(-0.95); if (Math.sin(i) < 0.2) vol.add(flow); }
+      vol.position.set(w / 2 + 2, -0.4, -13); board.add(vol);
+      const glow = new THREE.PointLight(0xff5a1a, 60, 30, 1.6); glow.position.set(w / 2 + 2, 8, -13); board.add(glow);
+      const crater = new THREE.PointLight(0xff6a1a, 6, 8, 1.5); crater.position.set(12.5, 1.2, 4.5); board.add(crater);
+      // Embers and smoke.
+      const n = 260, pos = new Float32Array(n * 3), v = new Float32Array(n);
+      const reset = i => { pos[i * 3] = Math.random() * (w + 8) - 4; pos[i * 3 + 1] = Math.random() * 0.5; pos[i * 3 + 2] = Math.random() * (h + 8) - 4; v[i] = 0.4 + Math.random() * 0.9; };
+      for (let i = 0; i < n; i++) { reset(i); pos[i * 3 + 1] = Math.random() * 6; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      board.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xff8a2a, size: 0.09, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending })));
+      const smoke = [], smM = new THREE.MeshBasicMaterial({ color: 0x3a3236, transparent: true, opacity: .35, depthWrite: false });
+      for (let i = 0; i < 14; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), smM.clone()); p.userData.t = i / 14; board.add(p); smoke.push(p); }
+      const fires = []; board.traverse(o => { if (o.userData.flicker) fires.push(o); });
+      return (dt, t) => {
+        for (let i = 0; i < n; i++) { pos[i * 3 + 1] += v[i] * dt; pos[i * 3] += Math.sin(t * 2 + i) * 0.2 * dt; if (pos[i * 3 + 1] > 6) reset(i); }
+        geo.attributes.position.needsUpdate = true;
+        for (const p of smoke) { p.userData.t = (p.userData.t + dt * 0.05) % 1; const k = p.userData.t; p.position.set(w / 2 + 2 + Math.sin(k * 9) * 1.5 + k * 4, 6.5 + k * 10, -13 + k * 2); p.scale.setScalar(1 + k * 3.5); p.material.opacity = .4 * (1 - k); }
+        if (T._lava) { T._lava.map.offset.set(t * 0.03, t * 0.05); T._lava.emissiveIntensity = 1.15 + Math.sin(t * 2.3) * 0.25; }
+        glow.intensity = 55 + Math.sin(t * 3) * 10; crater.intensity = 6 + Math.sin(t * 5) * 1.5;
+        for (const f of fires) f.scale.set(1, 0.85 + Math.sin(t * 14 + f.position.x * 5) * 0.2, 1);
+      };
+    },
+  },
+
   // Tides: a sand island in the sea, boardwalk paths, palms and umbrellas, a tiki hut, moving waves.
   tides: {
     sky: 0x6cc7ee, fogNear: 34, fogFar: 70, hemi: [0xffffff, 0x2a7fa0, 1.6], sun: [0xfff0d0, 2.5],

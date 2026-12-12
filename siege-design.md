@@ -22,7 +22,8 @@ Duo games: pests have 2x health (each player gets full starting cash and every k
 Soft daily cap: rewards drop off after ~5 clears a day.
 
 Maps (each has a theme and a health multiplier from bot runs so they're about equally hard):
-- Zigzag Meadow (meadow, x1) and Straight Shot (meadow, x0.65, short path)
+- Zigzag Meadow (meadow, x1)
+- Magma Ring (volcano: circles a lava crater then charges a stone fortress; lava cells can't be built on; x1.05). Replaced Straight Shot (too short and boring).
 - Sugar Spiral (candy: candy-cane path spiralling in to a gingerbread house, x1.1)
 - Glacier Crossroads (frost: ice path that crosses itself twice, falling snow, igloo, x1.3)
 - Twin Tides (tropical island: two lanes merge into one, boardwalks, waves, tiki hut, x0.85)

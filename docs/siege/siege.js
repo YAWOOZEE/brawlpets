@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=4';
-import { THEMES } from './themes.js?v=2';
+import * as S from './sim.js?v=5';
+import { THEMES } from './themes.js?v=4';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -69,6 +69,8 @@ function effectsList(spec, st) {
 const LS = 'siege.v1';
 let setup = { map: 'zigzag', mode: 'normal', loadout: [] };
 try { Object.assign(setup, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { /* fresh */ }
+if (!S.MAPS[setup.map]) setup.map = 'zigzag';
+if (!S.MODES[setup.mode]) setup.mode = 'normal';
 const save = () => localStorage.setItem(LS, JSON.stringify(setup));
 
 function defaultLoadout() {
@@ -225,7 +227,13 @@ function buildBoard() {
     const outer = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshStandardMaterial({ color: T.outer }));
     outer.rotation.x = -Math.PI / 2; outer.position.set(w / 2, -0.41, h / 2); outer.receiveShadow = true; board.add(outer);
   }
-  ambientUpd = T.ambient ? T.ambient(board, w, h) : null;
+  // Lava cells (can't build there), sunk a little below the ground.
+  T._lava = G.lava.size && T.lava ? T.lava() : null;
+  for (const k of G.lava) {
+    const [cx, cz] = k.split(',').map(Number);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), T._lava || new THREE.MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff4a00 }));
+    m.position.set(cx + 0.5, 0.0, cz + 0.5); board.add(m);
+  }
   // Scenery around the board (kept off the board and, on islands, on the beach).
   const rnd = S.makeRng(hash(G.map));
   spinners = [];
@@ -259,6 +267,7 @@ function buildBoard() {
   den.position.set(sN.bx + (inside ? 0 : 0.2), 0, sN.bz); den.rotation.y = Math.atan2(sN.ax - sN.bx, sN.az - sN.bz) + Math.PI;
   if (inside) den.position.add(new THREE.Vector3(sN.bx - sN.ax, 0, sN.bz - sN.az).normalize().multiplyScalar(0.3));
   board.add(den);
+  ambientUpd = T.ambient ? T.ambient(board, w, h, T) : null;
   frameCamera();
 }
 // Fit the whole board on screen. Tall (phone) screens look along the board's long side.

@@ -24,10 +24,6 @@ export const MAPS = {
     name: 'Zigzag Meadow', theme: 'meadow', blurb: 'Winding path, lots of corners', w: 20, h: 12, hp: 1,
     lanes: [[[-1, 2], [15, 2], [15, 6], [4, 6], [4, 9], [20, 9]]],
   },
-  straight: {
-    name: 'Straight Shot', theme: 'meadow', blurb: 'One long straight lane', w: 20, h: 9, hp: 0.65,
-    lanes: [[[-1, 4], [20, 4]]],
-  },
   candy: {
     name: 'Sugar Spiral', theme: 'candy', blurb: 'Spirals in to the gingerbread house in the middle', w: 17, h: 15, hp: 1.1,
     lanes: [[[-1, 1], [15, 1], [15, 13], [1, 13], [1, 4], [12, 4], [12, 10], [4, 10], [4, 7], [9, 7]]],
@@ -35,6 +31,13 @@ export const MAPS = {
   frost: {
     name: 'Glacier Crossroads', theme: 'frost', blurb: 'The path crosses itself twice', w: 20, h: 12, hp: 1.3,
     lanes: [[[-1, 3], [6, 3], [6, 9], [13, 9], [13, 2], [17, 2], [17, 6], [2, 6], [2, 11], [20, 11]]],
+  },
+  magma: {
+    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. No building on lava', w: 18, h: 14, hp: 1.05,
+    lanes: [[[-1, 1], [16, 1], [16, 12], [1, 12], [1, 4], [8, 4], [8, 8], [13, 8]]],
+    // Lava: a crater and the river running out of it. Pets can't stand in lava.
+    lava: [[11, 3], [12, 3], [13, 3], [11, 4], [12, 4], [13, 4], [11, 5], [12, 5], [13, 5],
+           [12, 0], [12, 2], [12, 6], [12, 7], [12, 9], [12, 10], [12, 11], [12, 13]],
   },
   tides: {
     name: 'Twin Tides', theme: 'tides', blurb: 'Two lanes merge into one. Made for duos', w: 20, h: 13, hp: 0.85,
@@ -185,7 +188,7 @@ export const DUO_HP = 2;
 export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
   const m = MAPS[map], md = MODES[mode];
   return {
-    map, mode, seed, tick: 0, rnd: makeRng(seed), ...buildPaths(m), spawned: 0, w: m.w, h: m.h, mapHp: m.hp || 1,
+    map, mode, seed, tick: 0, rnd: makeRng(seed), ...buildPaths(m), lava: new Set((m.lava || []).map(([x, z]) => x + ',' + z)), spawned: 0, w: m.w, h: m.h, mapHp: m.hp || 1,
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
@@ -193,7 +196,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
   };
 }
 
-const cellFree = (g, cx, cz) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.cells.has(cx + ',' + cz) && !g.towers.some(t => t.cx === cx && t.cz === cz);
+const cellFree = (g, cx, cz) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.cells.has(cx + ',' + cz) && !g.lava.has(cx + ',' + cz) && !g.towers.some(t => t.cx === cx && t.cz === cz);
 export const canPlace = cellFree;
 
 // Commands come in from the local UI (and, in co-op, from the other player).
