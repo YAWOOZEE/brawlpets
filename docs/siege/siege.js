@@ -4,13 +4,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=6';
+import * as S from './sim.js?v=7';
+import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=1';
 import { THEMES } from './themes.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const thumb = id => `art/pets/sm/${encodeURIComponent(id)}.png`;
-const ME = 'Y';   // prototype: one local player
+let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says who you are ('Y' in practice without it)
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [];
@@ -78,11 +79,63 @@ function effectsList(spec, st) {
 
 // ---------- setup screen ----------
 const LS = 'siege.v1';
-let setup = { map: 'zigzag', mode: 'normal', loadout: [] };
+// loadout: practice picks (any pet, finish and size by hand); mine: uids of pets you own (real games)
+let setup = { map: 'zigzag', mode: 'normal', loadout: [], mine: [], practice: false };
 try { Object.assign(setup, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { /* fresh */ }
 if (!S.MAPS[setup.map]) setup.map = 'zigzag';
 if (!S.MODES[setup.mode]) setup.mode = 'normal';
 const save = () => localStorage.setItem(LS, JSON.stringify(setup));
+
+// ---------- account: your Brawl Pets pets and Paw Coins ----------
+// Siege loads the Brawl Pets app without its screens (app.js headless mode) to learn who you are, which pets you own
+// and your coin balance. Runs are saved to /siege/<you>/<run id>: the fee when the game starts, the reward when it ends.
+let BP = null, MYPETS = [], BYUID = {};
+const ECON = {   // entry fee for each player, and what a clear pays each player (siege-design.md)
+  easy: { fee: 50, coins: 120 },
+  normal: { fee: 120, coins: 300, choice: 'rare' },
+  hard: { fee: 250, coins: 600, egg: 'epic' },
+  nightmare: { fee: 500, coins: 0, egg: 'legendary', kaiju: 0.15 },
+};
+const DAILY_FULL = 5;   // clears a day at full coins; after that coin rewards are halved (eggs aren't)
+const EGG_NAME = { rare: 'Rare', epic: 'Epic', legendary: 'Legendary', kaiju: 'Kaiju' };
+const online = () => !!(BP && BP.ME && BP.dbUrl());
+const real = () => online() && !setup.practice;
+const myKey = () => BP.syncKey(BP.ME);
+const partnerKey = () => BP?.PARTNER ? BP.syncKey(BP.PARTNER) : null;
+const nameOfKey = k => BP?.CFG.players.find(p => BP.syncKey(p.tag) === k)?.name || 'Partner';
+const fmtC = n => Math.floor(n).toLocaleString('en-US');
+const dbErr = e => e.message === 'rules' ? "Pet Siege isn't switched on in the database yet (it needs the new database rules)."
+  : e.message === 'poor' ? 'Not enough Paw Coins.' : "Couldn't reach the database. Check your connection and try again.";
+function rewardText(mode) {
+  const e = ECON[mode];
+  return e.choice ? `🪙 ${e.coins} or a ${EGG_NAME[e.choice]} egg` : e.egg && e.coins ? `🪙 ${e.coins} + an ${EGG_NAME[e.egg]} egg`
+    : e.egg ? `a ${EGG_NAME[e.egg]} egg + ${Math.round(e.kaiju * 100)}% chance of a Kaiju egg` : `🪙 ${e.coins}`;
+}
+function clearsToday() {
+  const day = new Date().toDateString();
+  return Object.values(BP.siegeRuns(BP.ME)).filter(r => r?.end?.won && new Date(r.end.t).toDateString() === day).length;
+}
+async function loadAccount() {
+  try {
+    window.BP_HEADLESS = true;
+    await import('../app.js?v=41');
+    BP = await window.BP_HEAD;
+  } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
+}
+function refreshPets() {
+  MYPETS = BP?.ME ? BP.myPets() : []; BYUID = Object.fromEntries(MYPETS.map(x => [x.uid, x]));
+  if (BP?.ME) ME = myKey();
+}
+
+// A loadout slot -> { pet, finish, size } (practice: picked by hand; real: the pet you own, as it is)
+function specOf(slot) {
+  if (!real()) return slot && BYID[slot.pet] ? slot : null;
+  const x = slot && BYUID[slot];
+  return x && BYID[x.pet.id] ? { pet: x.pet.id, finish: x.pet.finish || '', size: x.pet.size || '', uid: slot } : null;
+}
+const slots = () => real() ? setup.mine : setup.loadout;
+const withRole = s => ({ pet: s.pet, finish: s.finish || '', size: s.size || '', role: roleOf(BYID[s.pet]), swim: canSwim(BYID[s.pet]) });
+const specs = () => slots().map(specOf).filter(Boolean).map(withRole);
 
 function defaultLoadout() {
   const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin'];
@@ -91,27 +144,65 @@ function defaultLoadout() {
     return p ? { pet: p.id, finish: '', size: '' } : null;
   });
 }
+// Your best 5: one of each role first (fanciest first), then the fanciest of the rest.
+function defaultMine() {
+  const score = x => (x.tier || 0) + (x.pet.finish ? 2 : 0) + (x.pet.size ? 2 : 0) + (MODELS.has(x.pet.id) ? 1 : 0);
+  const list = MYPETS.filter(x => BYID[x.pet.id]).sort((a, b) => score(b) - score(a)), out = [], roles = new Set();
+  for (const x of list) { const r = roleOf(BYID[x.pet.id]); if (out.length < 5 && !roles.has(r)) { roles.add(r); out.push(x.uid); } }
+  for (const x of list) if (out.length < 5 && !out.includes(x.uid)) out.push(x.uid);
+  return out;
+}
+
+function renderAcct() {
+  const el = $('acct');
+  if (!BP) el.innerHTML = `<div class="acct warn">Couldn't load your Brawl Pets, so only practice games work right now.</div>`;
+  else if (!BP.ME) el.innerHTML = `<div class="acct warn">To play for coins and eggs, open <a href="./">Brawl Pets</a> on this device and pick who's playing. Practice games work without it.</div>`;
+  else if (!BP.dbUrl()) el.innerHTML = `<div class="acct warn">Hatch sync isn't set up, so only practice games work.</div>`;
+  else {
+    const eggs = BP.unopenedSiege();
+    el.innerHTML = `<div class="acct"><span>Playing as <b>${esc(BP.player(BP.ME).name)}</b></span><span class="coin">🪙 <b>${fmtC(BP.coins())}</b></span>
+      ${eggs ? `<a class="eggs" href="./#eggs">🥚 ${eggs} egg${eggs > 1 ? 's' : ''} to hatch</a>` : ''}</div>`;
+  }
+}
 
 function renderSetup() {
+  renderAcct();
+  const lock = !!LOBBY, R = real();
   $('maps').innerHTML = Object.entries(S.MAPS).map(([k, m]) =>
-    `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}"><b>${esc(m.name)}</b><span>${esc(m.blurb || '')}</span></button>`).join('');
+    `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}" ${lock && setup.map !== k ? 'disabled' : ''}><b>${esc(m.name)}</b><span>${esc(m.blurb || '')}</span></button>`).join('');
   $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
-    `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}"><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives</span></button>`).join('');
+    `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}" ${lock && setup.mode !== k ? 'disabled' : ''}><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives${R ? ` · 🪙 ${ECON[k].fee}` : ''}</span></button>`).join('');
+  const capped = R && clearsToday() >= DAILY_FULL;
+  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: some coins back for the waves you survived.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
+  $('rwline').hidden = !R;
+  const ready = !!(LOBBY && LOBBY.lobby.data?.ready?.[ME]);
   $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
-    const s = setup.loadout[i], p = s && BYID[s.pet];
-    if (!p) return `<button class="slot empty" data-slot="${i}">+</button>`;
+    const s = specOf(slots()[i]), p = s && BYID[s.pet];
+    if (!p) return `<button class="slot empty" data-slot="${i}" ${ready ? 'disabled' : ''}>+</button>`;
     const role = roleOf(p), st = S.towerStats({ role, size: s.size, finish: s.finish });
-    return `<button class="slot" data-slot="${i}"><img src="${thumb(p.id)}" alt=""><span class="nm">${esc(p.name)}</span>
+    return `<button class="slot" data-slot="${i}" ${ready ? 'disabled' : ''}><img src="${thumb(p.id)}" alt=""><span class="nm">${esc(p.name)}</span>
       <span class="rl">${S.ROLES[role].icon} ${role} · $${st.cost}</span>${s.finish || s.size ? `<span class="vr">${esc([s.finish, s.size].filter(Boolean).join(' '))}</span>` : ''}
       ${MODELS.has(p.id) ? '<span class="m3">3D</span>' : ''}${canSwim(p) ? '<span class="m3 sw">🌊 Swims</span>' : ''}</button>`;
   }).join('');
-  $('play').disabled = !setup.loadout.some(s => s && BYID[s.pet]);
+  const n = specs().length, fee = ECON[setup.mode].fee, poor = R && BP.coins() < fee;
+  $('play').hidden = lock;
+  $('play').disabled = !n || poor;
+  $('play').textContent = !R ? 'Play practice' : poor ? `Need 🪙 ${fmtC(fee - BP.coins())} more` : `Play solo · 🪙 ${fee}`;
+  $('duo').hidden = lock || !R || !BP.PARTNER;
+  $('duo').textContent = `Play with ${BP?.PARTNER ? BP.player(BP.PARTNER).name : ''}`;
+  $('duo').disabled = !n || poor;
+  $('prac').hidden = !online() || lock;
+  $('practice').checked = !!setup.practice;
+  $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : "You don't have any hatched pets yet. Hatch some in Brawl Pets first, or play practice.")
+    : 'Practice: any pet, with any finish and size you like. Free, and no rewards.';
+  renderLobby();
 }
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-map]'), md = e.target.closest('[data-mode]'), sl = e.target.closest('[data-slot]');
+  if (LOBBY && (m || md)) return;
   if (m) { setup.map = m.dataset.map; save(); renderSetup(); }
   if (md) { setup.mode = md.dataset.mode; save(); renderSetup(); }
-  if (sl) openPicker(+sl.dataset.slot);
+  if (sl && !sl.disabled) openPicker(+sl.dataset.slot);
 });
 
 // Pet picker
@@ -122,13 +213,26 @@ function openPicker(i) {
   $('pk-title').textContent = `Slot ${i + 1}`;
   $('pk-finish').innerHTML = '<option value="">No finish</option>' + Object.entries(S.FINISHES).map(([f, v]) => `<option${s.finish === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
   $('pk-size').innerHTML = '<option value="">Normal size</option>' + Object.entries(S.SIZES).map(([f, v]) => `<option${s.size === f ? ' selected' : ''} value="${f}">${f} – ${v.note}</option>`).join('');
+  $('pk-var').hidden = real();
   $('pk-search').value = '';
   closeInfo(); drawPicker();
   $('picker').hidden = false;
 }
 function drawPicker() {
-  const q = $('pk-search').value.trim().toLowerCase(), cur = setup.loadout[pickSlot]?.pet;
-  const list = PETS.filter(p => !q || (p.name + ' ' + roleOf(p) + ' ' + p.kind + (canSwim(p) ? ' swimmer swim water' : '')).toLowerCase().includes(q));
+  const q = $('pk-search').value.trim().toLowerCase();
+  const words = (p, extra = '') => (p.name + ' ' + roleOf(p) + ' ' + p.kind + ' ' + extra + (canSwim(p) ? ' swimmer swim water' : '')).toLowerCase();
+  if (real()) {
+    const cur = setup.mine[pickSlot], used = new Set(setup.mine.filter((u, i) => u && i !== pickSlot));
+    const list = MYPETS.filter(x => BYID[x.pet.id] && !used.has(x.uid) && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)))
+      .sort((a, b) => roleOf(BYID[a.pet.id]).localeCompare(roleOf(BYID[b.pet.id])) || BYID[a.pet.id].name.localeCompare(BYID[b.pet.id].name));
+    $('pk-grid').innerHTML = list.length ? `<div class="pkh">Your pets (${list.length})</div>` + list.map(x => {
+      const p = BYID[x.pet.id], v = [x.pet.finish, x.pet.size].filter(Boolean).join(' ');
+      return `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}</button>`;
+    }).join('') : `<p class="note">${MYPETS.length ? 'No pets match.' : 'You don\'t have any hatched pets yet. Hatch some in Brawl Pets first.'}</p>`;
+    return;
+  }
+  const cur = setup.loadout[pickSlot]?.pet;
+  const list = PETS.filter(p => !q || words(p).includes(q));
   const card = p => `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small></button>`;
   const a = list.filter(p => MODELS.has(p.id)), b = list.filter(p => !MODELS.has(p.id));
   $('pk-grid').innerHTML = (a.length ? `<div class="pkh">With 3D models (${a.length})</div>` + a.map(card).join('') : '') +
@@ -139,19 +243,22 @@ $('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
 $('picker').addEventListener('click', e => {
   if (e.target === $('picker')) { $('picker').hidden = true; return; }
   if (e.target.closest('[data-use]')) {
-    setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
+    if (real()) setup.mine[pickSlot] = infoPet;
+    else setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
     save(); renderSetup(); closeInfo(); $('picker').hidden = true; return;
   }
   if (e.target.closest('[data-back]')) { closeInfo(); return; }
   const b = e.target.closest('[data-pick]'); if (!b) return;
   showInfo(b.dataset.pick);
 });
+
 let infoPet = null;
 function closeInfo() { infoPet = null; $('pk-info').hidden = true; $('pk-info').innerHTML = ''; $('pk-grid').hidden = false; $('pk-search').hidden = false; }
-// Pet card: what this pet does as a tower, with the chosen finish and size.
-function showInfo(id) {
-  infoPet = id;
-  const p = BYID[id], role = roleOf(p), spec = { pet: id, role, finish: $('pk-finish').value, size: $('pk-size').value, swim: canSwim(p) };
+// Pet card: what this pet does as a tower, with its finish and size. key = a pet id (practice) or a pet you own (uid).
+function showInfo(key) {
+  infoPet = key;
+  const base = real() ? specOf(key) : { pet: key, finish: $('pk-finish').value, size: $('pk-size').value };
+  const id = base.pet, p = BYID[id], role = roleOf(p), spec = { ...base, role, swim: canSwim(p) };
   const st = S.towerStats(spec, 0), mx = S.towerStats(spec, S.MAX_LEVEL), R = S.ROLES[role];
   let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
@@ -175,6 +282,93 @@ function showInfo(id) {
   if (!s) return;
   s.finish = $('pk-finish').value; s.size = $('pk-size').value; save(); renderSetup();
 }));
+
+// ---------- duo lobby ----------
+// The host makes /siegelobby/<id>; the other player sees an invite and joins. Both pick pets and tap Ready (which
+// checks they can pay); when both are ready the host writes "go" with the seed and both games start together.
+let LOBBY = null;   // { lobby, host, started, going }
+async function hostLobby() {
+  const id = `b${Date.now()}-5`, lb = new Lobby(BP.dbUrl(), id, ME);
+  try { await lb.put('', { host: ME, map: setup.map, mode: setup.mode, t: new Date().toISOString() }); }
+  catch (e) { alert(dbErr(e)); return; }
+  await enterLobby(lb, true);
+}
+async function joinLobby(id) {
+  const lb = new Lobby(BP.dbUrl(), id, ME);
+  try { await lb.put('guest', ME); } catch (e) { alert(dbErr(e)); pollInvites(); return; }
+  await enterLobby(lb, false);
+}
+async function enterLobby(lb, host) {
+  LOBBY = { lobby: lb, host, started: false, going: false };
+  showInvite(null);
+  lb.onChange = d => onLobby(d);
+  try { await lb.open(); } catch (e) { LOBBY = null; alert(dbErr(e)); }
+  renderSetup();
+}
+function onLobby(d) {
+  if (!LOBBY) return;
+  if (LOBBY.started) { if (NET) netUpdate(d); return; }
+  if (!d) { closeLobby('The lobby was closed.'); return; }
+  if (!LOBBY.host && d.map && S.MAPS[d.map] && S.MODES[d.mode]) { setup.map = d.map; setup.mode = d.mode; }
+  const other = LOBBY.host ? d.guest : d.host;
+  if (other && d.left?.[other] !== undefined) { closeLobby(`${nameOfKey(other)} left the lobby.`); return; }
+  if (d.go) { startDuo(d); return; }
+  if (LOBBY.host && d.guest && d.ready?.[d.host] && d.ready?.[d.guest] && !LOBBY.going) {
+    LOBBY.going = true;
+    LOBBY.lobby.put('go', { seed: Math.floor(Math.random() * 2147483646) + 1, t: new Date().toISOString() })
+      .catch(e => { if (LOBBY) LOBBY.going = false; alert(dbErr(e)); });
+  }
+  renderSetup();
+}
+function closeLobby(msg) {
+  const L = LOBBY; LOBBY = null; L?.lobby.close();
+  renderSetup();
+  if (msg) setupMsg(msg);
+}
+async function leaveLobby() {
+  const L = LOBBY; if (!L) return;
+  LOBBY = null; L.lobby.close(); renderSetup();
+  if (L.host) await L.lobby.remove().catch(() => {}); else await L.lobby.put(`left/${ME}`, 0).catch(() => {});
+}
+async function toggleReady() {
+  const d = LOBBY.lobby.data || {};
+  if (d.ready?.[ME]) { await LOBBY.lobby.put(`ready/${ME}`, null).catch(e => alert(dbErr(e))); return; }
+  const sp = specs(), fee = ECON[d.mode || setup.mode].fee;
+  if (!sp.length) { alert('Pick at least one pet first.'); return; }
+  await BP.sync(); renderAcct();
+  if (BP.coins() < fee) { alert(`You need 🪙 ${fee} to play this.`); return; }
+  await LOBBY.lobby.put(`ready/${ME}`, encodeLoadout(sp)).catch(e => alert(dbErr(e)));
+}
+function renderLobby() {
+  const el = $('lobby');
+  if (!LOBBY) { el.hidden = true; el.innerHTML = ''; return; }
+  const d = LOBBY.lobby.data || {}, other = LOBBY.host ? d.guest : d.host, mode = d.mode || setup.mode, map = d.map || setup.map;
+  const otherName = other ? nameOfKey(other) : BP.player(BP.PARTNER)?.name || 'Your partner';
+  const st = k => !k ? '<em>not here yet</em>' : d.ready?.[k] ? '<b class="ok">✓ Ready</b>' : '<em>picking pets…</em>';
+  el.innerHTML = `<div class="lobbox"><div class="lbh"><b>🤝 Duo lobby</b><span>${esc(S.MAPS[map]?.name)} · ${S.MODES[mode]?.name} · 🪙 ${ECON[mode].fee} each</span></div>
+    <div class="lbp"><div><b>${esc(nameOfKey(ME))}</b> <small>you</small>${st(ME)}</div><div><b>${esc(otherName)}</b>${st(other)}</div></div>
+    <p class="note">${!other ? `Waiting for ${esc(otherName)} to open Pet Siege and tap Join.` : `Starts when you're both ready. Shared lives; you each have your own cash and pets. Pests have double health.`}</p>
+    <div class="row"><button class="go small" id="lb-ready">${d.ready?.[ME] ? 'Not ready' : `Ready · 🪙 ${ECON[mode].fee}`}</button><button class="alt" id="lb-leave">Leave lobby</button></div></div>`;
+  el.hidden = false;
+  $('lb-ready').onclick = toggleReady; $('lb-leave').onclick = leaveLobby;
+}
+// Invites: the other player's newest open lobby (checked every few seconds on the setup screen).
+async function pollInvites() {
+  if (!online() || LOBBY || G || setup.practice || document.hidden) { if (!online() || LOBBY || G || setup.practice) showInvite(null); return; }
+  try {
+    const list = await listLobbies(BP.dbUrl()), pk = partnerKey(), now = Date.now();
+    showInvite(list.find(l => l.host === pk && !l.guest && !l.go && now - Date.parse(l.t) < 30 * 60e3) || null);
+  } catch { showInvite(null); }
+}
+function showInvite(l) {
+  const el = $('invite');
+  if (!l || LOBBY || G) { el.hidden = true; el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="invite"><span>🤝 <b>${esc(nameOfKey(l.host))}</b> invited you: ${esc(S.MAPS[l.map]?.name || l.map)} · ${esc(S.MODES[l.mode]?.name || l.mode)} · 🪙 ${ECON[l.mode]?.fee ?? '?'} each</span><button class="go small" data-join="${esc(l.id)}">Join</button></div>`;
+  el.hidden = false;
+}
+$('invite').addEventListener('click', e => { const b = e.target.closest('[data-join]'); if (b) { b.disabled = true; joinLobby(b.dataset.join); } });
+let msgT;
+function setupMsg(text) { const el = $('smsg'); el.textContent = text; el.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { el.hidden = true; }, 6000); }
 
 // ---------- 3D ----------
 const loader = new GLTFLoader();
@@ -512,30 +706,124 @@ const floatTxt = (text, x, z, color = '#ffc93c') => {
 };
 
 // ---------- game flow ----------
-function startGame() {
-  const loadout = setup.loadout.filter(s => s && BYID[s.pet]).map(s => ({ ...s, role: roleOf(BYID[s.pet]), swim: canSwim(BYID[s.pet]) }));
+// ---------- starting a game ----------
+let NET = null, RUN = null;   // NET: co-op lockstep (duo games); RUN: { id, mode, paid } for a game played for coins
+const meP = () => G.players.find(p => p.id === ME) || G.players[0];
+
+// Pay the entry fee: saves the run, so the fee comes off your balance. Returns the run id, or null.
+async function payFee(mode, map, duo) {
+  const fee = ECON[mode].fee, id = `b${Date.now()}-6`;
+  try {
+    await BP.sync();
+    if (BP.coins() < fee) throw new Error('poor');
+    const r = await fetch(`${BP.dbUrl()}/siege/${ME}/${id}.json`, { method: 'PUT',
+      body: JSON.stringify({ map, mode, fee, t: new Date().toISOString(), ...(duo ? { duo } : {}) }) });
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+    BP.sync().then(renderAcct, () => {});
+    return id;
+  } catch (e) { alert(dbErr(e)); return null; }
+}
+async function playSolo() {
+  const sp = specs(); if (!sp.length) return;
+  let run = null;
+  if (real()) {
+    $('play').disabled = true;
+    run = await payFee(setup.mode, setup.map, '');
+    $('play').disabled = false;
+    if (!run) return;
+  }
+  startGame({ map: setup.map, mode: setup.mode, seed: (Date.now() & 0x7fffffff) || 1, players: [{ id: ME, name: 'You', loadout: sp }], run });
+}
+async function startDuo(d) {
+  if (LOBBY.started) return;
+  LOBBY.started = true;
+  const other = LOBBY.host ? d.guest : d.host;
+  const players = [d.host, d.guest].map(k => ({ id: k, name: nameOfKey(k), loadout: decodeLoadout(d.ready[k]).filter(s => BYID[s.pet]).map(withRole) }));
+  NET = new Lockstep(LOBBY.lobby, ME, other, { tps: S.TPS, isHost: LOBBY.host });
+  const run = await payFee(d.mode, d.map, LOBBY.lobby.id);
+  if (!run) { await NET.leave(); NET = null; closeLobby(); return; }
+  startGame({ map: d.map, mode: d.mode, seed: d.go.seed, players, run });
+  netUpdate(LOBBY.lobby.data);
+}
+function startGame({ map, mode, seed, players, run }) {
   bossPetId = pickBossPet();
-  G = S.newGame({ map: setup.map, mode: setup.mode, seed: (Date.now() & 0x7fffffff), players: [{ id: ME, name: 'You', loadout }] });
-  specsUI = loadout;
-  $('setup').hidden = true; $('game').hidden = false; $('endbox').hidden = true;
+  G = S.newGame({ map, mode, seed, players });
+  RUN = run ? { id: run, mode, paid: null } : null;
+  specsUI = meP().loadout;
+  $('setup').hidden = true; $('game').hidden = false; $('endbox').hidden = true; $('netwait').hidden = true;
+  $('pause').hidden = !!NET;
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
   towerObjs.clear(); enemyObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
-  Promise.all(loadout.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [], [loadPests()])).then(() => { $('loading').hidden = true; });
+  const all = players.flatMap(p => p.loadout);
+  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [], [loadPests()])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
   last = performance.now();
-  if (!looping) { looping = true; requestAnimationFrame(frame); }
+  if (!looping) { looping = true; raf(frame); }
 }
 
+// A move from this player. Solo: runs now. Duo: checked here, then sent to run on a tick both browsers agree on.
 function cmd(c) {
+  if (NET) {
+    const me = meP();
+    let ok = G.phase !== 'won' && G.phase !== 'lost';
+    if (c.t === 'place') {
+      const spec = me.loadout[c.slot];
+      ok = ok && !!spec && S.canPlace(G, c.cx, c.cz, spec) && me.cash >= S.towerStats(spec, 0).cost;
+      if (ok) ringFx(c.cx + 0.5, c.cz + 0.5, 0.6, 0x4dc3ff, 0.6);
+    }
+    if (ok) NET.send(c, G.tick, speed);
+    return ok;
+  }
   const ok = S.apply(G, { p: ME, ...c });
   handleEvents(); drawHud(); drawHotbar(); drawPanel();
   return ok;
+}
+function runCmd(c) { if (c.t === 'speed') speed = c.v; else S.apply(G, c); }
+
+// ---------- co-op ----------
+let snapAt = 0, goneTold = false;
+function netUpdate(d) {
+  if (!NET || !G) return;
+  NET.update(d);
+  if (!d) return;
+  // a split: the host sends its whole game, the guest takes it
+  if (NET.isHost && NET.split(d) && performance.now() - snapAt > 3000) {
+    snapAt = performance.now();
+    NET.lobby.put('snap', `${G.tick}|${S.snapshot(G)}`).catch(() => {});
+  }
+  if (!NET.isHost && d.snap && d.snap !== NET.snapSeen) {
+    const first = NET.snapSeen === '';
+    NET.snapSeen = d.snap;
+    if (!first || G.tick > 0) {
+      const i = d.snap.indexOf('|');
+      S.restore(G, d.snap.slice(i + 1)); NET.myHashes.clear(); rebuildTowers(); acc = 0;
+    }
+  }
+}
+function rebuildTowers() {
+  for (const o of towerObjs.values()) o.removeFromParent();
+  towerObjs.clear();
+  for (const t of G.towers) {
+    const o = makeTowerVisual(t.spec); o.position.set(t.x, 0, t.z); o.userData.t = t; o.userData.hop = 0; o.userData.lvl = t.level;
+    board.add(o); towerObjs.set(t.id, o);
+  }
+  selected = null; drawPanel(); updateSelRing(); drawHud(); drawHotbar();
+}
+function netStatus() {
+  const el = $('netwait'), other = nameOfKey(NET.other);
+  if (NET.kicked) { G.phase = 'lost'; showEnd('lost', `You lost connection, so ${esc(other)} kept playing without you.`); return; }
+  if (NET.gone !== null && !goneTold) { goneTold = true; toast(`${other} left`, 'Their pets stay. Keep going!'); }
+  const w = !NET.canStep(G.tick) ? NET.waitingFor() : 0;
+  if (w < 2500) { el.hidden = true; return; }
+  const html = `Waiting for ${esc(other)}…${w > 15000 ? ' <button class="go small" id="dropbtn">Keep playing solo</button>' : ''}`;
+  if (el._html !== html) { el._html = html; el.innerHTML = html; const b = $('dropbtn'); if (b) b.onclick = () => NET.dropOther(); }
+  el.hidden = false;
 }
 
 function handleEvents() {
@@ -589,7 +877,7 @@ function toast(a, b = '', boss = false) {
 function flashLives() { const b = $('h-lives'); b.animate([{ transform: 'scale(1.4)', color: '#fff' }, { transform: 'scale(1)' }], 300); }
 
 function drawHud() {
-  const p = G.players[0];
+  const p = meP();
   $('h-wave').textContent = `${G.wave}/${G.maxWaves}`;
   $('h-lives').textContent = Math.max(0, Math.ceil(G.lives));
   $('h-cash').textContent = '$' + Math.floor(p.cash);
@@ -605,7 +893,7 @@ function drawHud() {
 // Only rewrite the HTML when it changed: replacing a button between press and release drops the click.
 const setHTML = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
 function drawHotbar() {
-  const p = G.players[0];
+  const p = meP();
   setHTML($('hotbar'), specsUI.map((s, i) => {
     const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
     const maxed = lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim;
@@ -637,7 +925,7 @@ function drawPanel() {
   if (!t) { el.hidden = true; return; }
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
-  const pet = BYID[t.spec.pet], mine = t.p === ME, cash = G.players.find(p => p.id === ME).cash;
+  const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash;
   const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
@@ -646,8 +934,8 @@ function drawPanel() {
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>
-    ${S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
-    ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : '<div class="owner">Teammate\'s pet</div>'}`);
+    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
+    ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
   el.hidden = false;
 }
 $('tpanel').addEventListener('pointerdown', e => {
@@ -666,24 +954,85 @@ function updateSelRing() {
 }
 
 $('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });
-$('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; drawHud(); };
+$('speed').onclick = () => { const v = speed === 1 ? 2 : speed === 2 ? 3 : 1; if (NET) cmd({ t: 'speed', v }); else { speed = v; drawHud(); } };
 $('pause').onclick = () => { paused = !paused; drawHud(); };
 $('auto').onclick = () => cmd({ t: 'auto', on: !G.autoSkip });
-$('exit').onclick = () => { if (G.phase === 'won' || G.phase === 'lost' || confirm('Leave this game?')) leave(); };
-function leave() { G = null; $('game').hidden = true; $('setup').hidden = false; renderSetup(); }
+$('exit').onclick = async () => {
+  if (G.phase === 'won' || G.phase === 'lost' || endShown) { leave(); return; }
+  const back = RUN ? lossCoins(G.wave - 1) : 0;
+  if (!confirm(RUN ? `Leave this game? You get 🪙 ${back} back for the waves you survived.` : 'Leave this game?')) return;
+  if (NET) await NET.leave();
+  if (RUN && !RUN.paid) await payReward(false, Math.max(0, G.wave - 1)).catch(() => {});
+  leave();
+};
+addEventListener('beforeunload', e => { if (G && RUN && !RUN.paid) e.preventDefault(); });
+function leave() {
+  G = null; NET = null; RUN = null; endShown = false; goneTold = false;
+  if (LOBBY) { const L = LOBBY; LOBBY = null; L.lobby.close(); }
+  $('game').hidden = true; $('setup').hidden = false; $('netwait').hidden = true;
+  refreshPets(); renderSetup();
+  if (online()) BP.sync().then(() => { refreshPets(); renderSetup(); }, () => {});
+}
 
-function showEnd(kind) {
-  const won = kind === 'won', p = G.players[0], md = S.MODES[G.mode];
-  const REW = { easy: '120 coins', normal: '300 coins or a Rare egg', hard: '600 coins + an Epic egg', nightmare: 'Legendary egg + Kaiju egg chance' };
-  const survived = won ? G.wave : G.wave - 1;
-  $('endbox').innerHTML = `<div class="endcard ${kind}"><h2>${won ? 'Victory!' : 'Den overrun'}</h2>
+// ---------- rewards ----------
+const lossCoins = survived => RUN ? Math.round(ECON[RUN.mode].fee * 0.8 * Math.max(0, survived) / S.MODES[RUN.mode].waves) : 0;
+// Saves the end of the run: coins (and eggs, which are yours alone). choice = 'coins' | 'egg' where a mode offers both.
+async function payReward(won, survived, choice = 'coins') {
+  const e = ECON[RUN.mode];
+  let coins = won ? e.coins : lossCoins(survived), capped = false;
+  if (won && coins && clearsToday() >= DAILY_FULL) { coins = Math.round(coins / 2); capped = true; }
+  const eggs = {}, ts = RUN.id.match(/^b(\d+)-/)[1];
+  const egg = (key, n) => {
+    const tier = key === 'kaiju' ? BP.CFG.coins.specialVariantTier : BP.SHOP_TIER[key];
+    const p = BP.rollPet(tier, key === 'kaiju' ? { kind: 'kaiju', vt: tier } : {}), pet = { id: p.id, kind: p.kind };
+    if (p.finish) pet.finish = p.finish; if (p.size) pet.size = p.size;
+    eggs[`b${ts}-${n}`] = { egg: key, tier, pet };
+  };
+  if (won) {
+    if (e.choice && choice === 'egg') { coins = 0; egg(e.choice, 7); }
+    if (e.egg) egg(e.egg, 7);
+    if (e.kaiju && Math.random() < e.kaiju) egg('kaiju', 8);
+  }
+  const end = { won, waves: survived, coins, t: new Date().toISOString(), ...(Object.keys(eggs).length ? { eggs } : {}) };
+  const r = await fetch(`${BP.dbUrl()}/siege/${ME}/${RUN.id}/end.json`, { method: 'PUT', body: JSON.stringify(end) });
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+  RUN.paid = { ...end, capped };
+  await BP.sync().catch(() => {});
+  return RUN.paid;
+}
+function rewardHTML(end) {
+  const eggs = Object.values(end.eggs || {});
+  return `<div class="rwgot">${end.coins ? `<span>🪙 <b>+${fmtC(end.coins)}</b> Paw Coins${end.capped ? ' <small>(halved: 5+ clears today)</small>' : ''}</span>` : ''}
+    ${eggs.map(x => `<span>🥚 <b>${EGG_NAME[x.egg] || x.egg} egg!</b></span>`).join('')}
+    ${!end.coins && !eggs.length ? '<span>No coins this time</span>' : ''}</div>
+    ${eggs.length ? '<a class="go small hatch" href="./#eggs">Hatch it in Brawl Pets</a>' : ''}`;
+}
+let endShown = false;
+function showEnd(kind, why = '') {
+  if (endShown) return;
+  endShown = true;
+  const won = kind === 'won', p = meP(), md = S.MODES[G.mode];
+  const survived = won ? G.wave : Math.max(0, G.wave - 1);
+  const team = G.players.length > 1 ? `<p class="team">${G.players.map(x => `${esc(x.id === ME ? 'You' : x.name)}: ${x.kills} pops`).join(' · ')}</p>` : '';
+  $('endbox').innerHTML = `<div class="endcard ${kind}"><h2>${won ? 'Victory!' : why ? 'Disconnected' : 'Den overrun'}</h2>
+    ${why ? `<p>${why}</p>` : ''}
     <p>${md.name} · ${esc(S.MAPS[G.map].name)} · ${won ? `all ${G.maxWaves} waves` : `survived ${survived} of ${G.maxWaves} waves`}</p>
-    <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>
-    <div class="rw">${won ? `Reward: <b>${REW[G.mode]}</b>` : `Reward: <b>${survived * 5} coins</b> for waves survived`}<small>Rewards and entry fees aren't real yet</small></div>
-    <div class="row"><button class="go small" id="again">Play again</button></div>
-    <button class="alt" id="toSetup">Change loadout</button></div>`;
+    <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>${team}
+    <div class="rw" id="rw">${RUN ? 'Paying out…' : 'Practice game: no rewards'}</div>
+    <div class="row">${!NET && !RUN ? '<button class="go small" id="again">Play again</button>' : ''}</div>
+    <button class="alt" id="toSetup">${NET ? 'Back' : 'Change loadout'}</button></div>`;
   $('endbox').hidden = false;
-  $('again').onclick = startGame; $('toSetup').onclick = leave;
+  if ($('again')) $('again').onclick = playSolo;
+  $('toSetup').onclick = leave;
+  if (NET) { NET.flush(G.tick, speed, true); LOBBY?.lobby.close(); }
+  if (!RUN || RUN.paid) return;
+  const pay = choice => payReward(won, survived, choice).then(end => { $('rw').innerHTML = rewardHTML(end); renderAcct(); },
+    err => { $('rw').innerHTML = `<span class="bad">${esc(dbErr(err))}</span> <button class="go small" id="retry">Try again</button>`; $('retry').onclick = () => { $('rw').textContent = 'Paying out…'; pay(choice); }; });
+  const e = ECON[RUN.mode];
+  if (won && e.choice) {
+    $('rw').innerHTML = `Pick your reward:<div class="pickrw"><button class="go small" data-rw="coins">🪙 ${e.coins} coins</button><button class="go small" data-rw="egg">🥚 ${EGG_NAME[e.choice]} egg</button></div>`;
+    $('rw').querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { $('rw').textContent = 'Paying out…'; pay(b.dataset.rw); });
+  } else pay('coins');
 }
 
 // ---------- input: placing and selecting ----------
@@ -712,7 +1061,7 @@ $('cv').addEventListener('pointermove', e => {
   const c = cellAt(e); hoverCell = c;
   if (!c) { ghost.visible = false; return; }
   ghost.visible = true; ghost.position.set(c[0] + 0.5, 0, c[1] + 0.5);
-  const ok = S.canPlace(G, c[0], c[1], specsUI[placing]) && G.players.find(p => p.id === ME).cash >= S.towerStats(specsUI[placing], 0).cost;
+  const ok = S.canPlace(G, c[0], c[1], specsUI[placing]) && meP().cash >= S.towerStats(specsUI[placing], 0).cost;
   ghost.userData.ring.children.forEach(m => m.material.color.set(ok ? 0xffffff : 0xff4d5e));
 });
 $('cv').addEventListener('pointerup', e => {
@@ -737,13 +1086,29 @@ addEventListener('keydown', e => {
 
 // ---------- frame loop ----------
 let hudTick = 0, looping = false;
+// Local testing only (?testloop): run the loop on a timer, so a game keeps going in a background tab.
+const raf = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('testloop')
+  ? cb => setTimeout(() => cb(performance.now()), 33) : cb => requestAnimationFrame(cb);
 function frame(now) {
   if (!G) { looping = false; return; }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!paused && G.phase !== 'won' && G.phase !== 'lost') {
     acc += dt * speed;
     let n = 0;
-    while (acc >= 1 / S.TPS && n < 12) { S.step(G); acc -= 1 / S.TPS; n++; }
+    if (NET) {
+      // lockstep: run my and the other player's moves on their tick; never step past their beat
+      const ahead = NET.otherThrough - NET.delay(speed) - G.tick;   // ticks the other player is ahead of me
+      if (ahead > 4) acc += Math.min(ahead, 6) / S.TPS;
+      while (acc >= 1 / S.TPS && n < 12) {
+        if (!NET.canStep(G.tick)) { acc = Math.min(acc, 1 / S.TPS); break; }
+        for (const x of NET.cmdsAt(G.tick)) runCmd(x.c);
+        S.step(G); acc -= 1 / S.TPS; n++;
+        if (G.tick % 90 === 0) NET.checkpoint(G.tick, S.stateHash(G));
+      }
+      NET.flush(G.tick, speed);
+      netStatus();
+      if (!G) return;
+    } else while (acc >= 1 / S.TPS && n < 12) { S.step(G); acc -= 1 / S.TPS; n++; }
     if (n) handleEvents();
     if ((hudTick += n) >= 6) { hudTick = 0; drawHud(); drawHotbar(); if (selected) drawPanel(); }
     if (selected && !G.towers.some(t => t.id === selected)) { selected = null; drawPanel(); updateSelRing(); }
@@ -805,7 +1170,7 @@ function frame(now) {
   fx = fx.filter(f => { f.t += dt; const k = Math.min(1, f.t / f.dur); f.upd(k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true; });
   controls.update();
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
+  raf(frame);
 }
 const _c = new THREE.Color(), _h = {};
 function hslPulse(finish, t) {
@@ -815,12 +1180,22 @@ function hslPulse(finish, t) {
 }
 
 window.__siege = () => G;   // for debugging in the console
+window.__siegeCmd = c => cmd(c);   // send a move exactly as a tap would (for testing)
 window.__siegeR = () => ({ renderer, scene, camera, controls });
 
 // ---------- boot ----------
 (async () => {
-  await loadData();
-  if (!setup.loadout.length || !setup.loadout.some(s => s && BYID[s?.pet])) { setup.loadout = defaultLoadout(); save(); }
-  renderSetup();
-  $('play').onclick = startGame;
+  await Promise.all([loadData(), loadAccount()]);
+  refreshPets();
+  if (!setup.loadout.length || !setup.loadout.some(s => s && BYID[s?.pet])) setup.loadout = defaultLoadout();
+  if (online() && !setup.mine.some(u => BYUID[u])) setup.mine = defaultMine();
+  save(); renderSetup();
+  $('play').onclick = playSolo;
+  $('duo').onclick = hostLobby;
+  $('practice').onchange = e => { setup.practice = e.target.checked; save(); renderSetup(); pollInvites(); };
+  if (online()) {
+    sweepLobbies(BP.dbUrl()).catch(() => {});
+    pollInvites(); setInterval(pollInvites, 4000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !G) BP.sync().then(() => { refreshPets(); renderSetup(); }, () => {}); });
+  }
 })();

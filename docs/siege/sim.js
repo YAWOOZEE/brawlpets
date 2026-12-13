@@ -4,15 +4,22 @@
 export const TPS = 30;                       // simulation ticks per second
 const DT = 1 / TPS;
 
+// Only + - * / and sqrt in game logic: those give the same bits in every browser engine (Math.hypot, pow, sin
+// etc. can differ in the last digit between Safari and Chrome, which would slowly split a co-op game in two).
+const hyp = (x, z) => Math.sqrt(x * x + z * z);
+const powi = (b, n) => { let r = 1; for (let i = 0; i < n; i++) r *= b; return r; };
+
 export function makeRng(seed) {
   let s = seed >>> 0;
-  return () => {
+  const f = () => {
     s = (s + 0x6D2B79F5) >>> 0;
     let t = s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  f.get = () => s; f.set = v => { s = v >>> 0; };
+  return f;
 }
 
 // ---------- maps ----------
@@ -66,7 +73,7 @@ export function buildPath(points) {
   const segs = []; let total = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
+    const len = hyp(bx - ax, bz - az);
     segs.push({ ax, az, bx, bz, len, start: total });
     total += len;
   }
@@ -134,13 +141,13 @@ export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
 export function towerStats(spec, level = 0) {
   const r = ROLES[spec.role], sz = SIZES[spec.size] || {};
-  const up = Math.pow(1.45, level);
+  const up = powi(1.45, level);
   return {
     role: spec.role, kind: r.kind, ground: !!r.ground, pierce: !!r.pierce,
     cost: Math.round(r.cost * (sz.cost || 1) / 5) * 5,
     range: (r.range + (sz.range || 0) + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level),
     dmg: r.dmg * (sz.dmg || 1) * up,
-    rate: r.rate * (sz.rate || 1) * Math.pow(1.1, level),
+    rate: r.rate * (sz.rate || 1) * powi(1.1, level),
     splash: r.splash || 0, slow: r.slow || null, freeze: r.freeze || 0, aura: r.aura || null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
@@ -260,7 +267,7 @@ function auraFor(g, t) {
   for (const o of g.towers) {
     if (o === t) continue;
     const st = towerStats(o.spec, o.level);
-    if (!st.aura || Math.hypot(o.x - t.x, o.z - t.z) > st.range) continue;
+    if (!st.aura || hyp(o.x - t.x, o.z - t.z) > st.range) continue;
     const lv = 1 + 0.25 * o.level;
     if (st.aura.dmg) b.dmg = Math.max(b.dmg, 1 + st.aura.dmg * lv);
     if (st.aura.rate) b.rate = Math.max(b.rate, 1 + st.aura.rate * lv);
@@ -300,12 +307,12 @@ function onHit(g, t, st, e, dmg) {
   if (f === 'Aqua' && g.rnd() < 0.2 && !PESTS[e.type].boss) e.d = Math.max(0, e.d - 0.45);
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
-    for (const o of g.enemies) if (o !== e && o.hp > 0 && Math.hypot(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
+    for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
     g.events.push({ e: 'burst', x, z, color: FINISHES.Meteor.color });
   }
   if (f === 'Electric') {
     const [x, z] = epos(g, e);
-    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, Math.hypot(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, hyp(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
     for (const [o] of near) { hurt(g, t, o, dmg * 0.5, false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
   }
 }
@@ -357,7 +364,7 @@ export function step(g) {
       if (e.hidden && !st.detect) continue;
       if (e.flying && st.ground) continue;
       const [x, z] = epos(g, e);
-      if (Math.hypot(x - t.x, z - t.z) <= range) inRange.push(e);
+      if (hyp(x - t.x, z - t.z) <= range) inRange.push(e);
     }
     if (!inRange.length) continue;
     const dmg = st.dmg * a.dmg;
@@ -379,7 +386,7 @@ export function step(g) {
       for (const o of g.enemies) {
         if (o.hp <= 0 || (o.flying && st.ground)) continue;
         const [ox, oz] = epos(g, o);
-        if (Math.hypot(ox - ex, oz - ez) <= st.splash) onHit(g, t, st, o, o === e ? dmg : dmg * 0.7);
+        if (hyp(ox - ex, oz - ez) <= st.splash) onHit(g, t, st, o, o === e ? dmg : dmg * 0.7);
       }
     } else onHit(g, t, st, e, dmg);
   }
@@ -392,4 +399,28 @@ export function step(g) {
     if (g.wave >= g.maxWaves) { g.phase = 'won'; g.events.push({ e: 'won' }); return; }
     g.phase = 'between'; g.betweenT = (g.autoSkip ? 3 : 8) * TPS;
   }
+}
+
+// ---------- co-op sync helpers ----------
+// Everything that changes during a game, as text (the map, paths and rng function are rebuilt from the seed).
+const FIXED = new Set(['paths', 'cells', 'lava', 'water', 'rnd', 'events']);
+export function snapshot(g) {
+  const o = { rs: g.rnd.get() };
+  for (const [k, v] of Object.entries(g)) if (!FIXED.has(k)) o[k] = v;
+  return JSON.stringify(o);
+}
+export function restore(g, text) {
+  const o = JSON.parse(text);
+  g.rnd.set(o.rs); delete o.rs;
+  Object.assign(g, o); g.events = [];
+}
+// A short fingerprint of the game state; both players compare it now and then to catch a split.
+export function stateHash(g) {
+  let h = 2166136261;
+  const mix = n => { h = Math.imul(h ^ (n | 0), 16777619); h = Math.imul(h ^ ((n / 4294967296) | 0), 16777619); };
+  mix(g.tick); mix(g.lives); mix(g.wave); mix(g.nextId); mix(g.enemies.length); mix(g.towers.length);
+  for (const p of g.players) { mix(Math.round(p.cash * 100)); mix(p.kills); }
+  for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
+  for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); }
+  return (h >>> 0).toString(36);
 }

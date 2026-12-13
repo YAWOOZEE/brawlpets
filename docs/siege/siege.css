@@ -140,3 +140,31 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .alt2 { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; font-family: "Lilita One"; font-size: 18px; }
 
 .slot .m3.sw { background: #123c5a; color: #9fe3ff; }
+
+/* accounts, fees, lobby */
+.acct { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; margin-top: 14px; font-size: 14px; }
+.acct .coin { color: var(--gold); } .acct .coin b { font-size: 17px; }
+.acct .eggs { margin-left: auto; color: var(--win); font-weight: 800; text-decoration: none; }
+.acct.warn { color: var(--muted); } .acct a { color: var(--y); }
+.choice:disabled { opacity: .35; }
+.rwline { margin: 8px 0 0; } .rwline b { color: var(--gold); } .rwline em { display: block; color: var(--loss); font-style: normal; margin-top: 4px; }
+.playrow { display: flex; gap: 10px; flex-wrap: wrap; } .playrow .go { flex: 1; min-width: 150px; }
+.go.duo { background: linear-gradient(180deg, #6fd3ff, #2a9fe0); }
+.go:disabled { opacity: .5; }
+.prac { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
+.invite { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #12324a; border: 2px solid var(--y); border-radius: 14px; padding: 10px 14px; margin-top: 12px; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 4px rgba(77, 195, 255, .2); } }
+.smsg { background: var(--panel); border-left: 3px solid var(--loss); padding: 8px 12px; border-radius: 8px; }
+.lobbox { background: var(--panel); border: 2px solid var(--y); border-radius: 16px; padding: 12px 14px; margin-top: 14px; }
+.lbh { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .lbh span { color: var(--muted); font-size: 13px; }
+.lbp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.lbp > div { background: var(--bg2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.lbp small { color: var(--muted); } .lbp em { color: var(--muted); font-size: 12px; font-style: normal; } .lbp .ok { color: var(--win); }
+.lobbox .row { display: flex; gap: 8px; } .lobbox .row .go { flex: 2; } .lobbox .row .alt { flex: 1; }
+.pk em { font-style: normal; font-size: 11px; color: var(--gold); }
+.netwait { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: rgba(18, 15, 36, .92); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; pointer-events: auto; z-index: 5; }
+.pickrw { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.rwgot { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 16px; } .rwgot b { color: var(--gold); }
+.hatch { display: inline-block; margin-top: 8px; text-decoration: none; }
+.endcard .team { color: var(--muted); font-size: 13px; }
+.rw .bad { color: var(--loss); }

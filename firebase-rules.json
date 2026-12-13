@@ -134,6 +134,161 @@
           }
         }
       }
+    },
+    "siege": {
+      ".read": true,
+      "$player": {
+        ".validate": "($player === 'QUJL8CLUC' || $player === '2QL9URJRV')",
+        "$run": {
+          ".write": "!data.exists()",
+          ".validate": "$run.matches(/^b[0-9]+-6$/) && newData.hasChildren(['map', 'mode', 'fee', 't'])",
+          "map": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "mode": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "fee": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "duo": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "end": {
+            ".write": "!data.exists()",
+            ".validate": "newData.hasChildren(['won', 'waves', 'coins', 't'])",
+            "won": {
+              ".validate": "newData.isBoolean()"
+            },
+            "waves": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "coins": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000"
+            },
+            "t": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "eggs": {
+              "$egg": {
+                ".validate": "$egg.matches(/^b[0-9]+-[78]$/) && newData.hasChildren(['egg', 'tier', 'pet'])",
+                "egg": {
+                  ".validate": "newData.val() === 'common' || newData.val() === 'rare' || newData.val() === 'epic' || newData.val() === 'mythic' || newData.val() === 'legendary' || newData.val() === 'artist' || newData.val() === 'candy' || newData.val() === 'kaiju'"
+                },
+                "tier": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+                },
+                "pet": {
+                  ".validate": "newData.hasChildren(['id', 'kind'])",
+                  "id": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "kind": {
+                    ".validate": "newData.val() === 'brawler' || newData.val() === 'artist' || newData.val() === 'candy' || newData.val() === 'kaiju' || newData.val() === 'event'"
+                  },
+                  "finish": {
+                    ".validate": "newData.isString() && newData.val().length <= 20"
+                  },
+                  "size": {
+                    ".validate": "newData.isString() && newData.val().length <= 20"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "siegelobby": {
+      ".read": true,
+      "$lobby": {
+        ".write": "!data.exists() || !newData.exists()",
+        ".validate": "$lobby.matches(/^b[0-9]+-5$/) && newData.hasChildren(['host', 'map', 'mode', 't'])",
+        "host": {
+          ".validate": "(newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV')"
+        },
+        "map": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "mode": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "guest": {
+          ".write": "!data.exists()",
+          ".validate": "(newData.val() === 'QUJL8CLUC' || newData.val() === '2QL9URJRV') && newData.val() !== newData.parent().child('host').val()"
+        },
+        "ready": {
+          "$p": {
+            ".write": true,
+            ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV') && newData.isString() && newData.val().length <= 600"
+          }
+        },
+        "go": {
+          ".write": "!data.exists()",
+          ".validate": "newData.hasChildren(['seed', 't'])",
+          "seed": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2147483647"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "beat": {
+          "$p": {
+            ".write": true,
+            ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV') && newData.isNumber()"
+          }
+        },
+        "cmd": {
+          "$p": {
+            ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV')",
+            "$n": {
+              ".write": "!data.exists()",
+              ".validate": "$n.matches(/^[0-9]+$/) && newData.isString() && newData.val().length <= 120"
+            }
+          }
+        },
+        "hash": {
+          "$p": {
+            ".write": true,
+            ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV') && newData.isString() && newData.val().length <= 40"
+          }
+        },
+        "snap": {
+          ".write": true,
+          ".validate": "newData.isString() && newData.val().length <= 300000"
+        },
+        "left": {
+          "$p": {
+            ".write": "!data.exists()",
+            ".validate": "($p === 'QUJL8CLUC' || $p === '2QL9URJRV') && newData.isNumber()"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

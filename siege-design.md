@@ -59,3 +59,12 @@ Test only against the local fake Firebase until rules are approved.
 - dog_run: all but the Gremlin. The Skitter failed 4 API rigs, so it was rigged by hand on meshy.ai (leg markers placed manually), exported as FBX and converted to GLB in the browser (three.js FBXLoader -> GLTFExporter).
 - Credits: 245 (models + v1 rigs) + 105 (checks, v2 rigs, animations) = 350.
 - The game plays the run clip faster for faster pests and stops it when frozen. If a file is missing it falls back to the code-built pest. The Boss is still a corrupted rival pet.
+
+## Live version (Dec 13)
+- Brawl Pets bottom bar has a 🏰 Siege tab. siege.html loads app.js in headless mode (window.BP_HEADLESS) for your player, owned pets and Paw Coins.
+- Real games use only pets you own, with their real finish and size. Practice (checkbox) = any pet, free, no rewards.
+- Fees/rewards per player: Easy 50 → 🪙120; Normal 120 → 🪙300 or a Rare egg (you pick); Hard 250 → 🪙600 + Epic egg; Nightmare 500 → Legendary egg + 15% Kaiju egg. Loss or leaving: 80% of the fee × share of waves survived. After 5 clears in a day, coin rewards are halved.
+- Saved as /siege/<tag key>/<b…-6> = { map, mode, fee, t, duo } and its `end` = { won, waves, coins, t, eggs }. app.js counts fees and coins in the balance; reward eggs (ids b…-7/-8) are the winner's only ("🏰 Pet Siege reward").
+- Duo: /siegelobby/<b…-5>. Host taps "Play with …", the other sees an invite and joins, both tap Ready (fee checked), host writes go {seed}. Lockstep (net.js): moves are sent ~0.55 s ahead with a "beat"; nobody steps past the other's beat. Fingerprints every 90 ticks; on a mismatch the host posts its full state and the guest takes it. No pause in duo; speed is shared. If one player stalls 15 s the other can keep playing solo. Lobbies older than a day are deleted on load.
+- sim.js uses only + - * / sqrt in game logic so iPhone and Chrome stay identical.
+- Testing: engine/fakefb.py is a local stand-in database (python3 engine/fakefb.py 8772 seed.json); open siege.html?sync=http://127.0.0.1:8772&testloop (testloop = timer loop for background tabs, localhost only).

@@ -64,6 +64,7 @@ function eggFrom(e) {
   if (e.src === 'pity') return `Pity egg · ${bn} escaped`;
   if (e.src === 'gift') return '🎁 Christmas gift';
   if (e.src === 'shop') return `🛒 Egg shop · bought by ${esc(player(tagOfKey(e.buyer))?.name || '?')}`;
+  if (e.src === 'siege') return '🏰 Pet Siege reward';
   if (e.event) return `🎄 from ${bn}`;
   return `from ${bn}`;
 }
@@ -548,6 +549,7 @@ const HUD = {
   },
   timer() {
     const b = this.boss, el = $('#b-timer');
+    if (!el) return;
     if (!b || RP.running) { el.hidden = true; return; }
     el.hidden = false;
     if (b.status === 'waiting') { el.textContent = 'waiting for your next game'; el.classList.remove('low'); return; }
@@ -694,8 +696,8 @@ async function replay(segs) {
   updateEggBadge();
   if (newEggs && unopened().length) setTimeout(() => go('eggs'), 400);
 }
-$('#rp-skip').onclick = () => { RP.skip = true; document.getAnimations().forEach(a => { try { if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish(); } catch { } }); };
-$('#rp-speed').onclick = () => { RP.speed = SPEEDS[(SPEEDS.indexOf(RP.speed) + 1) % SPEEDS.length]; $('#rp-speed').textContent = RP.speed + '×'; };
+if ($('#rp-skip')) $('#rp-skip').onclick = () => { RP.skip = true; document.getAnimations().forEach(a => { try { if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish(); } catch { } }); };
+if ($('#rp-speed')) $('#rp-speed').onclick = () => { RP.speed = SPEEDS[(SPEEDS.indexOf(RP.speed) + 1) % SPEEDS.length]; $('#rp-speed').textContent = RP.speed + '×'; };
 
 // ---------------------------------------------------------------- music
 function musicHTML(pet) {
@@ -752,7 +754,7 @@ function openModal(html, onOpen) {
   $('.x', m).onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); };
   onOpen?.(m);
 }
-function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; TRADE_VIEW = null; clearInterval(TRADE_POLL); }
+function closeModal() { const m = $('#modal'); if (!m) return; m.hidden = true; m.innerHTML = ''; TRADE_VIEW = null; clearInterval(TRADE_POLL); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
@@ -950,7 +952,9 @@ function renderPets() {
 // nothing about balances is stored: equips and purchases are saved, and both phones work the balance out from them.
 //   /equip/<tag key>/<id> = { pets: "uid,uid,uid", t }   (the newest one is what's equipped)
 //   /buys/<tag key>/<id>  = { egg, tier, cost, t, pets: { <tag key>: pet, ... } }   (one egg for each of you, bought by one)
-let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), HIST = {};
+//   /siege/<tag key>/<id> = { map, mode, fee, t, duo, end: { won, waves, coins, t, eggs: { <egg id>: { egg, tier, pet } } } }
+//     Pet Siege runs (siege.js): the entry fee is paid when the game starts, the reward when it ends. Eggs are only yours.
+let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), HIST = {};
 const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
 const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, kaiju: { name: 'Kaiju', look: 'kaiju' } };
@@ -962,8 +966,10 @@ async function pullCoins() {
   if (!SYNC.url) return false;
   try {
     const [e, b] = await Promise.all(['equip', 'buys'].map(async k => { const r = await fetch(`${SYNC.url}/${k}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()) || {}; }));
-    const changed = JSON.stringify([e, b]) !== JSON.stringify([EQUIPS, BUYS]);
-    EQUIPS = e; BUYS = b; LS.set('equips', e); LS.set('buys', b); SYNC.coinOk = true;
+    // Pet Siege runs: read on their own, so coins still work before the database has the siege rules
+    const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SIEGE, () => SIEGE) || {};
+    const changed = JSON.stringify([e, b, sg]) !== JSON.stringify([EQUIPS, BUYS, SIEGE]);
+    EQUIPS = e; BUYS = b; SIEGE = sg; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); SYNC.coinOk = true;
     applyBuys();
     return changed;
   } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
@@ -978,7 +984,19 @@ function applyBuys() {
         ...(b.egg === 'christmas' ? { event: 'christmas' } : {}) });
     }
   }
+  // Pet Siege reward eggs: only for the player who won them
+  for (const [key, runs] of Object.entries(SIEGE || {})) {
+    const tag = tagOfKey(key); if (!tag) continue;
+    const lst = (STATE.eggs[tag] ||= []);
+    for (const r of Object.values(runs || {})) for (const [id, x] of Object.entries(r?.end?.eggs || {})) {
+      if (!x?.pet || lst.some(e => e.id === id)) continue;
+      lst.push({ id, boss: null, tier: +x.tier || 0, t: r.end.t, src: 'siege', ...(SPECIAL_EGGS[x.egg] ? { shop: x.egg } : {}),
+        pet: { kind: x.pet.kind, id: x.pet.id, finish: x.pet.finish || null, size: x.pet.size || null } });
+    }
+  }
 }
+// Pet Siege: entry fees paid minus coins won
+const siegeNet = tag => Object.values(SIEGE[syncKey(tag)] || {}).reduce((n, r) => n - (+r?.fee || 0) + (+r?.end?.coins || 0), 0);
 function equipsOf(tag) {
   return Object.entries(EQUIPS[syncKey(tag)] || {}).map(([id, e]) => ({ id, t: String(e.t), pets: String(e.pets || '').split(',').filter(Boolean).slice(0, COIN().slots) }))
     .sort((a, b) => a.t.localeCompare(b.t) || a.id.localeCompare(b.id));
@@ -1003,7 +1021,7 @@ function coinsOf(tag, now = new Date().toISOString()) {
     }
   });
   const spent = Object.values(BUYS[syncKey(tag)] || {}).reduce((n, b) => n + (+b.cost || 0), 0);
-  return COIN().start + earned - spent;
+  return COIN().start + earned - spent + siegeNet(tag);
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };
@@ -1354,6 +1372,26 @@ async function bonusNews() {
   updateEggBadge();
   setTimeout(() => go('eggs'), 400);
 }
+// Pet Siege (siege.html) loads this file with window.BP_HEADLESS set: it gets the data, your pets and your coins,
+// without drawing any of the Brawl Pets screens.
+async function headless() {
+  await load();
+  ME = LS.get('me', null); if (!player(ME)) ME = null;
+  PARTNER = CFG.players.find(p => p.tag !== ME)?.tag || null;
+  SYNC.url = (CFG.sync?.url || '').trim().replace(/\/+$/, '');
+  const devSync = new URLSearchParams(location.search).get('sync');   // local testing only, as in boot()
+  if (devSync && ['localhost', '127.0.0.1'].includes(location.hostname)) SYNC.url = devSync.replace(/\/+$/, '');
+  const sync = async () => { await syncPull(); await pullTrades(); await pullFusions(); await pullCoins(); refreshCoins(); };
+  await sync();
+  return {
+    CFG, ROSTER, ME, PARTNER, player, syncKey, dbUrl: () => SYNC.url, sync,
+    coins: () => (refreshCoins(), coinsNow()),
+    // pets you own right now, hatched (not unopened eggs), as { uid, pet, tier }
+    myPets: () => ME ? petsOf(ME).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],
+    siegeRuns: tag => SIEGE[syncKey(tag)] || {},
+    rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id]).length,
+  };
+}
 async function boot() {
   try { await load(); } catch (e) { $('#loading').textContent = 'Could not load the game data. Try again in a minute.'; console.error(e); return; }
   Arena.init();
@@ -1384,4 +1422,4 @@ async function boot() {
   await buyNews();
   tradeNews();
 }
-boot();
+if (window.BP_HEADLESS) window.BP_HEAD = headless(); else boot();
