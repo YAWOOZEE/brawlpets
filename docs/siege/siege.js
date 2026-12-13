@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=28';
+import * as S from './sim.js?v=29';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -64,7 +64,7 @@ function pickBossPet() {
 const ROLE_DESC = {
   'Damage Dealer': 'Steady single-target shots. A good all-rounder.',
   Tank: 'Stomps every pest around it at once. Short range, and it can\'t hit flying pests.',
-  Marksman: 'Long range and big hits that ignore armor. Sees hidden pests from the start, but fires slowly.',
+  Marksman: 'The longest range of any pet, with big hits that ignore armor. Sees hidden pests from the start, but fires slowly.',
   Artillery: 'Lobs shots that splash a whole group. Can\'t hit flying pests.',
   Controller: 'Weak hits that slow pests down a lot, so other pets get more time.',
   Assassin: 'Very fast hits at short range. Shreds anything that walks past.',
