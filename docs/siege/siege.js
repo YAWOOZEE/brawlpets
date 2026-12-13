@@ -679,7 +679,7 @@ function showEnd(kind) {
   $('endbox').innerHTML = `<div class="endcard ${kind}"><h2>${won ? 'Victory!' : 'Den overrun'}</h2>
     <p>${md.name} · ${esc(S.MAPS[G.map].name)} · ${won ? `all ${G.maxWaves} waves` : `survived ${survived} of ${G.maxWaves} waves`}</p>
     <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>
-    <div class="rw">${won ? `Reward: <b>${REW[G.mode]}</b>` : `Reward: <b>${survived * 5} coins</b> for waves survived`}<small>Prototype: rewards and entry fees aren't real yet</small></div>
+    <div class="rw">${won ? `Reward: <b>${REW[G.mode]}</b>` : `Reward: <b>${survived * 5} coins</b> for waves survived`}<small>Rewards and entry fees aren't real yet</small></div>
     <div class="row"><button class="go small" id="again">Play again</button></div>
     <button class="alt" id="toSetup">Change loadout</button></div>`;
   $('endbox').hidden = false;
