@@ -1385,6 +1385,7 @@ async function headless() {
   await sync();
   return {
     CFG, ROSTER, ME, PARTNER, player, syncKey, dbUrl: () => SYNC.url, sync,
+    synced: () => !!SYNC.ok,   // false when the last sync couldn't reach the database (pets may be missing)
     coins: () => (refreshCoins(), coinsNow()),
     // pets you own right now, hatched (not unopened eggs), as { uid, pet, tier }
     myPets: () => ME ? petsOf(ME).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],

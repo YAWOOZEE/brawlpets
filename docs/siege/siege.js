@@ -120,9 +120,20 @@ function clearsToday() {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=42');
+    await import('../app.js?v=43');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
+}
+// No pets: either none hatched yet, or Brawl Pets' database couldn't be reached (then we keep retrying)
+const noPetsText = () => BP && !BP.synced() ? "Couldn't load your pets (no connection to Brawl Pets). Trying again…" : "You don't have any hatched pets yet. Hatch some in Brawl Pets first.";
+let retryT = 0;
+function retrySync() {
+  if (retryT || !online() || BP.synced() || G) return;
+  retryT = setTimeout(() => BP.sync().then(() => {
+    retryT = 0; refreshPets();
+    if (!setup.mine.some(u => BYUID[u])) setup.mine = defaultMine();
+    save(); renderSetup(); if (!$('picker').hidden && !infoPet) drawPicker(); retrySync();
+  }, () => { retryT = 0; retrySync(); }), 4000);
 }
 function refreshPets() {
   MYPETS = BP?.ME ? BP.myPets() : []; BYUID = Object.fromEntries(MYPETS.map(x => [x.uid, x]));
@@ -204,7 +215,7 @@ function renderSetup() {
   $('duo').disabled = !n || poor;
   $('prac').hidden = !online() || lock;
   $('practice').checked = !!setup.practice;
-  $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : "You don't have any hatched pets yet. Hatch some in Brawl Pets first, or play practice.")
+  $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : noPetsText() + ' Or play practice.')
     : 'Practice: any pet, with any finish and size you like. Free, and no rewards.';
   renderLobby();
 }
@@ -264,7 +275,7 @@ function drawPicker() {
   if (real()) {
     const cur = setup.mine[pickSlot], used = new Set(setup.mine.filter((u, i) => u && i !== pickSlot));
     const list = MYPETS.filter(x => BYID[x.pet.id] && !used.has(x.uid) && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)));
-    if (!list.length) { drawPickBar(new Set()); $('pk-grid').innerHTML = `<p class="note">${MYPETS.length ? 'No pets match.' : 'You don\'t have any hatched pets yet. Hatch some in Brawl Pets first.'}</p>`; return; }
+    if (!list.length) { drawPickBar(new Set()); $('pk-grid').innerHTML = `<p class="note">${MYPETS.length ? 'No pets match.' : noPetsText()}</p>`; return; }
     $('pk-grid').innerHTML = pickList(list.map(x => {
       const p = BYID[x.pet.id], v = [x.pet.finish, x.pet.size].filter(Boolean).join(' '), rate = coinRate(p, x.pet.finish, x.pet.size);
       return { p, rate, html: `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}${COINCFG ? `<i class="pkr">🪙 ${fmtRate(rate)}/day</i>` : ''}</button>` };
@@ -1606,7 +1617,7 @@ window.__siegeR = () => ({ renderer, scene, camera, controls });
   refreshPets();
   if (!setup.loadout.length || !setup.loadout.some(s => s && BYID[s?.pet])) setup.loadout = defaultLoadout();
   if (online() && !setup.mine.some(u => BYUID[u])) setup.mine = defaultMine();
-  save(); renderSetup();
+  save(); renderSetup(); retrySync();
   $('play').onclick = playSolo;
   $('duo').onclick = hostLobby;
   $('practice').onchange = e => { setup.practice = e.target.checked; save(); renderSetup(); pollInvites(); };
