@@ -107,4 +107,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   Easy 0.76, Normal 1.0, Hard 1.24, Nightmare 1.66. Bot check (highest Hard health the bot still beats): two Tanks -10%, one Tank -5%, no Tank 0%.
 - Artists rework: range 5 (was 3.2). They play nonstop: 3.5 damage per second to every pest in range (70% as constant damage every tick, 30% as a hit on each 1 s beat so finishes still apply), plus the +25% attack speed aura. Look: smooth bob and sway, a thin sound wave to their range and a floating note each beat. Bot check (highest Hard health our loadout beats): old Artists 0.64, same slots as Damage Dealers 0.85, new Artists 0.95.
 - Support: range 6 (was 3, so its boost reaches twice as far), damage 4 (was 2). Controller: damage 7 (was 3). Bot check (highest Hard health): Support team 0.80 -> 1.06 (same slot as Damage Dealer 0.90); Controller team 0.72 -> 0.94 (as Damage Dealer 1.07, it trades damage for its slow).
-- Artist damage 3.5 -> 2.625 per second (x0.75): too strong in real games.
+- Artist damage 3.5 -> 2.1 per second (x0.6): too strong in real games.
