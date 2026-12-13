@@ -195,6 +195,11 @@ export function wavePlan(w, rnd) {
   return out;
 }
 export function hpScale(w, mode) { const k = w - 1; return MODES[mode].hp * (1 + 0.11 * k + 0.0055 * k * k); }
+// Normal pests get extra health after wave LATE.from, growing faster the later it gets (bosses don't: they were fine).
+// Without it, waves 15+ got shredded while bosses still felt right.
+export let LATE = { from: 10, k: 0.0075, p: 1.5 };   // x1.24 at wave 20, x1.6 at 30, x2.2 at 40, x2.9 at 50
+export const setLate = o => { LATE = { ...LATE, ...o }; };   // for balance testing
+export const lateMul = w => 1 + LATE.k * Math.pow(Math.max(0, w - LATE.from), LATE.p);
 
 // ---------- game ----------
 // Duo games: both players get full starting cash and every kill pays both, so the team has
@@ -266,7 +271,7 @@ function startWave(g) {
 }
 
 function spawn(g, type, d = 0, lane = null) {
-  const P = PESTS[type], s = hpScale(g.wave, g.mode) * (P.boss ? 1 + g.wave / 20 : 1);
+  const P = PESTS[type], s = hpScale(g.wave, g.mode) * (P.boss ? 1 + g.wave / 20 : lateMul(g.wave));
   const hp = Math.round(P.hp * s * (g.hpMul || 1) * (g.mapHp || 1));
   const e = { id: g.nextId++, type, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(g.wave / 12) : 0),
     lane: lane ?? (g.spawned++ % g.paths.length), hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };

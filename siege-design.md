@@ -116,3 +116,7 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   in long late waves). Bot Hard limits: farm in the 5th slot ~= no 5th pet for YAWOOZEE's loadout (0.61 vs 0.64), and
   +0.29 for cozzlo's (1.53 vs 1.25 without Yeti); three maxed farms return ~3.4x their cost over 40 waves.
 - Artist damage 2.1 -> 1.75 per second (x0.5 of the rework's 3.5)
+- Late waves got shredded (bot pressure = how far the furthest pest gets, by wave, Hard: w6-10 0.86, w11-25 ~0.60,
+  w31-40 0.44). Normal pests (not bosses) now get extra health after wave 10: x(1 + 0.0075 * (w - 10)^1.5), so x1.24 at
+  20, x1.6 at 30, x2.2 at 40, x2.9 at 50. Pressure is now 0.61-0.75 from wave 11 on. Bot limits: Easy unchanged; Hard
+  you 0.94 -> 0.88, cozzlo 1.0 -> 0.67; Nightmare cozzlo 0.70 -> 0.40.
