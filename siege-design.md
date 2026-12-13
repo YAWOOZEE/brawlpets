@@ -126,3 +126,5 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Marksman damage 22 -> 27, Assassin 7 -> 6.5. One maxed tower alone, Hard waves 10-22, avg of 3 maps: Marksman 55.8% -> ~62%,
   Assassin 53.2% -> 50.8% (Assassin is $275 vs Marksman $400, so it was much better per coin).
 - Kaiju: 1 of each Kaiju pet per player (equip 3 different Kaiju = can place all 3, one copy each).
+- Harder (Dec 13): all modes +20% pest health (Easy 0.91, Normal 1.2, Hard 1.49, Nightmare 2), late-wave growth k 0.0075 -> 0.01.
+- Loadouts: max 2 pets of each class (role). Picker blocks a 3rd; an old loadout with 3 can't start until fixed.

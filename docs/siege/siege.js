@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=27';
+import * as S from './sim.js?v=28';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -160,6 +160,20 @@ const slots = () => real() ? setup.mine : setup.loadout;
 const withRole = s => ({ pet: s.pet, finish: s.finish || '', size: s.size || '', role: roleOf(BYID[s.pet]), swim: canSwim(BYID[s.pet]) });
 const specs = () => slots().map(specOf).filter(Boolean).map(withRole);
 const slotPet = i => specOf(slots()[i])?.pet;
+// At most CLASS_MAX pets of each class (role) in a loadout.
+const CLASS_MAX = 2;
+const roleAt = i => (id => id && BYID[id] ? roleOf(BYID[id]) : null)(slotPet(i));
+function overClass(list = slots().map((x, i) => roleAt(i))) {   // the first class with too many, or null
+  const n = {}; for (const r of list) if (r && (n[r] = (n[r] || 0) + 1) > CLASS_MAX) return r;
+  return null;
+}
+// The class that putting `key` (pet id, or uid on the real site) into pickSlot would overfill, or null.
+function pickOver(key) {
+  const list = slots().map((x, i) => roleAt(i)), id = real() ? BYUID[key]?.pet.id : key;
+  if (real()) { const j = setup.mine.findIndex((u, i) => u === key && i !== pickSlot); if (j >= 0) list[j] = list[pickSlot]; }
+  list[pickSlot] = id && BYID[id] ? roleOf(BYID[id]) : null;
+  return overClass(list);
+}
 
 function defaultLoadout() {
   const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin'];
@@ -207,13 +221,13 @@ function renderSetup() {
       <span class="rl">${S.ROLES[role].icon} ${role} · $${st.cost}</span>${s.finish || s.size ? `<span class="vr">${esc([s.finish, s.size].filter(Boolean).join(' '))}</span>` : ''}
       ${MODELS.has(p.id) ? '<span class="m3">3D</span>' : ''}${canSwim(p) ? '<span class="m3 sw">🌊 Swims</span>' : ''}</button>`;
   }).join('');
-  const n = specs().length, fee = ECON[setup.mode].fee, poor = R && BP.coins() < fee;
+  const n = specs().length, fee = ECON[setup.mode].fee, poor = R && BP.coins() < fee, over = overClass();
   $('play').hidden = lock;
-  $('play').disabled = !n || poor;
-  $('play').textContent = !R ? 'Play practice' : poor ? `Need 🪙 ${fmtC(fee - BP.coins())} more` : `Play solo · 🪙 ${fee}`;
+  $('play').disabled = !n || poor || !!over;
+  $('play').textContent = over ? `Max ${CLASS_MAX} ${over} pets` : !R ? 'Play practice' : poor ? `Need 🪙 ${fmtC(fee - BP.coins())} more` : `Play solo · 🪙 ${fee}`;
   $('duo').hidden = lock || !R || !BP.PARTNER;
   $('duo').textContent = `Play with ${BP?.PARTNER ? BP.player(BP.PARTNER).name : ''}`;
-  $('duo').disabled = !n || poor;
+  $('duo').disabled = !n || poor || !!over;
   $('prac').hidden = !online() || lock;
   $('practice').checked = !!setup.practice;
   $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : noPetsText() + ' Or play practice.')
@@ -297,6 +311,7 @@ $('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
 $('picker').addEventListener('click', e => {
   if (e.target === $('picker')) { $('picker').hidden = true; return; }
   if (e.target.closest('[data-use]')) {
+    if (pickOver(infoPet)) return;   // button is disabled; just in case
     if (real()) {   // a pet already in another slot swaps places with this slot's pet
       const j = setup.mine.findIndex((u, i) => u === infoPet && i !== pickSlot), prev = setup.mine[pickSlot] ?? null;
       setup.mine[pickSlot] = infoPet; if (j >= 0) setup.mine[j] = prev;
@@ -320,7 +335,7 @@ function showInfo(key) {
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
   const fx = effectsList(spec, st);
   const vari = R.kind === 'farm' ? farmVar(spec) : [spec.finish && `<li><b>${spec.finish}</b> ${esc(S.FINISHES[spec.finish].note)}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(S.SIZES[spec.size].note)}</li>`].filter(Boolean).join('');
-  const hasModel = MODELS.has(id);
+  const hasModel = MODELS.has(id), over = pickOver(key);
   $('pk-info').innerHTML = `<div class="pi">
     <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
     <div class="pitop"><b class="lil">${esc(p.name)}</b><small>${KIND_NAME[p.kind] || p.kind}${hasModel ? ' · 3D' : ' · standee'}</small></div>
@@ -329,8 +344,9 @@ function showInfo(key) {
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
+    ${over ? `<p class="pione">${R.icon} You already have ${CLASS_MAX} ${esc(over)} pets in this loadout (max ${CLASS_MAX} of each class). Swap one of those instead.</p>` : ''}
     ${!real() ? '' : (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
-    <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
+    <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use${over ? ' disabled' : ''}>Use in slot ${pickSlot + 1}</button></div></div>`;
   $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true; $('pk-bar').hidden = true;
   if (hasModel) loadModelViewer();
 }

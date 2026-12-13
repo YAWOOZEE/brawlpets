@@ -57,10 +57,10 @@ export const MAPS = {
 };
 
 export const MODES = {
-  easy:      { name: 'Easy', waves: 20, hp: 0.76, cash: 700, lives: 150 },
-  normal:    { name: 'Normal', waves: 30, hp: 1, cash: 650, lives: 100 },
-  hard:      { name: 'Hard', waves: 40, hp: 1.24, cash: 600, lives: 100 },
-  nightmare: { name: 'Nightmare', waves: 50, hp: 1.66, cash: 600, lives: 75 },
+  easy:      { name: 'Easy', waves: 20, hp: 0.91, cash: 700, lives: 150 },
+  normal:    { name: 'Normal', waves: 30, hp: 1.2, cash: 650, lives: 100 },
+  hard:      { name: 'Hard', waves: 40, hp: 1.49, cash: 600, lives: 100 },
+  nightmare: { name: 'Nightmare', waves: 50, hp: 2, cash: 600, lives: 75 },
 };
 
 export function buildPaths(map) {
@@ -197,7 +197,7 @@ export function wavePlan(w, rnd) {
 export function hpScale(w, mode) { const k = w - 1; return MODES[mode].hp * (1 + 0.11 * k + 0.0055 * k * k); }
 // Normal pests get extra health after wave LATE.from, growing faster the later it gets (bosses don't: they were fine).
 // Without it, waves 15+ got shredded while bosses still felt right.
-export let LATE = { from: 10, k: 0.0075, p: 1.5 };   // x1.24 at wave 20, x1.6 at 30, x2.2 at 40, x2.9 at 50
+export let LATE = { from: 10, k: 0.01, p: 1.5 };   // x1.32 at wave 20, x1.9 at 30, x2.6 at 40, x3.5 at 50
 export const setLate = o => { LATE = { ...LATE, ...o }; };   // for balance testing
 export const lateMul = w => 1 + LATE.k * Math.pow(Math.max(0, w - LATE.from), LATE.p);
 
