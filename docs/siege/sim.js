@@ -57,10 +57,10 @@ export const MAPS = {
 };
 
 export const MODES = {
-  easy:      { name: 'Easy', waves: 20, hp: 0.8, cash: 700, lives: 150 },
-  normal:    { name: 'Normal', waves: 30, hp: 1.05, cash: 650, lives: 100 },
-  hard:      { name: 'Hard', waves: 40, hp: 1.3, cash: 600, lives: 100 },
-  nightmare: { name: 'Nightmare', waves: 50, hp: 1.75, cash: 600, lives: 75 },
+  easy:      { name: 'Easy', waves: 20, hp: 0.76, cash: 700, lives: 150 },
+  normal:    { name: 'Normal', waves: 30, hp: 1, cash: 650, lives: 100 },
+  hard:      { name: 'Hard', waves: 40, hp: 1.24, cash: 600, lives: 100 },
+  nightmare: { name: 'Nightmare', waves: 50, hp: 1.66, cash: 600, lives: 75 },
 };
 
 export function buildPaths(map) {
@@ -104,7 +104,7 @@ export function posAt(path, d) {
 // kind: single | splash | stomp (everything in range) | pulse (freeze ring) | aura (buffs only)
 export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
-  Tank:            { cost: 350, range: 1.9, dmg: 11, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
+  Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
   Marksman:        { cost: 400, range: 5, dmg: 22, rate: 0.5, kind: 'single', detect: true, pierce: true, icon: '🔭' },
   Artillery:       { cost: 400, range: 4.6, dmg: 9, rate: 0.6, kind: 'splash', splash: 1.3, ground: true, icon: '💣' },
   Controller:      { cost: 325, range: 3.4, dmg: 3, rate: 1, kind: 'single', slow: [0.4, 1.4], icon: '🌀' },

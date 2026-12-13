@@ -103,3 +103,5 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Bot check (Hard, both our loadouts, 4 maps): average wave reached 26 -> 23; Nightmare 17 -> about 13.
 - Bosses: every 10th wave is a corrupted version of a different pet the team owns (with a 3D model), shuffled by the game seed so co-op players see the same ones. Looks only.
 - Stats: each pet counts the damage it lands (no overkill); shown in its panel. The duo end screen shows each player's damage, share, pops and best pet.
+- Tank damage 11 -> 8 (stomps hit everything in range, so it was far ahead). Pest health -5% in every mode to keep the difficulty the same:
+  Easy 0.76, Normal 1.0, Hard 1.24, Nightmare 1.66. Bot check (highest Hard health the bot still beats): two Tanks -10%, one Tank -5%, no Tank 0%.
