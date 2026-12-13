@@ -89,6 +89,6 @@ Each of the 16 Kaiju has a signature skill on a round button above the hotbar (o
 | Swallow | Brook Skullcrawler | 40 s | Eats the 7 toughest normal pests whole; bosses take a big bite |
 | Ice Breath | Jinbe Shimo | 40 s | Cone that freezes pests solid for 3 s |
 | Sonic Roar | Garp Titan X | 45 s | Damage around it, extra against bosses, slows them |
-| Drums of Liberation | Gear 5 Luffy SpaceGodzilla | 60 s | Giant fist slams the biggest crowd, every pest on the map is stunned, ALL pets (both players) +60% damage and +50% speed for 15 s |
+| Drums of Liberation | Gear 5 Luffy SpaceGodzilla | 60 s | Giant fist slams the biggest crowd, every pest on the map is stunned, ALL pets (both players) +30% damage and +25% speed for 10 s |
 
-Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is better): no ability 3808; most abilities 3100–3550; Missiles/Rampage ~2900; **Gear 5: 797**. Gear 5 is meant to be far ahead.
+Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is better): no ability 3808; most abilities 3100–3550; Missiles/Rampage ~2900; Gear 5 ~2050 (tuned down from 797 so it's the best but fair).

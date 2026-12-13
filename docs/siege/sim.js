@@ -458,7 +458,7 @@ export const ABILITIES = {
   ice:      { pet: 'jinbe-shimo', name: 'Ice Breath', icon: '❄️', cd: 40, color: 0xbff4ff, desc: 'A cone of frost that freezes pests solid for 3 s.' },
   roar:     { pet: 'garp-titan-x', name: 'Sonic Roar', icon: '📢', cd: 45, color: 0xc9b6ff, desc: 'A roar that hits everything in range, crushes bosses and slows them down.' },
   gear5:    { pet: 'gear-5-luffy-spacegodzilla', name: 'Drums of Liberation', icon: '🥁', cd: 60, color: 0xffffff,
-              desc: 'A giant rubber fist slams down for massive damage, every pest on the map bounces in place, and ALL pets (yours and your teammate\'s) hit 60% harder and 50% faster for 15 s.' },
+              desc: 'A giant rubber fist slams down for massive damage, every pest on the map bounces in place, and ALL pets (yours and your teammate\'s) hit 30% harder and 25% faster for 10 s.' },
 };
 const AB_BY_PET = Object.fromEntries(Object.entries(ABILITIES).map(([k, a]) => [a.pet, k]));
 export const abilityOf = spec => spec && spec.role === 'Kaiju' ? AB_BY_PET[spec.pet] || null : null;
@@ -586,10 +586,10 @@ function castAbility(g, t) {
     const pool = near(R * 2.5);
     let cx = t.x, cz = t.z, best = -1;
     for (const e of pool) { const [x, z] = epos(g, e), n = pestsNear(g, x, z, 2.5).length; if (n > best) { best = n; cx = x; cz = z; } }
-    blast(g, t, cx, cz, 5, D * 15);
-    for (const e of g.enemies) if (e.hp > 0) { stun(e, 2, 0.8); hurt(g, t, e, D * 2, true); }
-    g.buffs.push({ all: true, dmg: 1.6, rate: 1.5, until: g.tick + 15 * TPS });
-    Object.assign(ev, { tx: Math.round(cx * 100) / 100, tz: Math.round(cz * 100) / 100, r: 5, dur: 15 });
+    blast(g, t, cx, cz, 5, D * 5);
+    for (const e of g.enemies) if (e.hp > 0) { stun(e, 1, 0.3); hurt(g, t, e, D * 0.4, true); }
+    g.buffs.push({ all: true, dmg: 1.3, rate: 1.25, until: g.tick + 10 * TPS });
+    Object.assign(ev, { tx: Math.round(cx * 100) / 100, tz: Math.round(cz * 100) / 100, r: 5, dur: 10 });
   }
   if (!ok) { g.events.push({ e: 'abfail', id: t.id }); return false; }
   t.ab = A.cd * TPS;
