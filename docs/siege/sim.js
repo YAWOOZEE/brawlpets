@@ -101,7 +101,7 @@ export function posAt(path, d) {
 
 // ---------- towers ----------
 // range in cells, dmg per hit, rate = hits per second.
-// kind: single | splash | stomp (everything in range) | pulse (freeze ring) | aura (buffs only)
+// kind: single | splash | stomp (everything in range) | pulse (freeze ring) | music (constant damage to everything in range) | aura (buffs only)
 export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
   Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
@@ -110,7 +110,7 @@ export const ROLES = {
   Controller:      { cost: 325, range: 3.4, dmg: 3, rate: 1, kind: 'single', slow: [0.4, 1.4], icon: '🌀' },
   Assassin:        { cost: 275, range: 2.4, dmg: 7, rate: 2.4, kind: 'single', icon: '🗡️' },
   Support:         { cost: 350, range: 3, dmg: 2, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
-  Artist:          { cost: 450, range: 3.2, dmg: 4, rate: 1, kind: 'single', aura: { rate: 0.25 }, icon: '🎤' },
+  Artist:          { cost: 450, range: 5, dmg: 3.5, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
   Candy:           { cost: 425, range: 3.2, dmg: 5, rate: 0.85, kind: 'splash', splash: 1, slow: [0.3, 1.2], icon: '🍬' },
   Festive:         { cost: 400, range: 2.8, dmg: 6, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 70, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
@@ -325,6 +325,29 @@ function onHit(g, t, st, e, dmg) {
     for (const [o] of near) { hurt(g, t, o, dmg * 0.5, false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
   }
 }
+// Artists play nonstop: every pest in range takes damage every tick (70% of it), and once per beat
+// (1 s, faster with speed boosts) the rest lands as a hit so finishes (Frost, Toxic, Glitch...) still work.
+function music(g, t, st, a, range) {
+  const per = st.dmg * a.dmg * st.rate * a.rate;   // damage per second to each pest in range
+  t.cd -= DT * a.rate;
+  const beat = t.cd <= 0; if (beat) t.cd = 1 / st.rate;
+  const inRange = [];
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || (e.hidden && !st.detect && !a.detect)) continue;
+    const [x, z] = epos(g, e);
+    if (hyp(x - t.x, z - t.z) <= range) inRange.push(e);
+  }
+  if (!inRange.length) return;
+  for (const e of inRange) {
+    hurt(g, t, e, Math.max(per * 0.25, per - e.armor) * 0.7 * DT, true);
+    if (beat && e.hp > 0) onHit(g, t, st, e, per * 0.3);
+  }
+  if (beat) {
+    let lead = inRange[0]; for (const e of inRange) if (left(g, e) < left(g, lead)) lead = e;
+    const [lx, lz] = epos(g, lead); t.face = Math.atan2(lx - t.x, lz - t.z);
+    g.events.push({ e: 'music', id: t.id, r: range });
+  }
+}
 const sub = (p, x, z) => [p[0] - x, p[1] - z];
 export const epos = (g, e) => posAt(g.paths[e.lane || 0], e.d);
 const left = (g, e) => g.paths[e.lane || 0].total - e.d;
@@ -375,6 +398,7 @@ export function step(g) {
     if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
+    if (st.kind === 'music') { music(g, t, st, a, range); continue; }
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];

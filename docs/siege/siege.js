@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=15';
+import * as S from './sim.js?v=16';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -69,7 +69,7 @@ const ROLE_DESC = {
   Controller: 'Weak hits that slow pests down a lot, so other pets get more time.',
   Assassin: 'Very fast hits at short range. Shreds anything that walks past.',
   Support: 'Boosts the damage and range of pets near it. Barely attacks itself.',
-  Artist: 'Boosts the attack speed of pets near it, and attacks a little.',
+  Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Huge splash hits that ignore armor. Very expensive, and only one per loadout.',
@@ -82,7 +82,7 @@ function loadModelViewer() {
 }
 function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
-  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
+  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water' : ''].filter(Boolean);
@@ -925,6 +925,14 @@ function handleEvents() {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? o.userData.face;
       ringFx(o.position.x, o.position.z, ev.r, ev.e === 'pulse' ? 0x9fe3ff : 0xffb36b, 0.4);
+    } else if (ev.e === 'music') {   // an Artist's beat: a soft sound wave out to its range and a note or two
+      const o = towerObjs.get(ev.id); if (!o) continue;
+      o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? o.userData.face;
+      const spec = o.userData.t.spec, color = S.FINISHES[spec.finish]?.color ?? 0xff7ad9;
+      const w = new THREE.Mesh(new THREE.RingGeometry(0.955, 1, 72), glowMat(color, 0.5)); w.material.side = THREE.DoubleSide;
+      w.rotation.x = -Math.PI / 2; w.position.set(o.position.x, 0.1, o.position.z);
+      gfx(w, 0.9, f => { w.scale.setScalar(Math.max(0.01, ev.r * ease.out(f))); w.material.opacity = 0.5 * (1 - f); });
+      noteFx(o.position.x, o.position.z, color);
     } else if (ev.e === 'burst') ringFx(ev.x, ev.z, 0.9, ev.color, 0.3);
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
@@ -1007,7 +1015,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash;
-  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1239,10 +1247,17 @@ function frame(now) {
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;
+    if (u.t.spec.role === 'Artist') {   // grooving to their own music: a smooth bob and a little sway, once per beat
+      const ph = time * Math.PI * 2 + u.t.id * 0.9;
+      u.body.position.y = 0.14 + 0.09 * (0.5 - 0.5 * Math.cos(ph));
+      u.body.rotation.z = Math.sin(ph / 2) * 0.09;
+      const sq = Math.sin(ph) * 0.025; u.body.scale.set(1 + sq, 1 - sq, 1 + sq);
+    } else {
     if (u.hop > 0) u.hop = Math.max(0, u.hop - dt * 5);
     const k = Math.sin((1 - u.hop) * Math.PI) * (u.hop > 0 ? 1 : 0);
     u.body.position.y = 0.14 + k * 0.14;
     u.body.scale.set(1 + k * 0.06, 1 - k * 0.04, 1 + k * 0.06);
+    }
     if (u.face != null) { let d = u.face - u.body.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.body.rotation.y += d * Math.min(1, dt * 12); }
     if (u.billboard) u.billboard.rotation.y = Math.atan2(camera.position.x - o.position.x - board.position.x, camera.position.z - o.position.z - board.position.z) - u.body.rotation.y;
     if (u.glow) u.glow.material.color.setHSL(...hslPulse(u.t.spec.finish, time));
@@ -1324,6 +1339,18 @@ function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay =
       m.material.opacity = 1 - f; m.scale.setScalar(size * (1 - f * 0.6));
     }, delay);
   }
+}
+// a music note that floats up from an Artist and fades
+let noteTex = null;
+function noteFx(x, z, color) {
+  if (!noteTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const k = c.getContext('2d');
+    k.fillStyle = '#fff'; k.font = 'bold 52px sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('♪', 32, 34);
+    noteTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color, transparent: true, depthWrite: false }));
+  const side = (Math.random() - 0.5) * 0.8; m.position.set(x, 1.2, z);
+  gfx(m, 1.3, f => { m.position.set(x + side * f + Math.sin(f * 9) * 0.08, 1.2 + f * 0.9, z); m.scale.setScalar(0.32 + 0.1 * f); m.material.opacity = f < 0.2 ? f * 5 : 1 - (f - 0.2) / 0.8; });
 }
 function shockRing(x, z, r, color, dur = 0.5, delay = 0, y = 0.12, thick = 1) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.86 - 0.1 * thick, 1, 64), glowMat(color, 0.9));

@@ -105,3 +105,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Stats: each pet counts the damage it lands (no overkill); shown in its panel. The duo end screen shows each player's damage, share, pops and best pet.
 - Tank damage 11 -> 8 (stomps hit everything in range, so it was far ahead). Pest health -5% in every mode to keep the difficulty the same:
   Easy 0.76, Normal 1.0, Hard 1.24, Nightmare 1.66. Bot check (highest Hard health the bot still beats): two Tanks -10%, one Tank -5%, no Tank 0%.
+- Artists rework: range 5 (was 3.2). They play nonstop: 3.5 damage per second to every pest in range (70% as constant damage every tick, 30% as a hit on each 1 s beat so finishes still apply), plus the +25% attack speed aura. Look: smooth bob and sway, a thin sound wave to their range and a floating note each beat. Bot check (highest Hard health our loadout beats): old Artists 0.64, same slots as Damage Dealers 0.85, new Artists 0.95.
