@@ -42,9 +42,9 @@ export const MAPS = {
     water: [[14, 4], [15, 4], [14, 5], [15, 5], [4, 8], [5, 8], [4, 9], [5, 9]],
   },
   magma: {
-    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. No building on lava', w: 18, h: 14, hp: 1.05,
+    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. Only swimmers can stand on lava', w: 18, h: 14, hp: 1.05,
     lanes: [[[-1, 1], [16, 1], [16, 12], [1, 12], [1, 4], [8, 4], [8, 8], [13, 8]]],
-    // Lava: a crater and the river running out of it. Pets can't stand in lava.
+    // Lava: a crater and the river running out of it. Only swimmers can stand in lava (like water).
     lava: [[11, 3], [12, 3], [13, 3], [11, 4], [12, 4], [13, 4], [11, 5], [12, 5], [13, 5],
            [12, 0], [12, 2], [12, 6], [12, 7], [12, 9], [12, 10], [12, 11], [12, 13]],
   },
@@ -209,9 +209,9 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
   };
 }
 
-// Water cells only take swimmers (spec.swim); lava takes nobody.
-const cellFree = (g, cx, cz, spec) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.cells.has(cx + ',' + cz) && !g.lava.has(cx + ',' + cz) &&
-  (!g.water.has(cx + ',' + cz) || !!spec?.swim) && !g.towers.some(t => t.cx === cx && t.cz === cz);
+// Water and lava cells only take swimmers (spec.swim).
+const cellFree = (g, cx, cz, spec) => cx >= 0 && cz >= 0 && cx < g.w && cz < g.h && !g.cells.has(cx + ',' + cz) &&
+  (!(g.water.has(cx + ',' + cz) || g.lava.has(cx + ',' + cz)) || !!spec?.swim) && !g.towers.some(t => t.cx === cx && t.cz === cz);
 export const canPlace = cellFree;
 
 // Commands come in from the local UI (and, in co-op, from the other player).

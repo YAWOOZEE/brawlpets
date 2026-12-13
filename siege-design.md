@@ -109,3 +109,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Support: range 6 (was 3, so its boost reaches twice as far), damage 4 (was 2). Controller: damage 7 (was 3). Bot check (highest Hard health): Support team 0.80 -> 1.06 (same slot as Damage Dealer 0.90); Controller team 0.72 -> 0.94 (as Damage Dealer 1.07, it trades damage for its slow).
 - Artist damage 3.5 -> 2.1 per second (x0.6): too strong in real games.
 - Variant check (all 9 finishes x all 11 roles, headless games): all worked except Frost on Controller/Candy, whose own slow was already stronger. Frost now makes slowing pets slow harder (+0.1 strength, +0.4 s).
+- Magma Ring: swimmers can now stand on lava too (same rule as water); non-swimmers still can't.

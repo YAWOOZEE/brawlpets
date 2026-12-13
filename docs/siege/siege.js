@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=20';
+import * as S from './sim.js?v=21';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -85,7 +85,7 @@ function effectsList(spec, st) {
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : `Up to ${S.SLOT_LIMIT} per game`,
-    spec.swim ? '🌊 Swimmer: can be placed on water' : ''].filter(Boolean);
+    spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
 }
 
 // ---------- setup screen ----------
@@ -514,7 +514,7 @@ function buildBoard() {
     const outer = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshStandardMaterial({ color: T.outer }));
     outer.rotation.x = -Math.PI / 2; outer.position.set(w / 2, -0.41, h / 2); outer.receiveShadow = true; board.add(outer);
   }
-  // Lava cells (can't build there), sunk a little below the ground.
+  // Lava cells (swimmers only, like water), sunk a little below the ground.
   T._lava = G.lava.size && T.lava ? T.lava() : null;
   // Water cells (swimmers only), sunk a little, with the theme's floating bits.
   T._water = G.water.size ? waterMat(T.water || [0x3aa0d8, 0x7fd0f5]) : null;
