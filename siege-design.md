@@ -63,7 +63,7 @@ Test only against the local fake Firebase until rules are approved.
 ## Live version (Dec 13)
 - Brawl Pets bottom bar has a 🏰 Siege tab. siege.html loads app.js in headless mode (window.BP_HEADLESS) for your player, owned pets and Paw Coins.
 - Real games use only pets you own, with their real finish and size. Practice (checkbox) = any pet, free, no rewards.
-- Fees/rewards per player (Dec 12): Easy costs 🪙50, the rest 🪙100. Easy → Common egg + 🪙100; Normal → Rare egg + 🪙300; Hard → pick Epic egg + 🪙500 or Mythic egg + 🪙300; Nightmare → Legendary egg + 🪙1000. Loss or leaving, per wave got through: Easy 🪙1, Normal 🪙3, Hard 🪙5, Nightmare 🪙7. After 5 clears in a day, coin rewards are halved (eggs aren't).
+- Fees/rewards per player (Dec 12): Easy costs 🪙50, the rest 🪙100. Easy → Common egg + 🪙100; Normal → Rare egg + 🪙300; Hard → pick Epic egg + 🪙500 or Mythic egg + 🪙300; Nightmare → Legendary egg + 🪙1000. Loss or leaving, per wave got through: Easy 🪙1, Normal 🪙3, Hard 🪙5, Nightmare 🪙7. (The 'halved after 5 clears a day' rule was removed Dec 13.)
 - Egg shop prices are 2x the original (Dec 12): Common 200, Rare 300, Epic 450, Mythic 650, Legendary 900, Christmas/Artist 1400, Candy 2000, Kaiju 3000.
 - Saved as /siege/<tag key>/<b…-6> = { map, mode, fee, t, duo } and its `end` = { won, waves, coins, t, eggs }. app.js counts fees and coins in the balance; reward eggs (ids b…-7/-8) are the winner's only ("🏰 Pet Siege reward").
 - Duo: /siegelobby/<b…-5>. Host taps "Play with …", the other sees an invite and joins, both tap Ready (fee checked), host writes go {seed}. Lockstep (net.js): moves are sent ~0.55 s ahead with a "beat"; nobody steps past the other's beat. Fingerprints every 90 ticks; on a mismatch the host posts its full state and the guest takes it. No pause in duo; speed is shared. If one player stalls 15 s the other can keep playing solo. Lobbies older than a day are deleted on load.
@@ -123,3 +123,5 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Kaiju nerf: damage 70 -> 35 (abilities scale off it, so they halved too). Test: one maxed tower alone on Hard waves
   18-30, % of pest health stopped: Kaiju 95% -> 72% avg (weakest 59%), best non-Kaiju Artist 58%, Tank 41%. Still the
   best single tower. Loadouts can now hold several Kaiju; still only 1 placed per player per game.
+- Marksman damage 22 -> 27, Assassin 7 -> 6.5. One maxed tower alone, Hard waves 10-22, avg of 3 maps: Marksman 55.8% -> ~62%,
+  Assassin 53.2% -> 50.8% (Assassin is $275 vs Marksman $400, so it was much better per coin).

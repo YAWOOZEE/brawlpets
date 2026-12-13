@@ -1023,7 +1023,9 @@ function coinsOf(tag, now = new Date().toISOString()) {
     }
   });
   const spent = Object.values(BUYS[syncKey(tag)] || {}).reduce((n, b) => n + (+b.cost || 0), 0);
-  return COIN().start + earned - spent + siegeNet(tag);
+  // hand-given coins (config coins.grants: { "#TAG": [{ coins, t, why }] }), e.g. a reward that went missing
+  const granted = (COIN().grants?.[tag] || []).filter(g => g.t <= now).reduce((n, g) => n + (+g.coins || 0), 0);
+  return COIN().start + earned - spent + siegeNet(tag) + granted;
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };

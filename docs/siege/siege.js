@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=25';
+import * as S from './sim.js?v=26';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -114,7 +114,6 @@ const ECON = {
   hard: { fee: 100, perWave: 5, win: [{ egg: 'epic', coins: 500 }, { egg: 'mythic', coins: 300 }] },
   nightmare: { fee: 100, perWave: 7, win: [{ egg: 'legendary', coins: 1000 }] },
 };   // perWave: coins back for each wave you got through, when you lose or leave
-const DAILY_FULL = 5;   // clears a day at full coins; after that coin rewards are halved (eggs aren't)
 const EGG_NAME = { common: 'Common', rare: 'Rare', epic: 'Epic', mythic: 'Mythic', legendary: 'Legendary', kaiju: 'Kaiju' };
 const online = () => !!(BP && BP.ME && BP.dbUrl());
 const real = () => online() && !setup.practice;
@@ -128,14 +127,10 @@ const optText = o => `${/^[aeiou]/i.test(EGG_NAME[o.egg]) ? 'an' : 'a'} ${EGG_NA
 function rewardText(mode) {
   return ECON[mode].win.map(optText).join(' <i>or</i> ');
 }
-function clearsToday() {
-  const day = new Date().toDateString();
-  return Object.values(BP.siegeRuns(BP.ME)).filter(r => r?.end?.won && new Date(r.end.t).toDateString() === day).length;
-}
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=45');
+    await import('../app.js?v=46');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -201,8 +196,7 @@ function renderSetup() {
     `<button class="choice${setup.map === k ? ' on' : ''}" data-map="${k}" ${lock && setup.map !== k ? 'disabled' : ''}><b>${esc(m.name)}</b><span>${esc(m.blurb || '')}</span></button>`).join('');
   $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
     `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}" ${lock && setup.mode !== k ? 'disabled' : ''}><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives${R ? ` · 🪙 ${ECON[k].fee}` : ''}</span></button>`).join('');
-  const capped = R && clearsToday() >= DAILY_FULL;
-  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${ECON[setup.mode].perWave} back for every wave you got through.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
+  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${ECON[setup.mode].perWave} back for every wave you got through.` : '';
   $('rwline').hidden = !R;
   const ready = !!(LOBBY && LOBBY.lobby.data?.ready?.[ME]);
   $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
@@ -1070,8 +1064,7 @@ const lossCoins = survived => RUN ? ECON[RUN.mode].perWave * Math.max(0, survive
 // Saves the end of the run: coins (and eggs, which are yours alone). choice = which reward, where a mode offers two.
 async function payReward(won, survived, choice = 0) {
   const o = ECON[RUN.mode].win[choice] || ECON[RUN.mode].win[0];
-  let coins = won ? o.coins : lossCoins(survived), capped = false;
-  if (won && coins && clearsToday() >= DAILY_FULL) { coins = Math.round(coins / 2); capped = true; }
+  const coins = won ? o.coins : lossCoins(survived);
   const eggs = {}, ts = RUN.id.match(/^b(\d+)-/)[1];
   const egg = (key, n) => {
     const tier = key === 'kaiju' ? BP.CFG.coins.specialVariantTier : BP.SHOP_TIER[key];
@@ -1085,13 +1078,13 @@ async function payReward(won, survived, choice = 0) {
   const end = { won, waves: survived, coins, t: new Date().toISOString(), ...(Object.keys(eggs).length ? { eggs } : {}) };
   const r = await fetch(`${BP.dbUrl()}/siege/${ME}/${RUN.id}/end.json`, { method: 'PUT', body: JSON.stringify(end) });
   if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
-  RUN.paid = { ...end, capped };
+  RUN.paid = end;
   await BP.sync().catch(() => {});
   return RUN.paid;
 }
 function rewardHTML(end) {
   const eggs = Object.values(end.eggs || {});
-  return `<div class="rwgot">${end.coins ? `<span>🪙 <b>+${fmtC(end.coins)}</b> Paw Coins${end.capped ? ' <small>(halved: 5+ clears today)</small>' : ''}</span>` : ''}
+  return `<div class="rwgot">${end.coins ? `<span>🪙 <b>+${fmtC(end.coins)}</b> Paw Coins</span>` : ''}
     ${eggs.map(x => `<span>🥚 <b>${EGG_NAME[x.egg] || x.egg} egg!</b></span>`).join('')}
     ${!end.coins && !eggs.length ? '<span>No coins this time</span>' : ''}</div>
     ${eggs.length ? '<a class="go small hatch" href="./#eggs">Hatch it in Brawl Pets</a>' : ''}`;
