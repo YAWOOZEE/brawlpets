@@ -120,3 +120,6 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   w31-40 0.44). Normal pests (not bosses) now get extra health after wave 10: x(1 + 0.0075 * (w - 10)^1.5), so x1.24 at
   20, x1.6 at 30, x2.2 at 40, x2.9 at 50. Pressure is now 0.61-0.75 from wave 11 on. Bot limits: Easy unchanged; Hard
   you 0.94 -> 0.88, cozzlo 1.0 -> 0.67; Nightmare cozzlo 0.70 -> 0.40.
+- Kaiju nerf: damage 70 -> 35 (abilities scale off it, so they halved too). Test: one maxed tower alone on Hard waves
+  18-30, % of pest health stopped: Kaiju 95% -> 72% avg (weakest 59%), best non-Kaiju Artist 58%, Tank 41%. Still the
+  best single tower. Loadouts can now hold several Kaiju; still only 1 placed per player per game.

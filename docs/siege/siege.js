@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=24';
+import * as S from './sim.js?v=25';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -72,7 +72,7 @@ const ROLE_DESC = {
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
-  Kaiju: 'Huge splash hits that ignore armor. Very expensive, and only one per loadout.',
+  Kaiju: 'Huge splash hits that ignore armor, plus a special ability. Very expensive. You can bring several, but only place one per game.',
   Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
 const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
@@ -164,14 +164,7 @@ function specOf(slot) {
 const slots = () => real() ? setup.mine : setup.loadout;
 const withRole = s => ({ pet: s.pet, finish: s.finish || '', size: s.size || '', role: roleOf(BYID[s.pet]), swim: canSwim(BYID[s.pet]) });
 const specs = () => slots().map(specOf).filter(Boolean).map(withRole);
-// Only one Kaiju per loadout (you can only place one anyway). Which slot holds a Kaiju, other than `except`; -1 if none.
 const slotPet = i => specOf(slots()[i])?.pet;
-const isKaijuId = id => !!id && BYID[id] && roleOf(BYID[id]) === 'Kaiju';
-const kaijuSlot = except => slots().findIndex((x, i) => i !== except && isKaijuId(slotPet(i)));
-function oneKaiju() {   // older saved loadouts may have more than one: keep the first
-  let seen = false;
-  slots().forEach((x, i) => { if (isKaijuId(slotPet(i))) { if (seen) slots()[i] = null; seen = true; } });
-}
 
 function defaultLoadout() {
   const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin'];
@@ -202,7 +195,6 @@ function renderAcct() {
 }
 
 function renderSetup() {
-  oneKaiju();
   renderAcct();
   const lock = !!LOBBY, R = real();
   $('maps').innerHTML = Object.entries(S.MAPS).map(([k, m]) =>
@@ -311,13 +303,10 @@ $('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
 $('picker').addEventListener('click', e => {
   if (e.target === $('picker')) { $('picker').hidden = true; return; }
   if (e.target.closest('[data-use]')) {
-    const newId = real() ? BYUID[infoPet]?.pet.id : infoPet;
     if (real()) {   // a pet already in another slot swaps places with this slot's pet
       const j = setup.mine.findIndex((u, i) => u === infoPet && i !== pickSlot), prev = setup.mine[pickSlot] ?? null;
       setup.mine[pickSlot] = infoPet; if (j >= 0) setup.mine[j] = prev;
     } else setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
-    const other = isKaijuId(newId) ? kaijuSlot(pickSlot) : -1;
-    if (other >= 0) slots()[other] = null;   // one Kaiju per loadout: the new one replaces the old
     save(); renderSetup(); closeInfo(); $('picker').hidden = true; return;
   }
   if (e.target.closest('[data-back]')) { closeInfo(); return; }
@@ -347,7 +336,6 @@ function showInfo(key) {
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
     ${!real() ? '' : (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
-    ${(o => o >= 0 && !(real() && setup.mine[o] === key) ? `<p class="pione">🦖 Only one Kaiju per loadout: this replaces <b>${esc(BYID[slotPet(o)].name)}</b> (slot ${o + 1}).</p>` : '')(role === 'Kaiju' ? kaijuSlot(pickSlot) : -1)}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
   $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true; $('pk-bar').hidden = true;
   if (hasModel) loadModelViewer();

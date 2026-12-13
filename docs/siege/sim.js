@@ -115,7 +115,7 @@ export const ROLES = {
   Festive:         { cost: 400, range: 2.8, dmg: 6, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 70, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 35, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
