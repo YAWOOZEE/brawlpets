@@ -163,7 +163,7 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .lobbox .row { display: flex; gap: 8px; } .lobbox .row .go { flex: 2; } .lobbox .row .alt { flex: 1; }
 .pk em { font-style: normal; font-size: 11px; color: var(--gold); }
 .netwait { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: rgba(18, 15, 36, .92); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; pointer-events: auto; z-index: 5; }
-.pickrw { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.pickrw { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
 .rwgot { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 16px; } .rwgot b { color: var(--gold); }
 .hatch { display: inline-block; margin-top: 8px; text-decoration: none; }
 .endcard .team { color: var(--muted); font-size: 13px; }

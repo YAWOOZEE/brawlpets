@@ -91,14 +91,16 @@ const save = () => localStorage.setItem(LS, JSON.stringify(setup));
 // Siege loads the Brawl Pets app without its screens (app.js headless mode) to learn who you are, which pets you own
 // and your coin balance. Runs are saved to /siege/<you>/<run id>: the fee when the game starts, the reward when it ends.
 let BP = null, MYPETS = [], BYUID = {};
-const ECON = {   // entry fee for each player, and what a clear pays each player (siege-design.md)
-  easy: { fee: 50, coins: 120 },
-  normal: { fee: 120, coins: 300, choice: 'rare' },
-  hard: { fee: 250, coins: 600, egg: 'epic' },
-  nightmare: { fee: 500, coins: 0, egg: 'legendary', kaiju: 0.15 },
+// Entry fee for each player, and what a clear pays each player: one reward, or a pick between two (siege-design.md).
+const ECON = {
+  easy: { fee: 100, win: [{ egg: 'common', coins: 150 }] },
+  normal: { fee: 100, win: [{ egg: 'rare', coins: 300 }] },
+  hard: { fee: 100, win: [{ egg: 'epic', coins: 500 }, { egg: 'mythic', coins: 300 }] },
+  nightmare: { fee: 100, win: [{ egg: 'legendary', coins: 1000 }] },
 };
+const LOSS_PER_WAVE = 5;   // coins back for each wave you got through, when you lose or leave
 const DAILY_FULL = 5;   // clears a day at full coins; after that coin rewards are halved (eggs aren't)
-const EGG_NAME = { rare: 'Rare', epic: 'Epic', legendary: 'Legendary', kaiju: 'Kaiju' };
+const EGG_NAME = { common: 'Common', rare: 'Rare', epic: 'Epic', mythic: 'Mythic', legendary: 'Legendary', kaiju: 'Kaiju' };
 const online = () => !!(BP && BP.ME && BP.dbUrl());
 const real = () => online() && !setup.practice;
 const myKey = () => BP.syncKey(BP.ME);
@@ -107,10 +109,9 @@ const nameOfKey = k => BP?.CFG.players.find(p => BP.syncKey(p.tag) === k)?.name 
 const fmtC = n => Math.floor(n).toLocaleString('en-US');
 const dbErr = e => e.message === 'rules' ? "Pet Siege isn't switched on in the database yet (it needs the new database rules)."
   : e.message === 'poor' ? 'Not enough Paw Coins.' : "Couldn't reach the database. Check your connection and try again.";
+const optText = o => `${/^[aeiou]/i.test(EGG_NAME[o.egg]) ? 'an' : 'a'} ${EGG_NAME[o.egg]} egg + 🪙 ${fmtC(o.coins)}`;
 function rewardText(mode) {
-  const e = ECON[mode];
-  return e.choice ? `🪙 ${e.coins} or a ${EGG_NAME[e.choice]} egg` : e.egg && e.coins ? `🪙 ${e.coins} + an ${EGG_NAME[e.egg]} egg`
-    : e.egg ? `a ${EGG_NAME[e.egg]} egg + ${Math.round(e.kaiju * 100)}% chance of a Kaiju egg` : `🪙 ${e.coins}`;
+  return ECON[mode].win.map(optText).join(' <i>or</i> ');
 }
 function clearsToday() {
   const day = new Date().toDateString();
@@ -174,7 +175,7 @@ function renderSetup() {
   $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
     `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}" ${lock && setup.mode !== k ? 'disabled' : ''}><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives${R ? ` · 🪙 ${ECON[k].fee}` : ''}</span></button>`).join('');
   const capped = R && clearsToday() >= DAILY_FULL;
-  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: some coins back for the waves you survived.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
+  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${LOSS_PER_WAVE} back for every wave you got through.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
   $('rwline').hidden = !R;
   const ready = !!(LOBBY && LOBBY.lobby.data?.ready?.[ME]);
   $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
@@ -1010,11 +1011,11 @@ function leave() {
 }
 
 // ---------- rewards ----------
-const lossCoins = survived => RUN ? Math.round(ECON[RUN.mode].fee * 0.8 * Math.max(0, survived) / S.MODES[RUN.mode].waves) : 0;
-// Saves the end of the run: coins (and eggs, which are yours alone). choice = 'coins' | 'egg' where a mode offers both.
-async function payReward(won, survived, choice = 'coins') {
-  const e = ECON[RUN.mode];
-  let coins = won ? e.coins : lossCoins(survived), capped = false;
+const lossCoins = survived => RUN ? LOSS_PER_WAVE * Math.max(0, survived) : 0;
+// Saves the end of the run: coins (and eggs, which are yours alone). choice = which reward, where a mode offers two.
+async function payReward(won, survived, choice = 0) {
+  const o = ECON[RUN.mode].win[choice] || ECON[RUN.mode].win[0];
+  let coins = won ? o.coins : lossCoins(survived), capped = false;
   if (won && coins && clearsToday() >= DAILY_FULL) { coins = Math.round(coins / 2); capped = true; }
   const eggs = {}, ts = RUN.id.match(/^b(\d+)-/)[1];
   const egg = (key, n) => {
@@ -1024,9 +1025,7 @@ async function payReward(won, survived, choice = 'coins') {
     eggs[`b${ts}-${n}`] = { egg: key, tier, pet };
   };
   if (won) {
-    if (e.choice && choice === 'egg') { coins = 0; egg(e.choice, 7); }
-    if (e.egg) egg(e.egg, 7);
-    if (e.kaiju && Math.random() < e.kaiju) egg('kaiju', 8);
+    egg(o.egg, 7);
   }
   const end = { won, waves: survived, coins, t: new Date().toISOString(), ...(Object.keys(eggs).length ? { eggs } : {}) };
   const r = await fetch(`${BP.dbUrl()}/siege/${ME}/${RUN.id}/end.json`, { method: 'PUT', body: JSON.stringify(end) });
@@ -1063,11 +1062,11 @@ function showEnd(kind, why = '') {
   if (!RUN || RUN.paid) return;
   const pay = choice => payReward(won, survived, choice).then(end => { $('rw').innerHTML = rewardHTML(end); renderAcct(); },
     err => { $('rw').innerHTML = `<span class="bad">${esc(dbErr(err))}</span> <button class="go small" id="retry">Try again</button>`; $('retry').onclick = () => { $('rw').textContent = 'Paying out…'; pay(choice); }; });
-  const e = ECON[RUN.mode];
-  if (won && e.choice) {
-    $('rw').innerHTML = `Pick your reward:<div class="pickrw"><button class="go small" data-rw="coins">🪙 ${e.coins} coins</button><button class="go small" data-rw="egg">🥚 ${EGG_NAME[e.choice]} egg</button></div>`;
-    $('rw').querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { $('rw').textContent = 'Paying out…'; pay(b.dataset.rw); });
-  } else pay('coins');
+  const win = ECON[RUN.mode].win;
+  if (won && win.length > 1) {
+    $('rw').innerHTML = `Pick your reward:<div class="pickrw">${win.map((o, i) => `<button class="go small" data-rw="${i}">🥚 ${EGG_NAME[o.egg]} egg + 🪙 ${fmtC(o.coins)}</button>`).join('')}</div>`;
+    $('rw').querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { $('rw').textContent = 'Paying out…'; pay(+b.dataset.rw); });
+  } else pay(0);
 }
 
 // ---------- input: placing and selecting ----------
