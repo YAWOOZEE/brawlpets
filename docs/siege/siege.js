@@ -14,7 +14,7 @@ const thumb = id => `art/pets/sm/${encodeURIComponent(id)}.png`;
 let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says who you are ('Y' in practice without it)
 
 // ---------- data ----------
-let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [];
+let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
 const KIND_ROLE = { artist: 'Artist', candy: 'Candy', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, event: 0xff4d5e, kaiju: 0x3dff9a };
@@ -35,7 +35,8 @@ function roleOf(pet) {
 
 async function loadData() {
   const j = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  const [roster, models, classes, game] = await Promise.all([j('roster.json'), j('art/models/index.json'), j('siege/classes.json'), j('state/game.json')]);
+  const [roster, models, classes, game, cfg] = await Promise.all([j('roster.json'), j('art/models/index.json'), j('siege/classes.json'), j('state/game.json'), j('config.json')]);
+  COINCFG = cfg?.coins || null;
   PETS = roster?.pets || []; PETS.forEach(p => BYID[p.id] = p);
   MODELS = new Set(models || []); CLASSES = classes || {};
   // Rivals who beat us most: their brawler pets become bosses.
@@ -206,7 +207,36 @@ document.addEventListener('click', e => {
 });
 
 // Pet picker
-let pickSlot = 0;
+let pickSlot = 0, pkSort = 'coins', pkRole = '';
+// Paw Coins a pet earns per day when equipped in Brawl Pets (same formula as app.js petRate): a good stand-in for rarity.
+function coinRate(p, finish, size) {
+  const c = COINCFG; if (!c || !p) return 0;
+  const f = c.finishMult?.[finish] || 0, z = c.sizeMult?.[size] || 0, mult = f || z ? f + z : 1;
+  return Math.round((p.ultra ? c.perDay.ultra : c.perDay[p.kind] || 0) * mult * 100) / 100;
+}
+const fmtRate = n => (Math.round(n * 10) / 10).toLocaleString();
+function drawPickBar(roles) {
+  const chip = (k, label, on, attr) => `<button class="pkc${on ? ' on' : ''}" ${attr}="${k}">${label}</button>`;
+  $('pk-bar').innerHTML = `<div class="pkrow"><span>Sort</span>${chip('coins', '🪙 Coins/day', pkSort === 'coins', 'data-pksort')}${chip('role', '🗂️ Category', pkSort === 'role', 'data-pksort')}${chip('name', 'A–Z', pkSort === 'name', 'data-pksort')}</div>` +
+    `<div class="pkrow pkroles">${chip('', 'All', !pkRole, 'data-pkrole')}${S.ROLE_NAMES.filter(r => roles.has(r)).map(r => chip(r, `${S.ROLES[r].icon} ${r}`, pkRole === r, 'data-pkrole')).join('')}</div>`;
+}
+// Sorted, filtered, with headers: items are { p (roster pet), rate, key, html }
+function pickList(items) {
+  const roles = new Set(items.map(x => roleOf(x.p)));
+  if (pkRole && !roles.has(pkRole)) pkRole = '';
+  drawPickBar(roles);
+  const list = items.filter(x => !pkRole || roleOf(x.p) === pkRole);
+  const byCoins = (a, b) => b.rate - a.rate || a.p.name.localeCompare(b.p.name);
+  if (pkSort === 'name') list.sort((a, b) => a.p.name.localeCompare(b.p.name) || b.rate - a.rate);
+  else list.sort(byCoins);
+  if (pkSort !== 'role') return list.map(x => x.html).join('');
+  return S.ROLE_NAMES.map(r => { const g = list.filter(x => roleOf(x.p) === r); return g.length ? `<div class="pkh">${S.ROLES[r].icon} ${r} (${g.length})</div>` + g.map(x => x.html).join('') : ''; }).join('');
+}
+document.addEventListener('click', e => {
+  const so = e.target.closest('[data-pksort]'), ro = e.target.closest('[data-pkrole]');
+  if (so) { pkSort = so.dataset.pksort; drawPicker(); }
+  if (ro) { pkRole = ro.dataset.pkrole; drawPicker(); }
+});
 function openPicker(i) {
   pickSlot = i;
   const s = setup.loadout[i] || {};
@@ -223,20 +253,21 @@ function drawPicker() {
   const words = (p, extra = '') => (p.name + ' ' + roleOf(p) + ' ' + p.kind + ' ' + extra + (canSwim(p) ? ' swimmer swim water' : '')).toLowerCase();
   if (real()) {
     const cur = setup.mine[pickSlot], used = new Set(setup.mine.filter((u, i) => u && i !== pickSlot));
-    const list = MYPETS.filter(x => BYID[x.pet.id] && !used.has(x.uid) && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)))
-      .sort((a, b) => roleOf(BYID[a.pet.id]).localeCompare(roleOf(BYID[b.pet.id])) || BYID[a.pet.id].name.localeCompare(BYID[b.pet.id].name));
-    $('pk-grid').innerHTML = list.length ? `<div class="pkh">Your pets (${list.length})</div>` + list.map(x => {
-      const p = BYID[x.pet.id], v = [x.pet.finish, x.pet.size].filter(Boolean).join(' ');
-      return `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}</button>`;
-    }).join('') : `<p class="note">${MYPETS.length ? 'No pets match.' : 'You don\'t have any hatched pets yet. Hatch some in Brawl Pets first.'}</p>`;
+    const list = MYPETS.filter(x => BYID[x.pet.id] && !used.has(x.uid) && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)));
+    if (!list.length) { drawPickBar(new Set()); $('pk-grid').innerHTML = `<p class="note">${MYPETS.length ? 'No pets match.' : 'You don\'t have any hatched pets yet. Hatch some in Brawl Pets first.'}</p>`; return; }
+    $('pk-grid').innerHTML = pickList(list.map(x => {
+      const p = BYID[x.pet.id], v = [x.pet.finish, x.pet.size].filter(Boolean).join(' '), rate = coinRate(p, x.pet.finish, x.pet.size);
+      return { p, rate, html: `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}${COINCFG ? `<i class="pkr">🪙 ${fmtRate(rate)}/day</i>` : ''}</button>` };
+    })) || '<p class="note">No pets match.</p>';
     return;
   }
   const cur = setup.loadout[pickSlot]?.pet;
   const list = PETS.filter(p => !q || words(p).includes(q));
-  const card = p => `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small></button>`;
-  const a = list.filter(p => MODELS.has(p.id)), b = list.filter(p => !MODELS.has(p.id));
-  $('pk-grid').innerHTML = (a.length ? `<div class="pkh">With 3D models (${a.length})</div>` + a.map(card).join('') : '') +
-    (b.length ? `<div class="pkh">Shown as standees until they get a model (${b.length})</div>` + b.map(card).join('') : '');
+  // Practice: the rate shown is the plain pet's (finish and size are picked above)
+  $('pk-grid').innerHTML = pickList(list.map(p => {
+    const rate = coinRate(p);
+    return { p, rate, html: `<button class="pk${p.id === cur ? ' on' : ''}" data-pick="${p.id}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${COINCFG ? `<i class="pkr">🪙 ${fmtRate(rate)}/day</i>` : ''}</button>` };
+  })) || '<p class="note">No pets match.</p>';
 }
 $('pk-search').addEventListener('input', drawPicker);
 $('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
@@ -253,7 +284,7 @@ $('picker').addEventListener('click', e => {
 });
 
 let infoPet = null;
-function closeInfo() { infoPet = null; $('pk-info').hidden = true; $('pk-info').innerHTML = ''; $('pk-grid').hidden = false; $('pk-search').hidden = false; }
+function closeInfo() { infoPet = null; $('pk-info').hidden = true; $('pk-info').innerHTML = ''; $('pk-grid').hidden = false; $('pk-search').hidden = false; $('pk-bar').hidden = false; }
 // Pet card: what this pet does as a tower, with its finish and size. key = a pet id (practice) or a pet you own (uid).
 function showInfo(key) {
   infoPet = key;
@@ -274,7 +305,7 @@ function showInfo(key) {
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
-  $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true;
+  $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true; $('pk-bar').hidden = true;
   if (hasModel) loadModelViewer();
 }
 ['pk-finish', 'pk-size'].forEach(id => $(id).addEventListener('change', () => {

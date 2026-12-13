@@ -203,3 +203,13 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .pikab { display: flex; gap: 10px; align-items: flex-start; background: linear-gradient(135deg, rgba(61,255,154,.12), rgba(255,201,60,.08)); border: 1px solid rgba(61,255,154,.35); border-radius: 12px; padding: 8px 10px; }
 .pikab i { font-style: normal; font-size: 30px; } .pikab b { display: block; color: #3dff9a; font-family: "Lilita One"; font-weight: 400; font-size: 17px; }
 .pikab small { display: block; color: var(--muted); font-size: 11px; } .pikab span { display: block; font-size: 13px; margin-top: 2px; }
+
+/* Picker sort and category chips */
+.pkbar { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 6px; }
+.pkrow { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+.pkrow::-webkit-scrollbar { display: none; }
+.pkrow span { color: var(--muted); font-size: 12px; flex: none; }
+.pkc { flex: none; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.pkc.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--panel)); }
+.pk .pkr { font-style: normal; font-size: 10.5px; color: var(--gold); font-weight: 700; }
+.pk em.flat { color: var(--muted); font-size: 10px; }
