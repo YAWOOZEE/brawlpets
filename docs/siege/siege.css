@@ -76,7 +76,7 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .toast.boss { color: #c49bff; }
 
 .hotbar { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; }
-.hs { width: 74px; background: rgba(20, 16, 42, .9); border: 2px solid var(--line); border-radius: 14px; padding: 4px 2px 5px; display: flex; flex-direction: column; align-items: center; }
+.hs { position: relative; width: 74px; background: rgba(20, 16, 42, .9); border: 2px solid var(--line); border-radius: 14px; padding: 4px 2px 5px; display: flex; flex-direction: column; align-items: center; }
 .hs img { width: 46px; height: 46px; object-fit: contain; }
 .hs .c { font-family: "Lilita One"; font-size: 14px; color: var(--gold); }
 .hs .r { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; max-width: 100%; }
@@ -215,3 +215,13 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .pk em.flat { color: var(--muted); font-size: 10px; }
 .pione { margin: 8px 0 0; font-size: 12px; color: var(--gold); text-align: center; }
 .pk .inslot { font-size: 10px; color: #0d0b1e; background: var(--gold); border-radius: 999px; padding: 0 6px; font-weight: 700; }
+.hs .n { position: absolute; top: 3px; right: 4px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(13,11,30,.75); border-radius: 999px; padding: 0 5px; }
+.tdmg { font-size: 12px; margin: 4px 0 2px; color: var(--muted, #b9b3d6); }
+.tdmg b { color: #ffd166; }
+.dsplit { margin: 8px 0; display: grid; gap: 8px; text-align: left; }
+.dsrow { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 4px 8px; }
+.dsrow span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsrow small { grid-column: 1 / -1; font-size: 11px; opacity: .75; }
+.dsbar { height: 10px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+.dsbar i { display: block; height: 100%; background: #b48bff; border-radius: 999px; }
+.dsbar i.me { background: #ffd166; }

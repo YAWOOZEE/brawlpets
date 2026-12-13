@@ -1390,6 +1390,8 @@ async function headless() {
     // pets you own right now, hatched (not unopened eggs), as { uid, pet, tier }
     myPets: () => ME ? petsOf(ME).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],
     siegeRuns: tag => SIEGE[syncKey(tag)] || {},
+    // ids of every hatched pet anyone on the team owns (Siege bosses are corrupted versions of these)
+    teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
     rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id]).length,
   };
 }

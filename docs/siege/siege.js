@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=11';
+import * as S from './sim.js?v=12';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -42,6 +42,16 @@ async function loadData() {
   // Rivals who beat us most: their brawler pets become bosses.
   RIVALS = (game?.bosses || []).filter(b => b.type === 'rival').sort((a, b) => (b.facts?.beatUs || 0) - (a.facts?.beatUs || 0)).map(b => b.key);
 }
+// Every boss wave is a different corrupted pet: one the team owns that has a 3D model, shuffled by the game seed
+// so both co-op players see the same bosses. Looks only, the boss's stats don't depend on it.
+function pickBosses(seed, count) {
+  const pool = (BP?.teamPets ? BP.teamPets() : []).filter(id => MODELS.has(id)).sort();
+  if (!pool.length) { const one = pickBossPet(); return one ? [one] : []; }
+  const rnd = S.makeRng(seed ^ 0x5eed), deck = pool.slice();
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  return Array.from({ length: Math.max(1, count) }, (_, i) => deck[i % deck.length]);
+}
+const bossPetFor = wave => BOSSES.length ? BOSSES[Math.max(0, Math.floor(wave / 10) - 1) % BOSSES.length] : null;
 function pickBossPet() {
   for (const key of RIVALS) {
     const p = PETS.find(x => x.kind === 'brawler' && x.base === key && MODELS.has(x.id));
@@ -74,7 +84,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
-    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : '',
+    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water' : ''].filter(Boolean);
 }
 
@@ -119,7 +129,7 @@ function clearsToday() {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=43');
+    await import('../app.js?v=44');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -442,7 +452,7 @@ const texLoader = new THREE.TextureLoader();
 let hemiLight, sunLight, renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
 let G = null, speed = 1, paused = false, acc = 0, last = 0;
 let towerObjs = new Map(), enemyObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
-let bossPetId = null, specsUI = [];
+let BOSSES = [], specsUI = [];
 
 function initThree() {
   const cv = $('cv');
@@ -703,6 +713,7 @@ function makePest(e) {
   }
   if (e.type === 'boss') {
     g.userData.bossCode = body;
+    const bossPetId = bossPetFor(G.wave);
     if (bossPetId) loadModel(bossPetId).then(src => {
       if (!src || !g.parent) return;
       const v = fitModel(src, 2.2, 2.4);
@@ -806,8 +817,8 @@ async function startDuo(d) {
   netUpdate(LOBBY.lobby.data);
 }
 function startGame({ map, mode, seed, players, run }) {
-  bossPetId = pickBossPet();
   G = S.newGame({ map, mode, seed, players });
+  BOSSES = pickBosses(seed, Math.floor(G.maxWaves / 10));
   RUN = run ? { id: run, mode, paid: null } : null;
   specsUI = meP().loadout;
   $('setup').hidden = true; $('game').hidden = false; $('endbox').hidden = true; $('netwait').hidden = true;
@@ -819,7 +830,7 @@ function startGame({ map, mode, seed, players, run }) {
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
-  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(bossPetId ? [loadModel(bossPetId)] : [], [loadPests()])).then(() => { $('loading').hidden = true; });
+  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests()])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
@@ -921,7 +932,7 @@ function handleEvents() {
       flashLives();
     } else if (ev.e === 'wave') {
       const boss = G.spawns.some(s => s.type === 'boss');
-      toast(`Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetId]?.name || 'Pest King'}` : '', boss);
+      toast(`Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetFor(ev.wave)]?.name || 'Pest King'}` : '', boss);
     } else if (ev.e === 'cleared') {
       toast(`Wave ${ev.wave} cleared`, `+$${ev.bonus}`);
     } else if (ev.e === 'ab') abilityFx(ev);
@@ -958,8 +969,9 @@ function drawHotbar() {
   const p = meP();
   setHTML($('hotbar'), specsUI.map((s, i) => {
     const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
-    const maxed = lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim;
-    return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span><span class="r">${s.swim ? '🌊' : S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
+    const n = G.towers.filter(t => t.p === ME && t.slot === i).length, cap = lim || S.SLOT_LIMIT;
+    const maxed = (lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim) || n >= S.SLOT_LIMIT;
+    return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span>${n ? `<span class="n">${n}/${cap}</span>` : ''}<span class="r">${s.swim ? '🌊' : S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
   }).join(''));
 }
 $('hotbar').addEventListener('pointerdown', e => {
@@ -967,6 +979,7 @@ $('hotbar').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-hs]'); if (!b) return;
   e.preventDefault();
   const i = +b.dataset.hs;
+  if (b.classList.contains('maxed') && placing !== i) { toast(S.ROLES[specsUI[i].role].limit ? 'Only 1 Kaiju per game' : `Only ${S.SLOT_LIMIT} of each pet`, 'Upgrade the ones you have instead'); return; }
   placing = placing === i ? -1 : i; selected = null;
   setGhost(); drawHotbar(); drawPanel();
 });
@@ -995,6 +1008,7 @@ function drawPanel() {
   setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
+    <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>
     ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
     ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
@@ -1074,11 +1088,15 @@ function showEnd(kind, why = '') {
   endShown = true;
   const won = kind === 'won', p = meP(), md = S.MODES[G.mode];
   const survived = won ? G.wave : Math.max(0, G.wave - 1);
-  const team = G.players.length > 1 ? `<p class="team">${G.players.map(x => `${esc(x.id === ME ? 'You' : x.name)}: ${x.kills} pops`).join(' · ')}</p>` : '';
+  // Damage split between players, and each player's best pet (pets that were sold still count).
+  const total = G.players.reduce((a, x) => a + x.dmg, 0) || 1;
+  const best = id => { const by = {}; for (const t of G.towers.concat(G.soldTowers || [])) if (t.p === id) by[t.spec.pet] = (by[t.spec.pet] || 0) + (t.dmg || 0);
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0]; return top ? `${esc(BYID[top[0]]?.name || top[0])} ${Math.round(top[1]).toLocaleString()}` : ''; };
+  const team = `<div class="dsplit">${G.players.map(x => `<div class="dsrow"><span>${esc(x.id === ME ? 'You' : x.name)}</span><div class="dsbar"><i class="${x.id === ME ? 'me' : ''}" style="width:${(100 * x.dmg / total).toFixed(1)}%"></i></div><b>${Math.round(x.dmg).toLocaleString()}</b><small>${Math.round(100 * x.dmg / total)}% · ${x.kills} pops${best(x.id) ? ` · best: ${best(x.id)}` : ''}</small></div>`).join('')}</div>`;
   $('endbox').innerHTML = `<div class="endcard ${kind}"><h2>${won ? 'Victory!' : why ? 'Disconnected' : 'Den overrun'}</h2>
     ${why ? `<p>${why}</p>` : ''}
     <p>${md.name} · ${esc(S.MAPS[G.map].name)} · ${won ? `all ${G.maxWaves} waves` : `survived ${survived} of ${G.maxWaves} waves`}</p>
-    <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>${team}
+    <p>${p.kills} pests popped · ${Math.round(p.dmg).toLocaleString()} damage</p>${G.players.length > 1 ? team : ''}
     <div class="rw" id="rw">${RUN ? 'Paying out…' : 'Practice game: no rewards'}</div>
     <div class="row">${!NET && !RUN ? '<button class="go small" id="again">Play again</button>' : ''}</div>
     <button class="alt" id="toSetup">${NET ? 'Back' : 'Change loadout'}</button></div>`;

@@ -58,9 +58,9 @@ export const MAPS = {
 
 export const MODES = {
   easy:      { name: 'Easy', waves: 20, hp: 0.8, cash: 700, lives: 150 },
-  normal:    { name: 'Normal', waves: 30, hp: 1, cash: 650, lives: 100 },
-  hard:      { name: 'Hard', waves: 40, hp: 1.2, cash: 600, lives: 100 },
-  nightmare: { name: 'Nightmare', waves: 50, hp: 1.7, cash: 600, lives: 75 },
+  normal:    { name: 'Normal', waves: 30, hp: 1.05, cash: 650, lives: 100 },
+  hard:      { name: 'Hard', waves: 40, hp: 1.3, cash: 600, lives: 100 },
+  nightmare: { name: 'Nightmare', waves: 50, hp: 1.75, cash: 600, lives: 75 },
 };
 
 export function buildPaths(map) {
@@ -119,7 +119,7 @@ export const ROLE_NAMES = Object.keys(ROLES);
 
 export const FINISHES = {
   Frost:    { color: 0x9fe3ff, note: 'Hits slow pests a little' },
-  Rainbow:  { color: 0xff8ad8, note: '+1 cash per hit' },
+  Rainbow:  { color: 0xff8ad8, note: '+2 cash for each pest it pops' },
   Aqua:     { color: 0x3fb8ff, note: 'Sometimes knocks pests back' },
   Cosmic:   { color: 0x9b7bff, note: 'Sees hidden pests, +0.5 range' },
   Shadow:   { color: 0x6a5a8a, note: 'Sees hidden pests' },
@@ -131,11 +131,14 @@ export const FINISHES = {
 export const SIZES = {
   Huge:    { dmg: 1.3, cost: 1.2, note: '+30% damage' },
   Tiny:    { rate: 1.35, note: '+35% attack speed' },
-  Titanic: { dmg: 2, range: 0.5, cost: 1.6, note: 'Double damage, +0.5 range, costs more' },
-  Mini:    { rate: 1.7, dmg: 0.7, cost: 0.7, note: 'Cheap and very fast, weaker hits' },
+  Titanic: { dmg: 1.5, range: 0.3, cost: 1.6, note: '+50% damage, +0.3 range, costs more' },
+  Mini:    { rate: 1.4, dmg: 0.75, cost: 0.9, note: 'A bit cheaper and much faster, weaker hits' },
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;
+export const SLOT_LIMIT = 3;
+// Cash: pests pay 90% of their listed cash, and clearing wave w pays 75 + 12w (was 100% and 90 + 15w: too much money).
+export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12 };
 export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35 * level) / 5) * 5; }
 
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
@@ -202,7 +205,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
-    towers: [], enemies: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
+    towers: [], soldTowers: [], enemies: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
   };
 }
 
@@ -223,6 +226,7 @@ export function apply(g, c) {
     const st = towerStats(spec, 0);
     if (p.cash < st.cost || !cellFree(g, c.cx, c.cz, spec)) return false;
     if (ROLES[spec.role].limit && g.towers.filter(t => t.p === p.id && t.spec.role === spec.role).length >= ROLES[spec.role].limit) return false;
+    if (g.towers.filter(t => t.p === p.id && t.slot === c.slot).length >= SLOT_LIMIT) return false;   // at most 3 of each loadout pet
     p.cash -= st.cost;
     const ab = abilityOf(spec);
     g.towers.push({ id: g.nextId++, p: p.id, slot: c.slot, spec, cx: c.cx, cz: c.cz, x: c.cx + 0.5, z: c.cz + 0.5, level: 0, spent: st.cost, cd: 0, mode: 'first', face: 0,
@@ -242,6 +246,7 @@ export function apply(g, c) {
   if (c.t === 'sell') {
     p.cash += Math.floor(t.spent * 0.6);
     g.towers = g.towers.filter(x => x !== t);
+    if (t.dmg) g.soldTowers.push({ p: t.p, spec: { pet: t.spec.pet }, dmg: t.dmg });   // keeps its damage for the end-of-game stats
     g.events.push({ e: 'sell', id: t.id });
     return true;
   }
@@ -282,17 +287,18 @@ function auraFor(g, t) {
 function hurt(g, t, e, dmg, pierce) {
   if (e.hp <= 0) return;
   const d = (pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor)) * (e.vulnT > 0 ? 1.5 : 1);
+  const real = Math.min(d, e.hp);   // damage that actually landed (no overkill), for the stats
   e.hp -= d;
-  const p = g.players.find(x => x.id === t.p); if (p) p.dmg += d;
-  if (t.spec.finish === 'Rainbow' && p) p.cash += 1;
+  t.dmg = (t.dmg || 0) + real;
+  const p = g.players.find(x => x.id === t.p); if (p) p.dmg += real;
   if (e.hp <= 0) kill(g, e, t);
 }
 
 function kill(g, e, t) {
   const P = PESTS[e.type];
   // Kill cash is shared by every player, so co-op never fights over last hits.
-  for (const p of g.players) p.cash += P.cash;
-  if (t) { const p = g.players.find(x => x.id === t.p); if (p) p.kills++; }
+  for (const p of g.players) p.cash += Math.round(P.cash * TUNE.kill);
+  if (t) { const p = g.players.find(x => x.id === t.p); if (p) { p.kills++; if (t.spec.finish === 'Rainbow') p.cash += 2; } }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
   if (P.child) for (let i = 0; i < P.child[1]; i++) {
     const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i), e.lane); c.pd = c.d;
@@ -409,7 +415,7 @@ export function step(g) {
   g.enemies = g.enemies.filter(e => e.hp > 0);
   if (g.lives <= 0) { g.lives = 0; g.phase = 'lost'; g.events.push({ e: 'lost' }); return; }
   if (g.phase === 'wave' && !g.spawns.length && !g.enemies.length) {
-    const bonus = 90 + 15 * g.wave;
+    const bonus = Math.round(TUNE.bonus0 + TUNE.bonusW * g.wave);
     for (const p of g.players) p.cash += bonus;
     g.events.push({ e: 'cleared', wave: g.wave, bonus });
     if (g.wave >= g.maxWaves) { g.phase = 'won'; g.events.push({ e: 'won' }); return; }
