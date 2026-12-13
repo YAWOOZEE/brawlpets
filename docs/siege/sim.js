@@ -118,7 +118,7 @@ export const ROLES = {
 export const ROLE_NAMES = Object.keys(ROLES);
 
 export const FINISHES = {
-  Frost:    { color: 0x9fe3ff, note: 'Hits slow pests a little' },
+  Frost:    { color: 0x9fe3ff, note: 'Hits slow pests a little (slowing pets slow harder)' },
   Rainbow:  { color: 0xff8ad8, note: '+2 cash for each pest it pops' },
   Aqua:     { color: 0x3fb8ff, note: 'Sometimes knocks pests back' },
   Cosmic:   { color: 0x9b7bff, note: 'Sees hidden pests, +0.5 range' },
@@ -310,8 +310,9 @@ function onHit(g, t, st, e, dmg) {
   let hit = dmg;
   if (f === 'Glitch' && g.rnd() < 0.15) { hit *= 3; g.events.push({ e: 'crit', id: e.id }); }
   hurt(g, t, e, hit, st.pierce);
-  if (st.slow) { e.slowF = Math.max(e.slowF, st.slow[0]); e.slowT = Math.max(e.slowT, st.slow[1]); }
-  if (f === 'Frost') { e.slowF = Math.max(e.slowF, 0.25); e.slowT = Math.max(e.slowT, 0.8); }
+  // Frost: a little slow on every hit; on pets that already slow (Controller, Candy) it makes their slow stronger and longer.
+  const sl = st.slow ? (f === 'Frost' ? [st.slow[0] + 0.1, st.slow[1] + 0.4] : st.slow) : f === 'Frost' ? [0.25, 0.8] : null;
+  if (sl) { e.slowF = Math.max(e.slowF, sl[0]); e.slowT = Math.max(e.slowT, sl[1]); }
   if (f === 'Toxic') { e.poison = Math.max(e.poison, dmg * 0.3); e.poisonT = 3; e.poisonBy = t.id; }
   if (f === 'Aqua' && g.rnd() < 0.2 && !PESTS[e.type].boss) e.d = Math.max(0, e.d - 0.45);
   if (f === 'Meteor') {
