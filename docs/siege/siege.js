@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=3';
 import * as S from './sim.js?v=6';
 import { THEMES } from './themes.js?v=5';
 
@@ -404,7 +405,9 @@ function loadPests() {
 function glbPest(type) {
   const src = pestGlb[type]; if (!src) return null;
   const m = cloneSkinned(src.scene);
+  const flap = type === 'gremlin' && !src.clip ? { value: 0 } : null;   // unrigged flyer: wings hinged in the shader
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.userData.own = 1;
+    if (flap) flapMaterial(o.material, o.geometry, flap);
     if (type === 'ghost') { o.material.transparent = true; o.material.opacity = .6; o.material.depthWrite = false; }} });
   // Size by the rest pose: longest flat side = the pest's length, feet on the ground.
   const wx = PEST_WIDEN[type] || 1; m.scale.set(wx, 1, 1);
@@ -415,7 +418,7 @@ function glbPest(type) {
   const wrap = new THREE.Group(); wrap.add(m);
   let mixer = null;
   if (src.clip) { mixer = new THREE.AnimationMixer(m); const a = mixer.clipAction(src.clip); a.time = Math.random() * src.clip.duration; a.play(); }
-  return { obj: wrap, mixer, height: b2.max.y - b2.min.y };
+  return { obj: wrap, mixer, flap, height: b2.max.y - b2.min.y };
 }
 const sphere = new THREE.SphereGeometry(1, 20, 14);
 const eyeW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3 }), eyeB = new THREE.MeshStandardMaterial({ color: 0x111111 });
@@ -432,7 +435,7 @@ function makePest(e) {
   const L = PEST_LOOK[e.type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   let [rx, ry, rz] = L.body;
   const gp = e.type !== 'boss' && glbPest(e.type);
-  if (gp) { body.add(gp.obj); g.userData.mixer = gp.mixer; g.userData.glb = 1; ry = gp.height / 2; }
+  if (gp) { body.add(gp.obj); g.userData.mixer = gp.mixer; g.userData.flap = gp.flap; g.userData.beat = Math.random(); g.userData.glb = 1; ry = gp.height / 2; }
   else {
   const b = new THREE.Mesh(sphere, pestMat(e.type)); b.scale.set(rx, ry, rz); b.position.y = ry; b.castShadow = true; body.add(b);
   if (L.shell) { const sh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: L.shell, roughness: .25, metalness: .3 })); sh.scale.set(rx * 1.08, ry * 0.8, rz * 1.02); sh.position.set(0, ry * 1.25, -rz * 0.12); body.add(sh); }
@@ -754,13 +757,20 @@ function frame(now) {
     if (!o) { o = makePest(e); enemyObjs.set(e.id, o); }
     const d = e.pd + (e.d - e.pd) * alpha;
     const [x, z, hd] = S.posAt(G.paths[e.lane || 0], d);
-    const fly = e.flying ? 1.1 + Math.sin(time * 4 + o.userData.phase) * 0.12 : 0;
+    const fly = e.flying ? 1.1 + (o.userData.flap ? 0 : Math.sin(time * 4 + o.userData.phase) * 0.12) : 0;   // flappers bob with their wingbeat instead
     o.position.set(x, fly, z); o.rotation.y = hd;
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
     const ph = time * sp * 9 + o.userData.phase;
     if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * (0.6 + sp * 0.55));
     else if (o.userData.glb) {   // Meshy model with no run clip: flyers hover and bank, walkers hop and wiggle
-      if (e.flying) { body.position.y = 0; body.rotation.z = Math.sin(time * 2.2 + o.userData.phase) * 0.22; body.rotation.x = 0.12 + Math.sin(time * 4.4) * 0.05; }
+      const u = o.userData;
+      if (u.flap) {   // wingbeats: faster when the pest is faster, slower when slowed, stopped when frozen
+        if (!paused) u.beat += dt * speed * FLAP.rate * (sp > 0 ? 0.6 + sp * 0.3 : 0);
+        u.flap.value = wingAngle(u.beat);
+        body.position.y = bodyLift(u.beat) * 0.07;
+        body.rotation.x = 0.16 + Math.sin(2 * Math.PI * u.beat) * 0.04;             // nose down into the flight
+        body.rotation.z = Math.sin(time * 0.9 + u.phase) * 0.1;                      // slow, gentle bank
+      } else if (e.flying) { body.position.y = 0; body.rotation.z = Math.sin(time * 2.2 + u.phase) * 0.22; body.rotation.x = 0.12 + Math.sin(time * 4.4) * 0.05; }
       else { body.position.y = Math.abs(Math.sin(ph * 1.4)) * 0.06; body.rotation.y = Math.sin(ph * 1.4) * 0.18; }
     } else {
       body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.07;
