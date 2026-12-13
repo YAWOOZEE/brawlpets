@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=3';
+import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
 import * as S from './sim.js?v=6';
 import { THEMES } from './themes.js?v=5';
 
@@ -405,9 +405,9 @@ function loadPests() {
 function glbPest(type) {
   const src = pestGlb[type]; if (!src) return null;
   const m = cloneSkinned(src.scene);
-  const flap = type === 'gremlin' && !src.clip ? { value: 0 } : null;   // unrigged flyer: wings hinged in the shader
+  const flap = type === 'gremlin' && !src.clip ? { value: 0 } : null, beat = { value: Math.random() };   // unrigged flyer: wings hinged in the shader
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.userData.own = 1;
-    if (flap) flapMaterial(o.material, o.geometry, flap);
+    if (flap) flapMaterial(o.material, o.geometry, flap, beat);
     if (type === 'ghost') { o.material.transparent = true; o.material.opacity = .6; o.material.depthWrite = false; }} });
   // Size by the rest pose: longest flat side = the pest's length, feet on the ground.
   const wx = PEST_WIDEN[type] || 1; m.scale.set(wx, 1, 1);
@@ -418,7 +418,7 @@ function glbPest(type) {
   const wrap = new THREE.Group(); wrap.add(m);
   let mixer = null;
   if (src.clip) { mixer = new THREE.AnimationMixer(m); const a = mixer.clipAction(src.clip); a.time = Math.random() * src.clip.duration; a.play(); }
-  return { obj: wrap, mixer, flap, height: b2.max.y - b2.min.y };
+  return { obj: wrap, mixer, flap, beat, height: b2.max.y - b2.min.y };
 }
 const sphere = new THREE.SphereGeometry(1, 20, 14);
 const eyeW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3 }), eyeB = new THREE.MeshStandardMaterial({ color: 0x111111 });
@@ -435,7 +435,7 @@ function makePest(e) {
   const L = PEST_LOOK[e.type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   let [rx, ry, rz] = L.body;
   const gp = e.type !== 'boss' && glbPest(e.type);
-  if (gp) { body.add(gp.obj); g.userData.mixer = gp.mixer; g.userData.flap = gp.flap; g.userData.beat = Math.random(); g.userData.glb = 1; ry = gp.height / 2; }
+  if (gp) { body.add(gp.obj); g.userData.mixer = gp.mixer; g.userData.flap = gp.flap; g.userData.beatU = gp.beat; g.userData.beat = gp.beat.value; g.userData.glb = 1; ry = gp.height / 2; }
   else {
   const b = new THREE.Mesh(sphere, pestMat(e.type)); b.scale.set(rx, ry, rz); b.position.y = ry; b.castShadow = true; body.add(b);
   if (L.shell) { const sh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: L.shell, roughness: .25, metalness: .3 })); sh.scale.set(rx * 1.08, ry * 0.8, rz * 1.02); sh.position.set(0, ry * 1.25, -rz * 0.12); body.add(sh); }
@@ -766,7 +766,7 @@ function frame(now) {
       const u = o.userData;
       if (u.flap) {   // wingbeats: faster when the pest is faster, slower when slowed, stopped when frozen
         if (!paused) u.beat += dt * speed * FLAP.rate * (sp > 0 ? 0.6 + sp * 0.3 : 0);
-        u.flap.value = wingAngle(u.beat);
+        u.flap.value = wingAngle(u.beat); u.beatU.value = u.beat;
         body.position.y = bodyLift(u.beat) * 0.07;
         body.rotation.x = 0.16 + Math.sin(2 * Math.PI * u.beat) * 0.04;             // nose down into the flight
         body.rotation.z = Math.sin(time * 0.9 + u.phase) * 0.1;                      // slow, gentle bank
