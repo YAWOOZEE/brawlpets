@@ -166,7 +166,7 @@
     "specialVariantTier": 2,
     "_grantsHelp": "Coins given by hand, per player tag: { coins, t (when it counts from), why }. Added to the balance everywhere.",
     "grants": {
-      "#2QL9URJRV": [{ "coins": 150, "t": "2026-12-13T22:45:00Z", "why": "The other half of a Siege reward that got halved (Sugar Spiral Hard clear, Dec 13)" }]
+      "#2QL9URJRV": [{ "coins": 300, "t": "2026-12-13T22:45:00Z", "why": "Siege reward that went missing (Sugar Spiral Hard clear, Dec 13)" }]
     }
   },
   "sync": {
