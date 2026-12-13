@@ -172,8 +172,10 @@ const FUSIONS_READY = () => Object.keys(FUSIONS || {}).length > 0;
 const FUSE_TO = { '': 'Huge', Huge: 'Titanic', Tiny: 'Mini' };
 const fuseTo = p => FUSE_TO[p.size || ''];
 const fuseKey = p => `${p.id}|${p.size || ''}`;
-const finishRank = f => !f ? [0, 0, ''] : [CFG.coins?.finishMult?.[f] || 1, -(CFG.eggs.finishes[f] ?? 1), f];
-const bestFinish = (f, g) => { const a = finishRank(f), b = finishRank(g); return (a[0] - b[0] || a[1] - b[1] || (a[2] > b[2] ? 1 : a[2] < b[2] ? -1 : 0)) >= 0 ? f || null : g || null; };
+// Ties (same coin value and rarity) go to the finish that does more in Pet Siege: Cosmic (sees hidden + range) beats Shadow.
+const FINISH_TIE = { Cosmic: 1 };
+const finishRank = f => !f ? [0, 0, 0, ''] : [CFG.coins?.finishMult?.[f] || 1, -(CFG.eggs.finishes[f] ?? 1), FINISH_TIE[f] || 0, f];
+const bestFinish = (f, g) => { const a = finishRank(f), b = finishRank(g); return (a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] > b[3] ? 1 : a[3] < b[3] ? -1 : 0)) >= 0 ? f || null : g || null; };
 const byFinish = (x, y) => { const f = x.egg.pet.finish || null, g = y.egg.pet.finish || null; return f === g ? 0 : bestFinish(f, g) === f ? -1 : 1; };
 // which 2 to fuse from a group: the best finish (or the pet you opened) with the plainest other one, so no good finish is lost
 const fusePair = (group, uid) => { const l = [...group].sort(byFinish), x = l.find(p => p.uid === uid) || l[0]; return [x, l.filter(p => p !== x).pop()]; };
