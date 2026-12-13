@@ -272,12 +272,13 @@ function drawPicker() {
   const q = $('pk-search').value.trim().toLowerCase();
   const words = (p, extra = '') => (p.name + ' ' + roleOf(p) + ' ' + p.kind + ' ' + extra + (canSwim(p) ? ' swimmer swim water' : '')).toLowerCase();
   if (real()) {
-    const cur = setup.mine[pickSlot], used = new Set(setup.mine.filter((u, i) => u && i !== pickSlot));
-    const list = MYPETS.filter(x => BYID[x.pet.id] && !used.has(x.uid) && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)));
+    // Pets already in another slot are listed too (marked); picking one swaps the two slots.
+    const cur = setup.mine[pickSlot], slotOf = uid => setup.mine.findIndex((u, i) => u === uid && i !== pickSlot);
+    const list = MYPETS.filter(x => BYID[x.pet.id] && (!q || words(BYID[x.pet.id], `${x.pet.finish || ''} ${x.pet.size || ''}`).includes(q)));
     if (!list.length) { drawPickBar(new Set()); $('pk-grid').innerHTML = `<p class="note">${MYPETS.length ? 'No pets match.' : noPetsText()}</p>`; return; }
     $('pk-grid').innerHTML = pickList(list.map(x => {
       const p = BYID[x.pet.id], v = [x.pet.finish, x.pet.size].filter(Boolean).join(' '), rate = coinRate(p, x.pet.finish, x.pet.size);
-      return { p, rate, html: `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}${COINCFG ? `<i class="pkr">🪙 ${fmtRate(rate)}/day</i>` : ''}</button>` };
+      return { p, rate, html: `<button class="pk${x.uid === cur ? ' on' : ''}" data-pick="${x.uid}"><img loading="lazy" src="${thumb(p.id)}" alt="">${esc(p.name)}<small>${S.ROLES[roleOf(p)].icon} ${roleOf(p)}${canSwim(p) ? ' · 🌊' : ''}</small>${v ? `<em>${esc(v)}</em>` : ''}${slotOf(x.uid) >= 0 ? `<b class="inslot">Slot ${slotOf(x.uid) + 1}</b>` : ''}${COINCFG ? `<i class="pkr">🪙 ${fmtRate(rate)}/day</i>` : ''}</button>` };
     })) || '<p class="note">No pets match.</p>';
     return;
   }
@@ -294,10 +295,13 @@ $('pk-close').onclick = () => { closeInfo(); $('picker').hidden = true; };
 $('picker').addEventListener('click', e => {
   if (e.target === $('picker')) { $('picker').hidden = true; return; }
   if (e.target.closest('[data-use]')) {
-    const newId = real() ? BYUID[infoPet]?.pet.id : infoPet, other = isKaijuId(newId) ? kaijuSlot(pickSlot) : -1;
+    const newId = real() ? BYUID[infoPet]?.pet.id : infoPet;
+    if (real()) {   // a pet already in another slot swaps places with this slot's pet
+      const j = setup.mine.findIndex((u, i) => u === infoPet && i !== pickSlot), prev = setup.mine[pickSlot] ?? null;
+      setup.mine[pickSlot] = infoPet; if (j >= 0) setup.mine[j] = prev;
+    } else setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
+    const other = isKaijuId(newId) ? kaijuSlot(pickSlot) : -1;
     if (other >= 0) slots()[other] = null;   // one Kaiju per loadout: the new one replaces the old
-    if (real()) setup.mine[pickSlot] = infoPet;
-    else setup.loadout[pickSlot] = { pet: infoPet, finish: $('pk-finish').value, size: $('pk-size').value };
     save(); renderSetup(); closeInfo(); $('picker').hidden = true; return;
   }
   if (e.target.closest('[data-back]')) { closeInfo(); return; }
@@ -326,7 +330,8 @@ function showInfo(key) {
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
-    ${(o => o >= 0 ? `<p class="pione">🦖 Only one Kaiju per loadout: this replaces <b>${esc(BYID[slotPet(o)].name)}</b> (slot ${o + 1}).</p>` : '')(role === 'Kaiju' ? kaijuSlot(pickSlot) : -1)}
+    ${real() && (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
+    ${(o => o >= 0 && !(real() && setup.mine[o] === key) ? `<p class="pione">🦖 Only one Kaiju per loadout: this replaces <b>${esc(BYID[slotPet(o)].name)}</b> (slot ${o + 1}).</p>` : '')(role === 'Kaiju' ? kaijuSlot(pickSlot) : -1)}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
   $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true; $('pk-bar').hidden = true;
   if (hasModel) loadModelViewer();

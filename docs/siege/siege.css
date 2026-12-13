@@ -214,3 +214,4 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .pk .pkr { font-style: normal; font-size: 10.5px; color: var(--gold); font-weight: 700; }
 .pk em.flat { color: var(--muted); font-size: 10px; }
 .pione { margin: 8px 0 0; font-size: 12px; color: var(--gold); text-align: center; }
+.pk .inslot { font-size: 10px; color: #0d0b1e; background: var(--gold); border-radius: 999px; padding: 0 6px; font-weight: 700; }
