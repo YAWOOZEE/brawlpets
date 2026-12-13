@@ -490,7 +490,6 @@ h4.sec { margin: 14px 0 6px; font-family: "Lilita One"; font-weight: 400; font-s
 .s-Titanic .aura { width: 130%; height: 80%; left: -15%; bottom: 0; background: radial-gradient(ellipse, rgba(255, 201, 60, .55) 0%, rgba(255, 42, 106, .25) 40%, transparent 70%); }
 .s-Titanic .ped::before { background: radial-gradient(ellipse at 50% 40%, #fff3c0 0%, #ffc93c 45%, #a0641a 100%); }
 @keyframes pulse { 0%, 100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
-.crown { position: absolute; top: -4%; right: 4%; font-size: calc(var(--w) * .16); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); animation: bob 2s ease-in-out infinite; }
 
 /* eggs (art or CSS fallback) */
 .eggart { --glow: 0; position: relative; width: 64px; height: 80px; margin: 0 auto; }

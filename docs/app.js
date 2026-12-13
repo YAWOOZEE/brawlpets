@@ -426,7 +426,7 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = 
     <div class="aura"></div>
     <div class="tilt"><div class="ped"><i></i></div><div class="pshadow"></div>${fx[0]}
       <div class="bob"><div class="petimg"><img class="main" src="${src}" alt="${esc(petName(pet))}" draggable="false" onerror="petImgErr(this,'${full}')">${glitch}<div class="sil">${SIL}</div><div class="shine"></div>${mv}</div>${spk}</div>${fx[1]}
-    </div>${pet.size === 'Titanic' ? '<div class="crown">👑</div>' : ''}</div>`;
+    </div></div>`;
 }
 // missing thumbnail -> try the full image -> silhouette
 window.petImgErr = (img, full) => {
