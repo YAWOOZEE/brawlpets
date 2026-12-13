@@ -234,7 +234,8 @@ export function apply(g, c) {
     const spec = p.loadout[c.slot]; if (!spec) return false;
     const st = towerStats(spec, 0);
     if (p.cash < st.cost || !cellFree(g, c.cx, c.cz, spec)) return false;
-    if (ROLES[spec.role].limit && g.towers.filter(t => t.p === p.id && t.spec.role === spec.role).length >= ROLES[spec.role].limit) return false;
+    // Kaiju: only 1 of each Kaiju pet per player (several different Kaiju are fine)
+    if (ROLES[spec.role].limit && g.towers.filter(t => t.p === p.id && t.spec.role === spec.role && t.spec.pet === spec.pet).length >= ROLES[spec.role].limit) return false;
     if (g.towers.filter(t => t.p === p.id && t.slot === c.slot).length >= SLOT_LIMIT) return false;   // at most 3 of each loadout pet
     p.cash -= st.cost;
     const ab = abilityOf(spec);

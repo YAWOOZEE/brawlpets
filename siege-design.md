@@ -125,3 +125,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   best single tower. Loadouts can now hold several Kaiju; still only 1 placed per player per game.
 - Marksman damage 22 -> 27, Assassin 7 -> 6.5. One maxed tower alone, Hard waves 10-22, avg of 3 maps: Marksman 55.8% -> ~62%,
   Assassin 53.2% -> 50.8% (Assassin is $275 vs Marksman $400, so it was much better per coin).
+- Kaiju: 1 of each Kaiju pet per player (equip 3 different Kaiju = can place all 3, one copy each).

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=26';
+import * as S from './sim.js?v=27';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -72,7 +72,7 @@ const ROLE_DESC = {
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
-  Kaiju: 'Huge splash hits that ignore armor, plus a special ability. Very expensive. You can bring several, but only place one per game.',
+  Kaiju: 'Huge splash hits that ignore armor, plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
 const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
@@ -90,7 +90,7 @@ function effectsList(spec, st) {
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
-    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : `Up to ${S.SLOT_LIMIT} per game`,
+    R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
 }
 
@@ -975,7 +975,7 @@ function drawHotbar() {
   setHTML($('hotbar'), specsUI.map((s, i) => {
     const st = S.towerStats(s, 0), lim = S.ROLES[s.role].limit;
     const n = G.towers.filter(t => t.p === ME && t.slot === i).length, cap = lim || S.SLOT_LIMIT;
-    const maxed = (lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role).length >= lim) || n >= S.SLOT_LIMIT;
+    const maxed = (lim && G.towers.filter(t => t.p === ME && t.spec.role === s.role && t.spec.pet === s.pet).length >= lim) || n >= S.SLOT_LIMIT;
     return `<button class="hs${placing === i ? ' on' : ''}${p.cash < st.cost ? ' poor' : ''}${maxed ? ' maxed' : ''}" data-hs="${i}"><img src="${thumb(s.pet)}" alt=""><span class="c">$${st.cost}</span>${n ? `<span class="n">${n}/${cap}</span>` : ''}<span class="r">${s.swim ? '🌊' : S.ROLES[s.role].icon} ${esc(BYID[s.pet]?.name || '')}</span></button>`;
   }).join(''));
 }
@@ -984,7 +984,7 @@ $('hotbar').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-hs]'); if (!b) return;
   e.preventDefault();
   const i = +b.dataset.hs;
-  if (b.classList.contains('maxed') && placing !== i) { toast(S.ROLES[specsUI[i].role].limit ? 'Only 1 Kaiju per game' : `Only ${S.SLOT_LIMIT} of each pet`, 'Upgrade the ones you have instead'); return; }
+  if (b.classList.contains('maxed') && placing !== i) { toast(S.ROLES[specsUI[i].role].limit ? 'Only 1 of each Kaiju per game' : `Only ${S.SLOT_LIMIT} of each pet`, 'Upgrade the ones you have instead'); return; }
   placing = placing === i ? -1 : i; selected = null;
   setGhost(); drawHotbar(); drawPanel();
 });
