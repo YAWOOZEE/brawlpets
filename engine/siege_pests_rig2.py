@@ -23,11 +23,12 @@ def main():
         s = st[t]
         if "rig2" in s:
             continue
-        body = {"animation_type": "quadruped", "height_meters": 1.0}   # a set height gives Meshy a fresh skeleton
+        body = {"animation_type": "quadruped", "height_meters": 0.6}   # a set height gives Meshy a fresh skeleton
         if t in BY_TASK:
             body["input_task_id"] = s["model"]
         else:
-            glb = open(os.path.join(sp.OUT, t + ".glb"), "rb").read()
+            # SRC_DIR: rig a prepared copy instead (e.g. wings squashed so the body is longer than it is wide)
+            glb = open(os.path.join(os.environ.get("SRC_DIR", sp.OUT), t + ".glb"), "rb").read()
             body["model_url"] = "data:model/gltf-binary;base64," + base64.b64encode(glb).decode()
         s["rig2"] = meshy.call("POST", "/rigging", body, key)["id"]
         meshy.save_json(sp.STATE, st)

@@ -393,9 +393,12 @@ const PEST_LOOK = {
 // Animated Meshy pests (docs/siege/pests/<type>.glb, made by engine/siege_pests.py). Length = nose to tail on the board.
 // If a file is missing the code-built pest below is used instead.
 const PEST_GLB = { grub: 0.62, skitter: 0.5, beetle: 0.7, ghost: 0.66, glow: 0.72, mom: 1.0, gremlin: 0.8 };
+// The Ghostmoth was rigged with their wingspan squashed to 40% (so Meshy laid the spine front to back);
+// stretch them back out sideways here.
+const PEST_WIDEN = { ghost: 2.5 };
 const pestGlb = {};   // type -> { scene, clip } once loaded, null if missing
 function loadPests() {
-  return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=3`,
+  return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=5`,
     g => { pestGlb[t] = { scene: g.scene, clip: g.animations[0] || null }; res(); }, undefined, () => { pestGlb[t] = null; res(); }))));
 }
 function glbPest(type) {
@@ -404,8 +407,9 @@ function glbPest(type) {
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.userData.own = 1;
     if (type === 'ghost') { o.material.transparent = true; o.material.opacity = .6; o.material.depthWrite = false; }} });
   // Size by the rest pose: longest flat side = the pest's length, feet on the ground.
+  const wx = PEST_WIDEN[type] || 1; m.scale.set(wx, 1, 1);
   const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-  const k = PEST_GLB[type] / (Math.max(size.x, size.z) || 1); m.scale.setScalar(k);
+  const k = PEST_GLB[type] / (Math.max(size.x, size.z) || 1); m.scale.set(wx * k, k, k);
   const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -b2.min.y, -c.z);
   const wrap = new THREE.Group(); wrap.add(m);
@@ -755,9 +759,9 @@ function frame(now) {
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
     const ph = time * sp * 9 + o.userData.phase;
     if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * (0.6 + sp * 0.55));
-    else if (o.userData.glb) {   // Meshy model with no run clip (Skitter): quick hop and side-to-side wiggle
-      body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph * 1.4)) * 0.06;
-      body.rotation.y = Math.sin(ph * 1.4) * 0.18;
+    else if (o.userData.glb) {   // Meshy model with no run clip: flyers hover and bank, walkers hop and wiggle
+      if (e.flying) { body.position.y = 0; body.rotation.z = Math.sin(time * 2.2 + o.userData.phase) * 0.22; body.rotation.x = 0.12 + Math.sin(time * 4.4) * 0.05; }
+      else { body.position.y = Math.abs(Math.sin(ph * 1.4)) * 0.06; body.rotation.y = Math.sin(ph * 1.4) * 0.18; }
     } else {
       body.position.y = e.flying ? 0 : Math.abs(Math.sin(ph)) * 0.07;
       body.scale.set(1 + Math.sin(ph * 2) * 0.04, 1 - Math.sin(ph * 2) * 0.05, 1);
