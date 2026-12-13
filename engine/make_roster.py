@@ -473,6 +473,22 @@ CANDY = [
 for _file, who, candy in CANDY:
     pets.append({"id": f"{slug(who)}-{slug(candy)}", "kind": "candy", "base": who, "baseName": who, "animal": candy,
                  "name": f"{who} {candy}", "prompt": ""})
+# Fruit hybrids: video game characters as fruit (shop Fruit egg, or as rare as candy hybrids in tier eggs). Art made by hand.
+# In Pet Siege they're Farms: they don't attack, they grow cash. (file name the art came in, character, fruit)
+FRUIT = [
+ ("kirby", "Kirby", "Peach"), ("sonic", "Sonic", "Blueberry"), ("mario", "Mario", "Strawberry"), ("luigi", "Luigi", "Pear"),
+ ("kunckles", "Knuckles", "Rambutan"), ("pikachu", "Pikachu", "Lemon"), ("sackboy", "Sackboy", "Kiwi"), ("pacman", "Pac-Man", "Orange"),
+ ("bowser", "Bowser", "Durian"), ("repo", "REPO Bot", "Longan"), ("animalcrossing", "Animal Crossing Pup", "Watermelon"),
+ ("steve", "Steve", "Apple"), ("peashooter", "Peashooter", "Green Grape"), ("starfruit", "Sunflower", "Starfruit"),
+ ("redangrybird", "Red", "Pomegranate"), ("angrybirdpig", "Green Pig", "Lime"), ("creeper", "Creeper", "Soursop"),
+ ("noobroblox", "Roblox Noob", "Papaya"), ("omnom", "Om Nom", "Gooseberry"), ("crossybird chicken", "Crossy Road Chicken", "Lychee"),
+ ("foodfight", "Food Fight", "Tomato"), ("fallguys", "Fall Guy", "Kumquat"), ("triggerhappy", "Trigger Happy", "Chili Pepper"),
+ ("chuck", "Chuck", "Pineapple"), ("huckleberry blue triple angry birds", "The Blues", "Huckleberry"), ("bomb", "Bomb", "Mangosteen"),
+ ("peeley", "Peeley", "Banana"), ("bendy", "Bendy", "Black Sapote"), ("piggy", "Piggy", "Dragon Fruit"), ("gangbeast", "Gang Beast", "Plum"),
+]
+for _file, who, fruit in FRUIT:
+    pets.append({"id": f"{slug(who)}-{slug(fruit)}", "kind": "fruit", "base": who, "baseName": who, "animal": fruit,
+                 "name": f"{who} {fruit}", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -482,9 +498,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
     json.dump(out, f, ensure_ascii=False, indent=1)
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
-ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets)
+ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -532,6 +548,8 @@ md += ["", f"## Limited-time event pets ({ne})\n", "Art made separately; files l
 md += [f"| `{p['id']}.png` | {p['event'].title()} |" for p in pets if p["kind"] == "event"]
 md += ["", f"## Candy hybrids ({nc})\n", "Art made by hand (\"make a ___ candy inspired by ___ hybrid\").\n", "| File | Character | Candy |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "candy"]
+md += ["", f"## Fruit hybrids ({nf})\n", "Art made by hand (video game character x fruit).\n", "| File | Character | Fruit |", "|---|---|---|"]
+md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "fruit"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {ne} event")

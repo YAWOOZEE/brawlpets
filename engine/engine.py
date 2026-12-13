@@ -296,7 +296,7 @@ def active_event(cfg, t):
 
 
 def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=None):
-    """Egg tier sets the kaiju, candy and artist chances and the variant boost; the pet is picked evenly from its kind.
+    """Egg tier sets the kaiju, candy, fruit and artist chances and the variant boost; the pet is picked evenly from its kind.
     Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
@@ -304,8 +304,10 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=Non
     r = rng.random()
     kaiju_p = e.get("kaijuChanceByTier", [0] * 5)[tier]
     candy_p = e.get("candyChanceByTier", [0] * 5)[tier]
-    special = kaiju_p + candy_p + e["artistChanceByTier"][tier]   # kaiju, then candy, then artist; the rest are brawler pets
-    kind = "kaiju" if r < kaiju_p else "candy" if r < kaiju_p + candy_p else "artist" if r < special else "brawler"
+    fruit_p = e.get("fruitChanceByTier", [0] * 5)[tier]
+    special = kaiju_p + candy_p + fruit_p + e["artistChanceByTier"][tier]   # kaiju, candy, fruit, then artist; the rest are brawler pets
+    kind = ("kaiju" if r < kaiju_p else "candy" if r < kaiju_p + candy_p else "fruit" if r < kaiju_p + candy_p + fruit_p
+            else "artist" if r < special else "brawler")
     # force_event: an event name (Christmas boss / gift egg) gives that event's pet even if the egg drops after the event ends
     ev = (force_event, cfg["eggs"]["events"][force_event]) if force_event else active_event(cfg, t)
     if ev and (force_event or (kind == "brawler" and r < special + ev[1]["chanceByTier"][tier])):

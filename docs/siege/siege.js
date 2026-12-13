@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=21';
+import * as S from './sim.js?v=22';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -15,9 +15,9 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', event: 'Festive', kaiju: 'Kaiju' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
-const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, event: 0xff4d5e, kaiju: 0x3dff9a };
+const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, event: 0xff4d5e, kaiju: 0x3dff9a };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
 // water in Brawl Stars. Kaiju: the ones that swim. Candy and Christmas: characters who swim.
 // Artist pets never swim.
@@ -73,15 +73,21 @@ const ROLE_DESC = {
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Huge splash hits that ignore armor. Very expensive, and only one per loadout.',
+  Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
-const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
+const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
 let mvLoading = null;
 function loadModelViewer() {
   if (!mvLoading) mvLoading = new Promise(res => { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   return mvLoading;
 }
+// Farms: what one makes each wave, and what finishes and sizes do for it (they don't attack, so the usual notes don't apply)
+const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Cheap: lots of smaller drops' };
+const farmLine = (spec, lv) => { const c = S.farmCash(spec, lv), n = S.farmDrops(spec, lv); return `$${c} × ${n} = $${c * n}`; };
+const farmVar = spec => [spec.finish && `<li><b>${spec.finish}</b> ${spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash</li>`, spec.size && `<li><b>${spec.size}</b> ${FARM_SIZE[spec.size]}</li>`].filter(Boolean).join('');
 function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
+  if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 per game' : `Up to ${S.SLOT_LIMIT} per game`,
@@ -129,7 +135,7 @@ function clearsToday() {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=44');
+    await import('../app.js?v=45');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -330,17 +336,17 @@ function showInfo(key) {
   let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
   const fx = effectsList(spec, st);
-  const vari = [spec.finish && `<li><b>${spec.finish}</b> ${esc(S.FINISHES[spec.finish].note)}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(S.SIZES[spec.size].note)}</li>`].filter(Boolean).join('');
+  const vari = R.kind === 'farm' ? farmVar(spec) : [spec.finish && `<li><b>${spec.finish}</b> ${esc(S.FINISHES[spec.finish].note)}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(S.SIZES[spec.size].note)}</li>`].filter(Boolean).join('');
   const hasModel = MODELS.has(id);
   $('pk-info').innerHTML = `<div class="pi">
     <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
     <div class="pitop"><b class="lil">${esc(p.name)}</b><small>${KIND_NAME[p.kind] || p.kind}${hasModel ? ' · 3D' : ' · standee'}</small></div>
     <div class="pirole">${R.icon} <b>${role}</b> — ${esc(ROLE_DESC[role])}</div>
-    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${row('Damage', fmt(st.dmg), fmt(mx.dmg))}${row('Range', st.range.toFixed(1), mx.range.toFixed(1))}${row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
+    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.MAX_LEVEL)) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
-    ${real() && (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
+    ${!real() ? '' : (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
     ${(o => o >= 0 && !(real() && setup.mine[o] === key) ? `<p class="pione">🦖 Only one Kaiju per loadout: this replaces <b>${esc(BYID[slotPet(o)].name)}</b> (slot ${o + 1}).</p>` : '')(role === 'Kaiju' ? kaijuSlot(pickSlot) : -1)}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
   $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true; $('pk-bar').hidden = true;
@@ -933,6 +939,9 @@ function handleEvents() {
       w.rotation.x = -Math.PI / 2; w.position.set(o.position.x, 0.1, o.position.z);
       gfx(w, 0.9, f => { w.scale.setScalar(Math.max(0.01, ev.r * ease.out(f))); w.material.opacity = 0.5 * (1 - f); });
       noteFx(o.position.x, o.position.z, color);
+    } else if (ev.e === 'farm') {   // a Farm's harvest: a little hop and the cash floating up
+      const o = towerObjs.get(ev.id); if (!o) continue;
+      o.userData.hop = 1; floatTxt('+$' + ev.n, o.position.x, o.position.z, '#7dff6a');
     } else if (ev.e === 'burst') ringFx(ev.x, ev.z, 0.9, ev.color, 0.3);
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
@@ -1003,7 +1012,7 @@ function setGhost() {
   if (placing < 0) return;
   const spec = specsUI[placing];
   ghost = makeTowerVisual(spec, true);
-  const ring = rangeRing(S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
+  const ring = rangeRing(S.ROLES[spec.role].kind === 'farm' ? 0.6 : S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
   ghost.visible = false; board.add(ghost);
 }
 
@@ -1014,16 +1023,19 @@ function drawPanel() {
   if (!t) { el.hidden = true; return; }
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
-  const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash;
+  const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
   const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
   setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
-    <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
+    ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
+    <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
+    <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${t.spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`
+    : `<div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
-    <div class="fx">${fx2.map(esc).join(' · ')}</div>
+    <div class="fx">${fx2.map(esc).join(' · ')}</div>`}
     ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
     ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
     ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
@@ -1041,7 +1053,7 @@ let selRing = null;
 function updateSelRing() {
   if (selRing) { selRing.removeFromParent(); selRing = null; }
   const t = selected && G.towers.find(x => x.id === selected); if (!t) return;
-  selRing = rangeRing(S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
+  selRing = rangeRing(S.ROLES[t.spec.role].kind === 'farm' ? 0.6 : S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
 }
 
 $('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });

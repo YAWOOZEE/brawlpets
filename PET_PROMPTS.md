@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-229 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 10 limited-time event pets) + 5 eggs.
+259 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -446,3 +446,40 @@ Art made by hand ("make a ___ candy inspired by ___ hybrid").
 | `captain-underpants-ice-cream-sandwich.png` | Captain Underpants | Ice Cream Sandwich |
 | `wall-e-butterscotch.png` | WALL-E | Butterscotch |
 | `woody-caramel.png` | Woody | Caramel |
+
+## Fruit hybrids (30)
+
+Art made by hand (video game character x fruit).
+
+| File | Character | Fruit |
+|---|---|---|
+| `kirby-peach.png` | Kirby | Peach |
+| `sonic-blueberry.png` | Sonic | Blueberry |
+| `mario-strawberry.png` | Mario | Strawberry |
+| `luigi-pear.png` | Luigi | Pear |
+| `knuckles-rambutan.png` | Knuckles | Rambutan |
+| `pikachu-lemon.png` | Pikachu | Lemon |
+| `sackboy-kiwi.png` | Sackboy | Kiwi |
+| `pac-man-orange.png` | Pac-Man | Orange |
+| `bowser-durian.png` | Bowser | Durian |
+| `repo-bot-longan.png` | REPO Bot | Longan |
+| `animal-crossing-pup-watermelon.png` | Animal Crossing Pup | Watermelon |
+| `steve-apple.png` | Steve | Apple |
+| `peashooter-green-grape.png` | Peashooter | Green Grape |
+| `sunflower-starfruit.png` | Sunflower | Starfruit |
+| `red-pomegranate.png` | Red | Pomegranate |
+| `green-pig-lime.png` | Green Pig | Lime |
+| `creeper-soursop.png` | Creeper | Soursop |
+| `roblox-noob-papaya.png` | Roblox Noob | Papaya |
+| `om-nom-gooseberry.png` | Om Nom | Gooseberry |
+| `crossy-road-chicken-lychee.png` | Crossy Road Chicken | Lychee |
+| `food-fight-tomato.png` | Food Fight | Tomato |
+| `fall-guy-kumquat.png` | Fall Guy | Kumquat |
+| `trigger-happy-chili-pepper.png` | Trigger Happy | Chili Pepper |
+| `chuck-pineapple.png` | Chuck | Pineapple |
+| `the-blues-huckleberry.png` | The Blues | Huckleberry |
+| `bomb-mangosteen.png` | Bomb | Mangosteen |
+| `peeley-banana.png` | Peeley | Banana |
+| `bendy-black-sapote.png` | Bendy | Black Sapote |
+| `piggy-dragon-fruit.png` | Piggy | Dragon Fruit |
+| `gang-beast-plum.png` | Gang Beast | Plum |

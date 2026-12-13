@@ -1969,6 +1969,246 @@
    "baseName": "Woody",
    "animal": "Caramel",
    "name": "Woody Caramel"
+  },
+  {
+   "id": "kirby-peach",
+   "kind": "fruit",
+   "base": "Kirby",
+   "baseName": "Kirby",
+   "animal": "Peach",
+   "name": "Kirby Peach"
+  },
+  {
+   "id": "sonic-blueberry",
+   "kind": "fruit",
+   "base": "Sonic",
+   "baseName": "Sonic",
+   "animal": "Blueberry",
+   "name": "Sonic Blueberry"
+  },
+  {
+   "id": "mario-strawberry",
+   "kind": "fruit",
+   "base": "Mario",
+   "baseName": "Mario",
+   "animal": "Strawberry",
+   "name": "Mario Strawberry"
+  },
+  {
+   "id": "luigi-pear",
+   "kind": "fruit",
+   "base": "Luigi",
+   "baseName": "Luigi",
+   "animal": "Pear",
+   "name": "Luigi Pear"
+  },
+  {
+   "id": "knuckles-rambutan",
+   "kind": "fruit",
+   "base": "Knuckles",
+   "baseName": "Knuckles",
+   "animal": "Rambutan",
+   "name": "Knuckles Rambutan"
+  },
+  {
+   "id": "pikachu-lemon",
+   "kind": "fruit",
+   "base": "Pikachu",
+   "baseName": "Pikachu",
+   "animal": "Lemon",
+   "name": "Pikachu Lemon"
+  },
+  {
+   "id": "sackboy-kiwi",
+   "kind": "fruit",
+   "base": "Sackboy",
+   "baseName": "Sackboy",
+   "animal": "Kiwi",
+   "name": "Sackboy Kiwi"
+  },
+  {
+   "id": "pac-man-orange",
+   "kind": "fruit",
+   "base": "Pac-Man",
+   "baseName": "Pac-Man",
+   "animal": "Orange",
+   "name": "Pac-Man Orange"
+  },
+  {
+   "id": "bowser-durian",
+   "kind": "fruit",
+   "base": "Bowser",
+   "baseName": "Bowser",
+   "animal": "Durian",
+   "name": "Bowser Durian"
+  },
+  {
+   "id": "repo-bot-longan",
+   "kind": "fruit",
+   "base": "REPO Bot",
+   "baseName": "REPO Bot",
+   "animal": "Longan",
+   "name": "REPO Bot Longan"
+  },
+  {
+   "id": "animal-crossing-pup-watermelon",
+   "kind": "fruit",
+   "base": "Animal Crossing Pup",
+   "baseName": "Animal Crossing Pup",
+   "animal": "Watermelon",
+   "name": "Animal Crossing Pup Watermelon"
+  },
+  {
+   "id": "steve-apple",
+   "kind": "fruit",
+   "base": "Steve",
+   "baseName": "Steve",
+   "animal": "Apple",
+   "name": "Steve Apple"
+  },
+  {
+   "id": "peashooter-green-grape",
+   "kind": "fruit",
+   "base": "Peashooter",
+   "baseName": "Peashooter",
+   "animal": "Green Grape",
+   "name": "Peashooter Green Grape"
+  },
+  {
+   "id": "sunflower-starfruit",
+   "kind": "fruit",
+   "base": "Sunflower",
+   "baseName": "Sunflower",
+   "animal": "Starfruit",
+   "name": "Sunflower Starfruit"
+  },
+  {
+   "id": "red-pomegranate",
+   "kind": "fruit",
+   "base": "Red",
+   "baseName": "Red",
+   "animal": "Pomegranate",
+   "name": "Red Pomegranate"
+  },
+  {
+   "id": "green-pig-lime",
+   "kind": "fruit",
+   "base": "Green Pig",
+   "baseName": "Green Pig",
+   "animal": "Lime",
+   "name": "Green Pig Lime"
+  },
+  {
+   "id": "creeper-soursop",
+   "kind": "fruit",
+   "base": "Creeper",
+   "baseName": "Creeper",
+   "animal": "Soursop",
+   "name": "Creeper Soursop"
+  },
+  {
+   "id": "roblox-noob-papaya",
+   "kind": "fruit",
+   "base": "Roblox Noob",
+   "baseName": "Roblox Noob",
+   "animal": "Papaya",
+   "name": "Roblox Noob Papaya"
+  },
+  {
+   "id": "om-nom-gooseberry",
+   "kind": "fruit",
+   "base": "Om Nom",
+   "baseName": "Om Nom",
+   "animal": "Gooseberry",
+   "name": "Om Nom Gooseberry"
+  },
+  {
+   "id": "crossy-road-chicken-lychee",
+   "kind": "fruit",
+   "base": "Crossy Road Chicken",
+   "baseName": "Crossy Road Chicken",
+   "animal": "Lychee",
+   "name": "Crossy Road Chicken Lychee"
+  },
+  {
+   "id": "food-fight-tomato",
+   "kind": "fruit",
+   "base": "Food Fight",
+   "baseName": "Food Fight",
+   "animal": "Tomato",
+   "name": "Food Fight Tomato"
+  },
+  {
+   "id": "fall-guy-kumquat",
+   "kind": "fruit",
+   "base": "Fall Guy",
+   "baseName": "Fall Guy",
+   "animal": "Kumquat",
+   "name": "Fall Guy Kumquat"
+  },
+  {
+   "id": "trigger-happy-chili-pepper",
+   "kind": "fruit",
+   "base": "Trigger Happy",
+   "baseName": "Trigger Happy",
+   "animal": "Chili Pepper",
+   "name": "Trigger Happy Chili Pepper"
+  },
+  {
+   "id": "chuck-pineapple",
+   "kind": "fruit",
+   "base": "Chuck",
+   "baseName": "Chuck",
+   "animal": "Pineapple",
+   "name": "Chuck Pineapple"
+  },
+  {
+   "id": "the-blues-huckleberry",
+   "kind": "fruit",
+   "base": "The Blues",
+   "baseName": "The Blues",
+   "animal": "Huckleberry",
+   "name": "The Blues Huckleberry"
+  },
+  {
+   "id": "bomb-mangosteen",
+   "kind": "fruit",
+   "base": "Bomb",
+   "baseName": "Bomb",
+   "animal": "Mangosteen",
+   "name": "Bomb Mangosteen"
+  },
+  {
+   "id": "peeley-banana",
+   "kind": "fruit",
+   "base": "Peeley",
+   "baseName": "Peeley",
+   "animal": "Banana",
+   "name": "Peeley Banana"
+  },
+  {
+   "id": "bendy-black-sapote",
+   "kind": "fruit",
+   "base": "Bendy",
+   "baseName": "Bendy",
+   "animal": "Black Sapote",
+   "name": "Bendy Black Sapote"
+  },
+  {
+   "id": "piggy-dragon-fruit",
+   "kind": "fruit",
+   "base": "Piggy",
+   "baseName": "Piggy",
+   "animal": "Dragon Fruit",
+   "name": "Piggy Dragon Fruit"
+  },
+  {
+   "id": "gang-beast-plum",
+   "kind": "fruit",
+   "base": "Gang Beast",
+   "baseName": "Gang Beast",
+   "animal": "Plum",
+   "name": "Gang Beast Plum"
   }
  ]
 }

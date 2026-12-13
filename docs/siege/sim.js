@@ -113,6 +113,8 @@ export const ROLES = {
   Artist:          { cost: 450, range: 5, dmg: 2.1, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
   Candy:           { cost: 425, range: 3.2, dmg: 5, rate: 0.85, kind: 'splash', splash: 1, slow: [0.3, 1.2], icon: '🍬' },
   Festive:         { cost: 400, range: 2.8, dmg: 6, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
+  // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
+  Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 70, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -136,6 +138,8 @@ export const SIZES = {
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;
+export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
+export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
 export const SLOT_LIMIT = 3;
 // Cash: pests pay 90% of their listed cash, and clearing wave w pays 75 + 12w (was 100% and 90 + 15w: too much money).
 export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12 };
@@ -144,7 +148,7 @@ export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
 export function towerStats(spec, level = 0) {
   const r = ROLES[spec.role], sz = SIZES[spec.size] || {};
-  const up = powi(1.45, level);
+  const up = r.kind === 'farm' ? 1 + FARM_UP * level : powi(1.45, level);   // farms grow +25% cash per level (x1.45 each snowballed)
   return {
     role: spec.role, kind: r.kind, ground: !!r.ground, pierce: !!r.pierce,
     cost: Math.round(r.cost * (sz.cost || 1) / 5) * 5,
@@ -349,6 +353,24 @@ function music(g, t, st, a, range) {
     g.events.push({ e: 'music', id: t.id, r: range });
   }
 }
+// Farms make a set harvest each wave: rate x 10 drops (5 at base), one every 1/rate seconds once the wave starts, each worth
+// `dmg` cash. Upgrades and size (Huge/Titanic more cash, Tiny/Mini more drops) and Support (+damage) / Artist (+speed)
+// boosts all count; any finish adds 10% (Rainbow 30%). Long waves don't pay more, so farms can't snowball.
+export const FARM_FINISH = f => f === 'Rainbow' ? 1.3 : f ? 1.1 : 1;
+export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * a.dmg * FARM_FINISH(spec.finish));
+export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats(spec, level).rate * a.rate * 10);
+function farm(g, t, st, a) {
+  if (g.phase !== 'wave') return;
+  if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; }
+  if (!(t.left > 0)) return;
+  t.cd -= DT * a.rate;
+  if (t.cd > 0) return;
+  t.cd = 1 / st.rate; t.left--;
+  const n = farmCash(t.spec, t.level, a), p = g.players.find(x => x.id === t.p);
+  if (p) { p.cash += n; p.farmed = (p.farmed || 0) + n; }
+  t.made = (t.made || 0) + n;
+  g.events.push({ e: 'farm', id: t.id, n });
+}
 const sub = (p, x, z) => [p[0] - x, p[1] - z];
 export const epos = (g, e) => posAt(g.paths[e.lane || 0], e.d);
 const left = (g, e) => g.paths[e.lane || 0].total - e.d;
@@ -399,6 +421,7 @@ export function step(g) {
     if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
+    if (st.kind === 'farm') { farm(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
