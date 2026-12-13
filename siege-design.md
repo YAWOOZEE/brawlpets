@@ -115,3 +115,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   apply; any finish +10% cash, Rainbow +30%. Pays a fixed harvest per wave, not per second (per-second farms paid 10x more
   in long late waves). Bot Hard limits: farm in the 5th slot ~= no 5th pet for YAWOOZEE's loadout (0.61 vs 0.64), and
   +0.29 for cozzlo's (1.53 vs 1.25 without Yeti); three maxed farms return ~3.4x their cost over 40 waves.
+- Artist damage 2.1 -> 1.75 per second (x0.5 of the rework's 3.5)
