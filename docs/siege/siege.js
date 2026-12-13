@@ -695,6 +695,7 @@ function pestMat(type) {
   }
   return pestMats[type];
 }
+const PEST_SIZE = 2;
 function makePest(e) {
   const L = PEST_LOOK[e.type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   let [rx, ry, rz] = L.body;
@@ -710,6 +711,11 @@ function makePest(e) {
     if (L.wings) { const w = new THREE.Mesh(new THREE.CircleGeometry(rx * 0.95, 16), new THREE.MeshStandardMaterial({ color: L.wings, transparent: true, opacity: .55, side: THREE.DoubleSide })); w.position.set(s * rx * 0.95, ry * 1.45, -rz * 0.2); w.rotation.set(0, s * 0.4, s * 0.5); body.add(w); g.userData.wings = (g.userData.wings || []).concat(w); }
     if (L.ears) { const ear = new THREE.Mesh(new THREE.ConeGeometry(rx * 0.22, rx * 0.6, 6), pestMat(e.type)); ear.position.set(s * rx * 0.55, ry * 1.95, 0); ear.rotation.z = -s * 0.4; body.add(ear); }
   }
+  }
+  if (e.type !== 'boss') {   // pests are drawn PEST_SIZE times bigger than their base size (looks only)
+    const inner = new THREE.Group(); inner.scale.setScalar(PEST_SIZE);
+    while (body.children.length) inner.add(body.children[0]);
+    body.add(inner); ry *= PEST_SIZE;
   }
   if (e.type === 'boss') {
     g.userData.bossCode = body;
