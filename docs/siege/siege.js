@@ -93,12 +93,11 @@ const save = () => localStorage.setItem(LS, JSON.stringify(setup));
 let BP = null, MYPETS = [], BYUID = {};
 // Entry fee for each player, and what a clear pays each player: one reward, or a pick between two (siege-design.md).
 const ECON = {
-  easy: { fee: 100, win: [{ egg: 'common', coins: 150 }] },
-  normal: { fee: 100, win: [{ egg: 'rare', coins: 300 }] },
-  hard: { fee: 100, win: [{ egg: 'epic', coins: 500 }, { egg: 'mythic', coins: 300 }] },
-  nightmare: { fee: 100, win: [{ egg: 'legendary', coins: 1000 }] },
-};
-const LOSS_PER_WAVE = 5;   // coins back for each wave you got through, when you lose or leave
+  easy: { fee: 50, perWave: 1, win: [{ egg: 'common', coins: 100 }] },
+  normal: { fee: 100, perWave: 3, win: [{ egg: 'rare', coins: 300 }] },
+  hard: { fee: 100, perWave: 5, win: [{ egg: 'epic', coins: 500 }, { egg: 'mythic', coins: 300 }] },
+  nightmare: { fee: 100, perWave: 7, win: [{ egg: 'legendary', coins: 1000 }] },
+};   // perWave: coins back for each wave you got through, when you lose or leave
 const DAILY_FULL = 5;   // clears a day at full coins; after that coin rewards are halved (eggs aren't)
 const EGG_NAME = { common: 'Common', rare: 'Rare', epic: 'Epic', mythic: 'Mythic', legendary: 'Legendary', kaiju: 'Kaiju' };
 const online = () => !!(BP && BP.ME && BP.dbUrl());
@@ -195,7 +194,7 @@ function renderSetup() {
   $('modes').innerHTML = Object.entries(S.MODES).map(([k, m]) =>
     `<button class="choice${setup.mode === k ? ' on' : ''}" data-mode="${k}" ${lock && setup.mode !== k ? 'disabled' : ''}><b>${m.name}</b><span>${m.waves} waves · ${m.lives} lives${R ? ` · 🪙 ${ECON[k].fee}` : ''}</span></button>`).join('');
   const capped = R && clearsToday() >= DAILY_FULL;
-  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${LOSS_PER_WAVE} back for every wave you got through.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
+  $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${ECON[setup.mode].perWave} back for every wave you got through.${capped ? ` <em>You've cleared ${DAILY_FULL} today, so coin rewards are halved until tomorrow.</em>` : ''}` : '';
   $('rwline').hidden = !R;
   const ready = !!(LOBBY && LOBBY.lobby.data?.ready?.[ME]);
   $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
@@ -1034,7 +1033,7 @@ function leave() {
 }
 
 // ---------- rewards ----------
-const lossCoins = survived => RUN ? LOSS_PER_WAVE * Math.max(0, survived) : 0;
+const lossCoins = survived => RUN ? ECON[RUN.mode].perWave * Math.max(0, survived) : 0;
 // Saves the end of the run: coins (and eggs, which are yours alone). choice = which reward, where a mode offers two.
 async function payReward(won, survived, choice = 0) {
   const o = ECON[RUN.mode].win[choice] || ECON[RUN.mode].win[0];

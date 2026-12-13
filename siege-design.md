@@ -7,11 +7,11 @@ A 3D co-op tower defense game inside Brawl Pets (`docs/siege.html`). Your hatche
 2. Lobby: one player creates it, the other joins. Each picks a 5-pet loadout and taps Ready. Solo is allowed.
 3. Entry fee in Paw Coins is paid by each player when both are ready (nobody pays if someone backs out).
 4. Shared map and lives; each player has their own cash and places their own pets.
-5. Clear = rewards for both (Hard lets you pick between two). Loss = 5 coins per wave survived.
+5. Clear = rewards for both (Hard lets you pick between two). Loss = coins back per wave survived: Easy 1, Normal 3, Hard 5, Nightmare 7.
 
 | Mode | Waves | Entry (each) | Clear reward (each) |
 |---|---|---|---|
-| Easy | 20 | 100 | Common egg + 150 coins |
+| Easy | 20 | 50 | Common egg + 100 coins |
 | Normal | 30 | 100 | Rare egg + 300 coins |
 | Hard | 40 | 100 | Epic egg + 500 coins, or Mythic egg + 300 coins (you pick) |
 | Nightmare | 50 | 100 | Legendary egg + 1000 coins |
@@ -63,7 +63,7 @@ Test only against the local fake Firebase until rules are approved.
 ## Live version (Dec 13)
 - Brawl Pets bottom bar has a 🏰 Siege tab. siege.html loads app.js in headless mode (window.BP_HEADLESS) for your player, owned pets and Paw Coins.
 - Real games use only pets you own, with their real finish and size. Practice (checkbox) = any pet, free, no rewards.
-- Fees/rewards per player (Dec 12): every mode costs 🪙100. Easy → Common egg + 🪙150; Normal → Rare egg + 🪙300; Hard → pick Epic egg + 🪙500 or Mythic egg + 🪙300; Nightmare → Legendary egg + 🪙1000. Loss or leaving: 🪙5 per wave got through. After 5 clears in a day, coin rewards are halved (eggs aren't).
+- Fees/rewards per player (Dec 12): Easy costs 🪙50, the rest 🪙100. Easy → Common egg + 🪙100; Normal → Rare egg + 🪙300; Hard → pick Epic egg + 🪙500 or Mythic egg + 🪙300; Nightmare → Legendary egg + 🪙1000. Loss or leaving, per wave got through: Easy 🪙1, Normal 🪙3, Hard 🪙5, Nightmare 🪙7. After 5 clears in a day, coin rewards are halved (eggs aren't).
 - Egg shop prices are 2x the original (Dec 12): Common 200, Rare 300, Epic 450, Mythic 650, Legendary 900, Christmas/Artist 1400, Candy 2000, Kaiju 3000.
 - Saved as /siege/<tag key>/<b…-6> = { map, mode, fee, t, duo } and its `end` = { won, waves, coins, t, eggs }. app.js counts fees and coins in the balance; reward eggs (ids b…-7/-8) are the winner's only ("🏰 Pet Siege reward").
 - Duo: /siegelobby/<b…-5>. Host taps "Play with …", the other sees an invite and joins, both tap Ready (fee checked), host writes go {seed}. Lockstep (net.js): moves are sent ~0.55 s ahead with a "beat"; nobody steps past the other's beat. Fingerprints every 90 ticks; on a mismatch the host posts its full state and the guest takes it. No pause in duo; speed is shared. If one player stalls 15 s the other can keep playing solo. Lobbies older than a day are deleted on load.
