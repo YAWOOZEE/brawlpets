@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=10';
+import * as S from './sim.js?v=11';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -901,7 +901,7 @@ function handleEvents() {
       if (ev.splash) ringFx(ev.x, ev.z, ev.splash, color, 0.3);
     } else if (ev.e === 'stomp' || ev.e === 'pulse') {
       const o = towerObjs.get(ev.id); if (!o) continue;
-      o.userData.hop = 1;
+      o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? o.userData.face;
       ringFx(o.position.x, o.position.z, ev.r, ev.e === 'pulse' ? 0x9fe3ff : 0xffb36b, 0.4);
     } else if (ev.e === 'burst') ringFx(ev.x, ev.z, 0.9, ev.color, 0.3);
     else if (ev.e === 'zap') {

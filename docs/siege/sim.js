@@ -383,6 +383,9 @@ export function step(g) {
     const dmg = st.dmg * a.dmg;
     t.cd = 1 / st.rate;
     if (st.kind === 'stomp' || st.kind === 'pulse') {
+      // face the pest that's furthest along (looks only: not part of the game state fingerprint)
+      let lead = inRange[0]; for (const e of inRange) if (left(g, e) < left(g, lead)) lead = e;
+      const [lx, lz] = epos(g, lead); t.face = Math.atan2(lx - t.x, lz - t.z);
       for (const e of inRange) { onHit(g, t, st, e, dmg); if (st.freeze && !PESTS[e.type].boss) e.frozeT = Math.max(e.frozeT, st.freeze); }
       g.events.push({ e: st.kind, id: t.id, r: range });
       continue;
