@@ -69,13 +69,13 @@ export async function sweepLobbies(url) {
 
 // ---- commands as short text: "tick|type|a|b|c"
 export function encodeCmd(at, c) {
-  const a = c.t === 'place' ? [c.slot, c.cx, c.cz] : c.t === 'upgrade' || c.t === 'sell' ? [c.id] : c.t === 'target' ? [c.id, c.mode]
+  const a = c.t === 'place' ? [c.slot, c.cx, c.cz] : c.t === 'upgrade' || c.t === 'sell' || c.t === 'ability' ? [c.id] : c.t === 'target' ? [c.id, c.mode]
     : c.t === 'auto' ? [c.on ? 1 : 0] : c.t === 'speed' ? [c.v] : [];
   return [at, c.t, ...a].join('|');
 }
 export function decodeCmd(s, p) {
   const [at, t, a, b, c] = String(s).split('|'), n = x => +x;
-  const cmd = t === 'place' ? { t, slot: n(a), cx: n(b), cz: n(c) } : t === 'upgrade' || t === 'sell' ? { t, id: n(a) } : t === 'target' ? { t, id: n(a), mode: b }
+  const cmd = t === 'place' ? { t, slot: n(a), cx: n(b), cz: n(c) } : t === 'upgrade' || t === 'sell' || t === 'ability' ? { t, id: n(a) } : t === 'target' ? { t, id: n(a), mode: b }
     : t === 'auto' ? { t, on: a === '1' } : t === 'speed' ? { t, v: n(a) } : { t };
   return { at: n(at), c: { ...cmd, p } };
 }

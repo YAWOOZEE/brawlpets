@@ -68,3 +68,27 @@ Test only against the local fake Firebase until rules are approved.
 - Duo: /siegelobby/<b…-5>. Host taps "Play with …", the other sees an invite and joins, both tap Ready (fee checked), host writes go {seed}. Lockstep (net.js): moves are sent ~0.55 s ahead with a "beat"; nobody steps past the other's beat. Fingerprints every 90 ticks; on a mismatch the host posts its full state and the guest takes it. No pause in duo; speed is shared. If one player stalls 15 s the other can keep playing solo. Lobbies older than a day are deleted on load.
 - sim.js uses only + - * / sqrt in game logic so iPhone and Chrome stay identical.
 - Testing: engine/fakefb.py is a local stand-in database (python3 engine/fakefb.py 8772 seed.json); open siege.html?sync=http://127.0.0.1:8772&testloop (testloop = timer loop for background tabs, localhost only).
+
+## Kaiju abilities (Dec 12)
+Each of the 16 Kaiju has a signature skill on a round button above the hotbar (or the Q key). The button shows the Kaiju's portrait, a cooldown sweep and the seconds left, and glows when ready. Cooldowns run 30–60 s and start half charged when the Kaiju is placed. A cast with nothing in reach does nothing and keeps its charge. Casts go through the lockstep command path, so they work in duo. All the math lives in `sim.js` (`ABILITIES`, `castAbility`); all the visuals live in `siege.js` (`abilityFx`, `syncBuffFx`).
+
+| Ability | Kaiju | Cooldown | What it does |
+|---|---|---|---|
+| Atomic Breath | Whitebeard Godzilla | 45 s | Beam down a 9-tile line, big damage plus burn |
+| Ground Pound | Luffy King Kong | 40 s | Slam, damage and stun all around |
+| Triple Bolt | Blackbeard King Ghidorah | 35 s | Lightning on the 3 toughest pests, chains to 2 more each |
+| EMP Pulse | Usopp MUTO | 40 s | Slows and unhides everything nearby |
+| Meltdown | Shanks Destoroyah | 45 s | Strips armor; pests take +50% damage for 8 s |
+| Missile Barrage | Buggy Mechagodzilla | 35 s | 12 rockets rain down nearby |
+| Golden Dust | Robin Mothra | 50 s | Nearby pets +80% speed, +30% damage, see hidden, 12 s |
+| Sky Dive | Ace Rodan | 35 s | Divebombs the toughest pest (flyers first) |
+| Buzzsaw | Zoro Gigan | 30 s | Saw that ricochets through 8 pests |
+| Tentacle Grab | Sanji Scylla | 40 s | Drags 6 pests back down the path and stuns them |
+| Tidal Wave | Nami Tiamat | 45 s | Pushes pests back and slows them |
+| Rampage | Chopper Behemoth | 60 s | 10 s berserk: 2x speed, +30% damage; also +2%/wave passive (max +40%) |
+| Swallow | Brook Skullcrawler | 40 s | Eats the 7 toughest normal pests whole; bosses take a big bite |
+| Ice Breath | Jinbe Shimo | 40 s | Cone that freezes pests solid for 3 s |
+| Sonic Roar | Garp Titan X | 45 s | Damage around it, extra against bosses, slows them |
+| Drums of Liberation | Gear 5 Luffy SpaceGodzilla | 60 s | Giant fist slams the biggest crowd, every pest on the map is stunned, ALL pets (both players) +60% damage and +50% speed for 15 s |
+
+Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is better): no ability 3808; most abilities 3100–3550; Missiles/Rampage ~2900; **Gear 5: 797**. Gear 5 is meant to be far ahead.

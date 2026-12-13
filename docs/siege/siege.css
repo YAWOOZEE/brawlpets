@@ -168,3 +168,38 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .hatch { display: inline-block; margin-top: 8px; text-decoration: none; }
 .endcard .team { color: var(--muted); font-size: 13px; }
 .rw .bad { color: var(--loss); }
+
+/* Kaiju ability button: portrait, cooldown sweep, glow when ready */
+.abil { position: absolute; right: 14px; bottom: calc(108px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; z-index: 4; --p: 1; --ac: #ffc93c; }
+.abtn { position: relative; width: 78px; height: 78px; border-radius: 50%; border: 0; padding: 0; overflow: hidden; cursor: pointer; background: #120f24;
+  box-shadow: 0 0 0 3px rgba(0,0,0,.45), 0 6px 16px rgba(0,0,0,.5); transition: transform .12s; }
+.abtn::before { content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 2;
+  background: conic-gradient(transparent calc(var(--p) * 360deg), rgba(8, 6, 20, .72) 0); }
+.abtn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 3; border: 4px solid transparent;
+  background: conic-gradient(var(--ac) calc(var(--p) * 360deg), rgba(255,255,255,.12) 0) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.abtn img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.25) translateY(6%); filter: saturate(.6) brightness(.8); }
+.abicon { position: absolute; z-index: 4; right: -2px; bottom: -2px; font-style: normal; font-size: 22px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: #1c1838; box-shadow: 0 0 0 2px var(--ac); }
+.abcd { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; font-family: "Lilita One", sans-serif; font-size: 26px; color: #fff; text-shadow: 0 2px 4px #000; }
+.abname { font-family: "Lilita One", sans-serif; font-size: 13px; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.abil.ready .abtn img { filter: none; }
+.abil.ready .abtn { animation: abready 1.2s ease-in-out infinite; }
+.abil.ready .abname { color: var(--ac); }
+.abtn:active { transform: scale(.92); }
+@keyframes abready { 0%, 100% { box-shadow: 0 0 0 3px var(--ac), 0 0 14px 2px var(--ac); } 50% { box-shadow: 0 0 0 4px var(--ac), 0 0 30px 8px var(--ac); } }
+.abban { position: absolute; left: 50%; top: 24%; z-index: 6; pointer-events: none; display: flex; align-items: center; gap: 10px; transform: translateX(-50%);
+  font-family: "Lilita One", sans-serif; font-size: 34px; color: #fff; white-space: nowrap; text-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 24px var(--ac);
+  animation: abban 1.5s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.abban i { font-style: normal; font-size: 40px; filter: drop-shadow(0 0 10px var(--ac)); }
+.abban b { font-weight: 400; background: linear-gradient(180deg, #fff 30%, var(--ac)); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .02em; text-transform: uppercase; }
+.abban.big { font-size: 46px; animation-duration: 2.2s; } .abban.big i { font-size: 56px; }
+@keyframes abban { 0% { opacity: 0; transform: translateX(-50%) scale(.4); } 15% { opacity: 1; transform: translateX(-50%) scale(1.08); } 25% { transform: translateX(-50%) scale(1); }
+  80% { opacity: 1; transform: translateX(-50%) translateY(0); } 100% { opacity: 0; transform: translateX(-50%) translateY(-24px); } }
+.sflash { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+#game.drums #cv { animation: drum .5s ease-out infinite; }
+@keyframes drum { 0% { filter: brightness(1.25) saturate(1.2); } 100% { filter: none; } }
+.abline { margin-top: 6px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.05); border-radius: 8px; padding: 6px 8px; } .abline b { color: var(--gold); }
+.pikab { display: flex; gap: 10px; align-items: flex-start; background: linear-gradient(135deg, rgba(61,255,154,.12), rgba(255,201,60,.08)); border: 1px solid rgba(61,255,154,.35); border-radius: 12px; padding: 8px 10px; }
+.pikab i { font-style: normal; font-size: 30px; } .pikab b { display: block; color: #3dff9a; font-family: "Lilita One"; font-weight: 400; font-size: 17px; }
+.pikab small { display: block; color: var(--muted); font-size: 11px; } .pikab span { display: block; font-size: 13px; margin-top: 2px; }

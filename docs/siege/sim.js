@@ -202,7 +202,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
-    towers: [], enemies: [], nextId: 1, events: [], bossPet, hpMul: players.length > 1 ? DUO_HP : 1,
+    towers: [], enemies: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
   };
 }
 
@@ -224,7 +224,9 @@ export function apply(g, c) {
     if (p.cash < st.cost || !cellFree(g, c.cx, c.cz, spec)) return false;
     if (ROLES[spec.role].limit && g.towers.filter(t => t.p === p.id && t.spec.role === spec.role).length >= ROLES[spec.role].limit) return false;
     p.cash -= st.cost;
-    g.towers.push({ id: g.nextId++, p: p.id, slot: c.slot, spec, cx: c.cx, cz: c.cz, x: c.cx + 0.5, z: c.cz + 0.5, level: 0, spent: st.cost, cd: 0, mode: 'first', face: 0 });
+    const ab = abilityOf(spec);
+    g.towers.push({ id: g.nextId++, p: p.id, slot: c.slot, spec, cx: c.cx, cz: c.cz, x: c.cx + 0.5, z: c.cz + 0.5, level: 0, spent: st.cost, cd: 0, mode: 'first', face: 0,
+      ...(ab ? { ab: Math.round(ABILITIES[ab].cd * TPS * 0.5), rageT: 0, placedWave: g.wave } : {}) });
     g.events.push({ e: 'place', id: g.nextId - 1 });
     return true;
   }
@@ -244,6 +246,7 @@ export function apply(g, c) {
     return true;
   }
   if (c.t === 'target') { t.mode = c.mode; return true; }
+  if (c.t === 'ability') return castAbility(g, t);
   return false;
 }
 
@@ -278,7 +281,7 @@ function auraFor(g, t) {
 
 function hurt(g, t, e, dmg, pierce) {
   if (e.hp <= 0) return;
-  const d = pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor);
+  const d = (pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor)) * (e.vulnT > 0 ? 1.5 : 1);
   e.hp -= d;
   const p = g.players.find(x => x.id === t.p); if (p) p.dmg += d;
   if (t.spec.finish === 'Rainbow' && p) p.cash += 1;
@@ -338,6 +341,7 @@ export function step(g) {
     if (e.frozeT > 0) e.frozeT -= DT;
     else e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * DT;
     if (e.slowT > 0) { e.slowT -= DT; if (e.slowT <= 0) e.slowF = 0; }
+    if (e.vulnT > 0) e.vulnT -= DT;
     if (e.poisonT > 0) {
       e.poisonT -= DT;
       const src = g.towers.find(t => t.id === e.poisonBy);
@@ -352,16 +356,25 @@ export function step(g) {
       g.events.push({ e: 'leak', id: e.id, n: P.leak });
     }
   }
+  // Delayed ability hits (missiles) and timed buffs.
+  if (g.pending.length) {
+    const now = g.pending.filter(h => h.at <= g.tick); g.pending = g.pending.filter(h => h.at > g.tick);
+    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; blast(g, t, h.x, h.z, h.r, h.dmg, true); }
+  }
+  if (g.buffs.length) g.buffs = g.buffs.filter(b => b.until > g.tick);
   // Towers attack.
   for (const t of g.towers) {
     const st = towerStats(t.spec, t.level), a = auraFor(g, t);
+    if (t.ab !== undefined) { if (t.ab > 0) t.ab--; if (t.rageT > 0) { t.rageT--; a.rate *= 2; a.dmg *= 1.3; } }
+    if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
+    for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
     for (const e of g.enemies) {
       if (e.hp <= 0) continue;
-      if (e.hidden && !st.detect) continue;
+      if (e.hidden && !st.detect && !a.detect) continue;
       if (e.flying && st.ground) continue;
       const [x, z] = epos(g, e);
       if (hyp(x - t.x, z - t.z) <= range) inRange.push(e);
@@ -423,4 +436,163 @@ export function stateHash(g) {
   for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
   for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); }
   return (h >>> 0).toString(36);
+}
+
+// ---------- Kaiju abilities ----------
+// Each Kaiju has a signature move on a cooldown (seconds of game time), fired by its owner from the ability button.
+// D = the Kaiju's damage per hit right now (level and size count), so abilities grow with upgrades.
+export const ABILITIES = {
+  beam:     { pet: 'whitebeard-godzilla', name: 'Atomic Breath', icon: '☢️', cd: 45, color: 0x5fd8ff, desc: 'A blue beam that blasts every pest in a long line and sets them burning.' },
+  pound:    { pet: 'luffy-king-kong', name: 'Ground Pound', icon: '👊', cd: 40, color: 0xffb36b, desc: 'Slams the ground: big damage around him and every pest nearby is stunned.' },
+  bolts:    { pet: 'blackbeard-king-ghidorah', name: 'Triple Bolt', icon: '⚡', cd: 35, color: 0xffd54a, desc: 'Three heads, three lightning strikes on the toughest pests, each chaining to two more.' },
+  emp:      { pet: 'usopp-muto', name: 'EMP Pulse', icon: '📡', cd: 40, color: 0x7dffcf, desc: 'A pulse that slows everything in a huge circle and reveals hidden pests for good.' },
+  melt:     { pet: 'shanks-destroyah', name: 'Micro-Oxygen', icon: '🔥', cd: 45, color: 0xff4d6d, desc: "Melts pests' armor away for good, and they take 50% more damage for 8 s." },
+  missiles: { pet: 'buggy-mechagodzilla', name: 'Missile Barrage', icon: '🚀', cd: 35, color: 0xff8a3d, desc: 'Twelve rockets rain down on pests all around.' },
+  dust:     { pet: 'robin-mothra', name: 'Wing Dust', icon: '🦋', cd: 50, color: 0xffe9a0, desc: 'Golden dust: nearby pets attack 80% faster, hit 30% harder and see hidden pests for 12 s.' },
+  dive:     { pet: 'ace-rodan', name: 'Dive Bomb', icon: '☄️', cd: 35, color: 0xff6a2b, desc: 'Dives onto the toughest pest (flyers first) and explodes. Double damage to flyers.' },
+  saw:      { pet: 'zoro-gigan', name: 'Chainsaw', icon: '🪚', cd: 30, color: 0xd6e2ff, desc: 'A spinning saw that cuts through a pest and ricochets through 6 more.' },
+  grab:     { pet: 'sanji-scylla', name: 'Tentacle Grab', icon: '🐙', cd: 40, color: 0xb57bff, desc: 'Tentacles drag the 6 pests closest to the den far back down the path.' },
+  wave:     { pet: 'nami-tiamat', name: 'Tidal Wave', icon: '🌊', cd: 45, color: 0x3da9ff, desc: 'A wave that knocks every pest around back and slows them.' },
+  rampage:  { pet: 'chopper-behemoth', name: 'Rampage', icon: '💢', cd: 60, color: 0xff3b3b, desc: 'Goes berserk for 10 s: double attack speed and +30% damage. Also gets 2% stronger every wave (up to +40%).' },
+  swallow:  { pet: 'brook-skullcrawler', name: 'Swallow', icon: '💀', cd: 40, color: 0x9dff6b, desc: 'Gulps down the 7 toughest normal pests in one bite. Bosses take a huge bite instead.' },
+  ice:      { pet: 'jinbe-shimo', name: 'Ice Breath', icon: '❄️', cd: 40, color: 0xbff4ff, desc: 'A cone of frost that freezes pests solid for 3 s.' },
+  roar:     { pet: 'garp-titan-x', name: 'Sonic Roar', icon: '📢', cd: 45, color: 0xc9b6ff, desc: 'A roar that hits everything in range, crushes bosses and slows them down.' },
+  gear5:    { pet: 'gear-5-luffy-spacegodzilla', name: 'Drums of Liberation', icon: '🥁', cd: 60, color: 0xffffff,
+              desc: 'A giant rubber fist slams down for massive damage, every pest on the map bounces in place, and ALL pets (yours and your teammate\'s) hit 60% harder and 50% faster for 15 s.' },
+};
+const AB_BY_PET = Object.fromEntries(Object.entries(ABILITIES).map(([k, a]) => [a.pet, k]));
+export const abilityOf = spec => spec && spec.role === 'Kaiju' ? AB_BY_PET[spec.pet] || null : null;
+
+const isBoss = e => !!PESTS[e.type].boss;
+function pestsNear(g, x, z, r, flyers = true) {
+  const out = [];
+  for (const e of g.enemies) { if (e.hp <= 0 || (!flyers && e.flying)) continue; const [ex, ez] = epos(g, e); if (hyp(ex - x, ez - z) <= r) out.push(e); }
+  return out.sort((a, b) => left(g, a) - left(g, b));   // closest to the den first
+}
+function blast(g, t, x, z, r, dmg, flyers = true) {
+  const hit = pestsNear(g, x, z, r, flyers); for (const e of hit) hurt(g, t, e, dmg, true); return hit;
+}
+const stun = (e, s, bossS = s * 0.3) => { e.frozeT = Math.max(e.frozeT, isBoss(e) ? bossS : s); };
+const slowE = (e, f, s) => { e.slowF = Math.max(e.slowF, f); e.slowT = Math.max(e.slowT, s); };
+const P2 = (g, e) => { const [x, z] = epos(g, e); return [Math.round(x * 100) / 100, Math.round(z * 100) / 100]; };
+
+function castAbility(g, t) {
+  const key = abilityOf(t.spec); if (!key || t.ab > 0) return false;
+  const A = ABILITIES[key], st = towerStats(t.spec, t.level), D = st.dmg, R = st.range;
+  const ev = { e: 'ab', key, id: t.id, x: t.x, z: t.z };
+  const near = r => pestsNear(g, t.x, t.z, r);
+  let ok = true;
+  if (key === 'beam') {
+    const tgt = near(R * 1.8)[0];
+    if (!tgt) ok = false; else {
+      const [tx, tz] = epos(g, tgt), dx = tx - t.x, dz = tz - t.z, L = hyp(dx, dz) || 1, ux = dx / L, uz = dz / L, len = 9;
+      const hit = [];
+      for (const e of g.enemies) {
+        if (e.hp <= 0) continue;
+        const [ex, ez] = epos(g, e), px = ex - t.x, pz = ez - t.z, along = px * ux + pz * uz;
+        if (along < 0 || along > len) continue;
+        if (hyp(px - ux * along, pz - uz * along) <= 0.6) hit.push(e);
+      }
+      for (const e of hit) { hurt(g, t, e, D * 8, true); e.poison = Math.max(e.poison, D); e.poisonT = 3; e.poisonBy = t.id; }
+      Object.assign(ev, { x2: t.x + ux * len, z2: t.z + uz * len, n: hit.length });
+    }
+  } else if (key === 'pound') {
+    const hit = near(3.2); if (!hit.length) ok = false; else { for (const e of hit) { hurt(g, t, e, D * 3, true); stun(e, 2.5, 0.8); } ev.r = 3.2; }
+  } else if (key === 'bolts') {
+    const pool = near(R * 2).sort((a, b) => b.hp - a.hp).slice(0, 3);
+    if (!pool.length) ok = false; else {
+      ev.hits = [];
+      for (const e of pool) {
+        const [x, z] = epos(g, e), chain = pestsNear(g, x, z, 2).filter(o => o !== e).slice(0, 2);
+        ev.hits.push([P2(g, e), chain.map(o => P2(g, o))]);
+        hurt(g, t, e, D * 9, true); for (const o of chain) hurt(g, t, o, D * 3, true);
+      }
+    }
+  } else if (key === 'emp') {
+    const hit = near(5); if (!hit.length) ok = false; else { for (const e of hit) { slowE(e, 0.6, 5); e.hidden = false; hurt(g, t, e, D * 2, true); } ev.r = 5; }
+  } else if (key === 'melt') {
+    const hit = near(3.5); if (!hit.length) ok = false; else { for (const e of hit) { e.armor = 0; e.vulnT = 8; hurt(g, t, e, D * 2, true); } ev.r = 3.5; ev.ids = hit.map(e => e.id); }
+  } else if (key === 'missiles') {
+    const pool = near(R * 2.2); if (!pool.length) ok = false; else {
+      ev.shots = [];
+      for (let i = 0; i < 12; i++) {
+        const e = pool[Math.floor(g.rnd() * pool.length)], [x, z] = P2(g, e), at = g.tick + 6 + i * 3;
+        g.pending.push({ at, t: t.id, p: t.p, x, z, r: 0.85, dmg: D * 1.3 });
+        ev.shots.push([x, z, (at - g.tick) / TPS]);
+      }
+    }
+  } else if (key === 'dust') {
+    g.buffs.push({ x: t.x, z: t.z, r: 4.5, rate: 1.8, dmg: 1.3, detect: true, until: g.tick + 12 * TPS }); ev.r = 4.5; ev.dur = 12;
+  } else if (key === 'dive') {
+    const pool = near(R * 2.5), tgt = pool.filter(e => e.flying).sort((a, b) => b.hp - a.hp)[0] || pool.sort((a, b) => b.hp - a.hp)[0];
+    if (!tgt) ok = false; else {
+      const [x, z] = P2(g, tgt);
+      hurt(g, t, tgt, D * (tgt.flying ? 20 : 10), true);
+      for (const e of pestsNear(g, x, z, 1.3)) if (e !== tgt) hurt(g, t, e, D * (e.flying ? 6 : 3), true);
+      Object.assign(ev, { tx: x, tz: z });
+    }
+  } else if (key === 'saw') {
+    let cur = near(R * 1.6)[0];
+    if (!cur) ok = false; else {
+      const done = new Set(), path = []; let dmg = D * 6;
+      for (let i = 0; i < 7 && cur; i++) {
+        done.add(cur); path.push(P2(g, cur)); hurt(g, t, cur, dmg, true); dmg *= 0.85;
+        const [x, z] = epos(g, cur);
+        cur = g.enemies.filter(o => o.hp > 0 && !done.has(o)).map(o => [o, hyp(...sub(epos(g, o), x, z))]).filter(a => a[1] <= 2.2).sort((a, b) => a[1] - b[1])[0]?.[0];
+      }
+      ev.path = path;
+    }
+  } else if (key === 'grab') {
+    const pool = near(R * 1.8).slice(0, 6);
+    if (!pool.length) ok = false; else {
+      ev.from = []; ev.to = [];
+      for (const e of pool) {
+        ev.from.push(P2(g, e));
+        e.d = Math.max(0, e.d - (isBoss(e) ? 1.6 : 4)); e.pd = e.d; stun(e, 1, 0.3); hurt(g, t, e, D * 2, true);
+        ev.to.push(P2(g, e));
+      }
+    }
+  } else if (key === 'wave') {
+    const hit = near(4.5); if (!hit.length) ok = false; else {
+      for (const e of hit) { if (!isBoss(e)) { e.d = Math.max(0, e.d - 2.2); e.pd = e.d; } slowE(e, 0.5, 3); hurt(g, t, e, D * 3, true); }
+      ev.r = 4.5;
+    }
+  } else if (key === 'rampage') {
+    t.rageT = 10 * TPS; ev.dur = 10;
+  } else if (key === 'swallow') {
+    const pool = near(R * 1.5); if (!pool.length) ok = false; else {
+      const small = pool.filter(e => !isBoss(e)).sort((a, b) => b.hp - a.hp).slice(0, 7), bosses = pool.filter(isBoss);
+      ev.eaten = small.map(e => P2(g, e));
+      for (const e of small) { if (e.hp <= 0) continue; e.hp = 0; kill(g, e, t); }
+      for (const e of bosses) hurt(g, t, e, D * 16, true);
+    }
+  } else if (key === 'ice') {
+    const tgt = near(R * 1.5)[0];
+    if (!tgt) ok = false; else {
+      const [tx, tz] = epos(g, tgt), dx = tx - t.x, dz = tz - t.z, L = hyp(dx, dz) || 1, ux = dx / L, uz = dz / L;
+      ev.ids = [];
+      for (const e of g.enemies) {
+        if (e.hp <= 0) continue;
+        const [ex, ez] = epos(g, e), px = ex - t.x, pz = ez - t.z, dist = hyp(px, pz);
+        if (dist > 5.5 || (dist > 0.3 && (px * ux + pz * uz) / dist < 0.8)) continue;   // about a 37° half-angle cone
+        stun(e, 3, 1); hurt(g, t, e, D * 3, true); ev.ids.push(e.id);
+      }
+      Object.assign(ev, { dx: ux, dz: uz, len: 5.5 });
+    }
+  } else if (key === 'roar') {
+    const hit = near(5); if (!hit.length) ok = false; else { for (const e of hit) { hurt(g, t, e, isBoss(e) ? D * 12 : D * 3, true); if (isBoss(e)) slowE(e, 0.35, 2.5); } ev.r = 5; }
+  } else if (key === 'gear5') {
+    // Lands on the biggest crowd near the Kaiju (or on the Kaiju itself), hits hard everywhere around it, and the whole map bounces.
+    const pool = near(R * 2.5);
+    let cx = t.x, cz = t.z, best = -1;
+    for (const e of pool) { const [x, z] = epos(g, e), n = pestsNear(g, x, z, 2.5).length; if (n > best) { best = n; cx = x; cz = z; } }
+    blast(g, t, cx, cz, 5, D * 15);
+    for (const e of g.enemies) if (e.hp > 0) { stun(e, 2, 0.8); hurt(g, t, e, D * 2, true); }
+    g.buffs.push({ all: true, dmg: 1.6, rate: 1.5, until: g.tick + 15 * TPS });
+    Object.assign(ev, { tx: Math.round(cx * 100) / 100, tz: Math.round(cz * 100) / 100, r: 5, dur: 15 });
+  }
+  if (!ok) { g.events.push({ e: 'abfail', id: t.id }); return false; }
+  t.ab = A.cd * TPS;
+  g.events.push(ev);
+  return true;
 }

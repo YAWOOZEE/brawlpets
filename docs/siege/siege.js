@@ -4,8 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=7';
-import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=1';
+import * as S from './sim.js?v=9';
+import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
 const $ = id => document.getElementById(id);
@@ -272,6 +272,7 @@ function showInfo(key) {
     <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${row('Damage', fmt(st.dmg), fmt(mx.dmg))}${row('Range', st.range.toFixed(1), mx.range.toFixed(1))}${row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
+    ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use>Use in slot ${pickSlot + 1}</button></div></div>`;
   $('pk-info').hidden = false; $('pk-grid').hidden = true; $('pk-search').hidden = true;
   if (hasModel) loadModelViewer();
@@ -864,7 +865,9 @@ function handleEvents() {
       toast(`Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetId]?.name || 'Pest King'}` : '', boss);
     } else if (ev.e === 'cleared') {
       toast(`Wave ${ev.wave} cleared`, `+$${ev.bonus}`);
-    } else if (ev.e === 'won' || ev.e === 'lost') showEnd(ev.e);
+    } else if (ev.e === 'ab') abilityFx(ev);
+    else if (ev.e === 'abfail') { if (G.towers.find(t => t.id === ev.id)?.p === ME) toast('No pests in range', 'Wait until pests get closer'); }
+    else if (ev.e === 'won' || ev.e === 'lost') showEnd(ev.e);
   }
   G.events.length = 0;
 }
@@ -934,6 +937,7 @@ function drawPanel() {
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     <div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>
+    ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
     ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
     ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
   el.hidden = false;
@@ -1167,9 +1171,21 @@ function frame(now) {
   if (curTheme?._water) curTheme._water.map.offset.set(time * 0.02, Math.sin(time * 0.4) * 0.05);
   for (const sp of spinners) sp.rotation.y += sp.userData.spin * dt;
   // Effects.
-  fx = fx.filter(f => { f.t += dt; const k = Math.min(1, f.t / f.dur); f.upd(k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true; });
+  const cur = fx; fx = [];   // effects can start new effects while updating (trails, smoke): those land in the new fx list
+  const keep = cur.filter(f => {
+    f.t += f.game ? (paused || G.phase === 'won' || G.phase === 'lost' ? 0 : dt * speed) : dt;
+    if (f.t < 0) { f.mesh.visible = false; return true; }
+    f.mesh.visible = true;
+    const k = Math.min(1, f.t / f.dur); f.upd.call(f, k); if (k >= 1) { f.mesh.removeFromParent(); return false; } return true;
+  });
+  fx = keep.concat(fx);
+  syncBuffFx(time); drawAbility();
   controls.update();
+  // screen shake from big abilities
+  let sx = 0, sy = 0;
+  if (shake > 0.002) { sx = (Math.random() - 0.5) * shake; sy = (Math.random() - 0.5) * shake; camera.position.x += sx; camera.position.y += sy; shake *= Math.pow(0.02, dt); } else shake = 0;
   renderer.render(scene, camera);
+  camera.position.x -= sx; camera.position.y -= sy;
   raf(frame);
 }
 const _c = new THREE.Color(), _h = {};
@@ -1177,6 +1193,365 @@ function hslPulse(finish, t) {
   if (finish === 'Rainbow') return [(t * 0.3) % 1, 1, 0.6];
   _c.set(S.FINISHES[finish]?.color ?? 0xffffff).getHSL(_h);
   return [_h.h, _h.s, _h.l * (0.75 + 0.25 * Math.sin(t * 4))];
+}
+
+// ---------- Kaiju abilities: button and effects ----------
+// The button: a round portrait of your Kaiju with a cooldown sweep; glows when ready. Tap it (or press Q) to fire.
+function myKaiju() { return G && G.towers.find(t => t.p === ME && S.abilityOf(t.spec)); }
+function drawAbility() {
+  const el = $('abil'), t = myKaiju();
+  if (!t) { el.hidden = true; el._id = null; return; }
+  const key = S.abilityOf(t.spec), A = S.ABILITIES[key], total = A.cd * S.TPS, left = Math.max(0, t.ab || 0);
+  if (el._id !== t.id) {
+    el._id = t.id; el.hidden = false;
+    el.style.setProperty('--ac', '#' + A.color.toString(16).padStart(6, '0'));
+    el.innerHTML = `<button class="abtn" id="abtn" aria-label="${esc(A.name)}"><img src="${thumb(t.spec.pet)}" alt=""><i class="abicon">${A.icon}</i><b class="abcd" id="abcd"></b></button><span class="abname">${esc(A.name)}</span>`;
+    $('abtn').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fireAbility(); });
+    $('abtn').addEventListener('click', e => { if (e.detail === 0) fireAbility(); });   // keyboard Enter/Space
+  }
+  el.style.setProperty('--p', (1 - left / total).toFixed(4));
+  el.classList.toggle('ready', left <= 0);
+  $('abcd').textContent = left > 0 ? Math.ceil(left / S.TPS) : '';
+}
+function fireAbility() {
+  const t = myKaiju(); if (!t) return;
+  if (t.ab > 0) { $('abil').animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 180); return; }
+  cmd({ t: 'ability', id: t.id });
+}
+addEventListener('keydown', e => { if (G && (e.key === 'q' || e.key === 'Q')) fireAbility(); });
+
+// Effects run on game time, so they keep pace at 2x and 3x speed.
+const glowMat = (color, opacity = 0.9) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+const sphGeo = new THREE.SphereGeometry(1, 24, 16), cylGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true), boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const octGeo = new THREE.OctahedronGeometry(1, 0), coneGeo = new THREE.ConeGeometry(1, 1, 24, 1, true), torGeo = new THREE.TorusGeometry(1, 0.06, 8, 48);
+const ease = { out: f => 1 - (1 - f) * (1 - f), in: f => f * f, inOut: f => f < .5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f) };
+const rr = (a, b) => a + Math.random() * (b - a);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+let shake = 0;
+function gfx(mesh, dur, upd, delay = 0) {
+  const f = { mesh, t: -delay, dur, upd, game: true };
+  if (delay > 0) mesh.visible = false; else upd.call(f, 0);   // never show a frame of the raw mesh
+  addFx(f); return mesh;
+}
+function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay = 0, up = 1) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(sphGeo, glowMat(color)); m.scale.setScalar(size); m.position.set(x, y, z);
+    const v = V(rr(-1, 1), rr(0.2, 1) * up, rr(-1, 1)).normalize().multiplyScalar(spd * rr(0.4, 1));
+    let last = 0;
+    gfx(m, dur * rr(0.7, 1.2), function (f) {
+      const d = (f - last) * this.dur; last = f; v.y -= 6 * d; m.position.addScaledVector(v, d);
+      m.material.opacity = 1 - f; m.scale.setScalar(size * (1 - f * 0.6));
+    }, delay);
+  }
+}
+function shockRing(x, z, r, color, dur = 0.5, delay = 0, y = 0.12, thick = 1) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.86 - 0.1 * thick, 1, 64), glowMat(color, 0.9));
+  m.material.side = THREE.DoubleSide; m.rotation.x = -Math.PI / 2; m.position.set(x, y, z);
+  gfx(m, dur, f => { m.scale.setScalar(Math.max(0.01, r * ease.out(f))); m.material.opacity = 0.9 * (1 - f); }, delay);
+}
+// a bright glow ball instead of a real light (adding lights would make every material recompile: a stutter)
+function flashLight(x, y, z, color, power = 30, dur = 0.25, delay = 0) {
+  const m = new THREE.Mesh(sphGeo, glowMat(color, 0.6)), s = 0.4 + power / 40; m.position.set(x, y, z);
+  gfx(m, dur, f => { m.scale.setScalar(s * (0.6 + 0.4 * f)); m.material.opacity = 0.6 * (1 - f); }, delay);
+}
+function screenFlash(color = '#fff', ms = 350, a = 0.8) {
+  const d = document.createElement('div'); d.className = 'sflash'; d.style.background = color; $('game').appendChild(d);
+  d.animate([{ opacity: a }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
+}
+function abBanner(A, big = false) {
+  const d = document.createElement('div'); d.className = 'abban' + (big ? ' big' : '');
+  d.style.setProperty('--ac', '#' + A.color.toString(16).padStart(6, '0'));
+  d.innerHTML = `<i>${A.icon}</i><b>${esc(A.name)}</b>`;
+  $('game').appendChild(d); setTimeout(() => d.remove(), big ? 2200 : 1500);
+}
+function jagged(a, b, n = 8, amp = 0.35) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); if (i && i < n) p.add(V(rr(-amp, amp), rr(-amp, amp) * 0.5, rr(-amp, amp))); pts.push(p); }
+  return new THREE.CatmullRomCurve3(pts);
+}
+function bolt(a, b, color, dur = 0.35, delay = 0, r = 0.05) {
+  const g = new THREE.Group(), curve = jagged(a, b);
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 6), glowMat(0xffffff, 1)));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r * 3.5, 6), glowMat(color, 0.45)));
+  gfx(g, dur, f => { g.children.forEach((m, i) => { m.material.opacity = (i ? 0.45 : 1) * (1 - f) * (0.6 + 0.4 * Math.random()); }); }, delay);
+}
+const tw = id => towerObjs.get(id);
+const ePos = id => enemyObjs.get(id)?.position;
+// a beam / cone / tube from a to b (y up cylinder rotated into place)
+function orient(m, a, b) { const d = b.clone().sub(a), L = d.length(); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return L; }
+
+function abilityFx(ev) {
+  const A = S.ABILITIES[ev.key], o = tw(ev.id), x = ev.x, z = ev.z, col = A.color;
+  abBanner(A, ev.key === 'gear5');
+  if (o) { o.userData.hop = 1; }
+  // charge-up glow on the Kaiju
+  const ch = new THREE.Mesh(sphGeo, glowMat(col, 0.7));
+  ch.position.set(x, 1.1, z);
+  gfx(ch, 0.45, f => { ch.scale.setScalar(0.2 + ease.out(f) * 1.1); ch.material.opacity = 0.7 * (1 - f); });
+  const K = FX[ev.key]; if (K) K(ev, A, col, x, z);
+}
+
+const FX = {
+  beam(ev, A, col, x, z) {
+    const a = V(x, 1.35, z), b = V(ev.x2, 0.5, ev.z2);
+    const core = new THREE.Mesh(cylGeo, glowMat(0xffffff, 1)), outer = new THREE.Mesh(cylGeo, glowMat(col, 0.55)), halo = new THREE.Mesh(cylGeo, glowMat(0x2a6bff, 0.25));
+    const g = new THREE.Group(); g.add(core, outer, halo);
+    const L = orient(g, a, b);
+    gfx(g, 1.1, f => {
+      const grow = Math.min(1, f / 0.12), fade = f < 0.65 ? 1 : 1 - (f - 0.65) / 0.35, fl = 0.85 + 0.15 * Math.sin(f * 90);
+      g.scale.set(1, grow, 1);
+      g.position.copy(a).lerp(b, grow * 0.5);
+      core.scale.set(0.12 * fade * fl, L, 0.12 * fade * fl); outer.scale.set(0.3 * fade * fl, L, 0.3 * fade * fl); halo.scale.set(0.6 * fade, L, 0.6 * fade);
+      core.material.opacity = fade; outer.material.opacity = 0.55 * fade; halo.material.opacity = 0.25 * fade;
+    });
+    for (let i = 0; i < 10; i++) { const p = a.clone().lerp(b, i / 9); sparks(p.x, 0.4, p.z, col, 5, 2.4, 0.7, 0.05, 0.08 + i * 0.02); }
+    const end = new THREE.Mesh(sphGeo, glowMat(col, 0.8)); end.position.copy(b);
+    gfx(end, 0.9, f => { end.scale.setScalar(0.3 + 0.6 * Math.sin(Math.min(1, f * 1.5) * Math.PI)); end.material.opacity = 0.8 * (1 - f); });
+    flashLight(x, 1.5, z, col, 40, 0.6); shake = Math.max(shake, 0.12);
+  },
+  pound(ev, A, col, x, z) {
+    const o = tw(ev.id);
+    if (o) gfx(new THREE.Group(), 0.55, f => { o.userData.body.position.y = 0.14 + Math.sin(Math.min(1, f / 0.75) * Math.PI) * 0.9 * (f < 0.75 ? 1 : 0); });
+    const d = 0.4;
+    shockRing(x, z, ev.r, 0xffe1b0, 0.55, d, 0.12, 2); shockRing(x, z, ev.r * 0.7, col, 0.5, d + 0.08); shockRing(x, z, ev.r * 1.15, 0xffffff, 0.7, d + 0.15, 0.1, 0.5);
+    for (let i = 0; i < 14; i++) {   // rocks
+      const m = new THREE.Mesh(octGeo, new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 1, transparent: true }));
+      m.scale.setScalar(rr(0.06, 0.14)); m.position.set(x, 0.1, z);
+      const v = V(rr(-1, 1), rr(1.2, 2.2), rr(-1, 1)).multiplyScalar(2.2); let last = 0;
+      gfx(m, 0.9, function (f) { const dd = (f - last) * this.dur; last = f; v.y -= 9 * dd; m.position.addScaledVector(v, dd); if (m.position.y < 0.05) { m.position.y = 0.05; v.multiplyScalar(0.4); } m.rotation.x += dd * 8; m.material.opacity = 1 - Math.max(0, f - 0.7) / 0.3; }, d);
+    }
+    sparks(x, 0.2, z, 0xd8b98e, 30, 3.5, 0.8, 0.09, d, 0.4);
+    flashLight(x, 0.8, z, col, 25, 0.4, d);
+    setTimeout(() => { shake = Math.max(shake, 0.35); }, d * 1000 / Math.max(1, speed));
+  },
+  bolts(ev, A, col) {
+    ev.hits.forEach(([[tx, tz], chain], i) => {
+      const dl = i * 0.13, top = V(tx + rr(-1.5, 1.5), 8, tz + rr(-1.5, 1.5)), hit = V(tx, 0.3, tz);
+      bolt(top, hit, col, 0.4, dl, 0.06); bolt(top, hit, 0xffffff, 0.25, dl + 0.05, 0.03);
+      shockRing(tx, tz, 1.3, col, 0.4, dl); sparks(tx, 0.3, tz, col, 14, 3, 0.5, 0.05, dl);
+      flashLight(tx, 1.2, tz, col, 45, 0.3, dl);
+      chain.forEach(([cx, cz], j) => bolt(hit, V(cx, 0.3, cz), col, 0.3, dl + 0.12 + j * 0.06, 0.035));
+    });
+    shake = Math.max(shake, 0.18);
+  },
+  emp(ev, A, col, x, z) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(x, 0.2, z);
+    gfx(m, 0.9, f => { m.scale.setScalar(0.3 + ev.r * ease.out(f)); m.scale.y *= 0.55; m.material.opacity = 0.6 * (1 - f); m.rotation.y = f * 2; });
+    const s2 = new THREE.Mesh(sphGeo, glowMat(col, 0.25)); s2.position.set(x, 0.2, z);
+    gfx(s2, 0.7, f => { s2.scale.set(ev.r * ease.out(f), ev.r * 0.5 * ease.out(f), ev.r * ease.out(f)); s2.material.opacity = 0.25 * (1 - f); });
+    for (let i = 0; i < 3; i++) shockRing(x, z, ev.r, col, 0.8, i * 0.15, 0.12, 0.6);
+    flashLight(x, 1, z, col, 30, 0.5);
+  },
+  melt(ev, A, col, x, z) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glowMat(col, 0.35)); disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.09, z);
+    gfx(disc, 1.4, f => { disc.scale.setScalar(ev.r * ease.out(Math.min(1, f * 2))); disc.material.opacity = 0.35 * (1 - f) * (0.7 + 0.3 * Math.sin(f * 40)); });
+    for (let i = 0; i < 50; i++) {
+      const a = rr(0, Math.PI * 2), r = rr(0, ev.r), m = new THREE.Mesh(sphGeo, glowMat(i % 3 ? col : 0xb44dff, 0.8));
+      const s = rr(0.08, 0.2); m.position.set(x + Math.cos(a) * r, 0.1, z + Math.sin(a) * r);
+      gfx(m, rr(0.9, 1.6), f => { m.position.y = 0.1 + f * 1.6; m.scale.setScalar(s * (1 - f)); m.material.opacity = 0.8 * (1 - f); }, rr(0, 0.3));
+    }
+    for (const id of ev.ids || []) {   // pests glow red while melting
+      const m = new THREE.Mesh(sphGeo, glowMat(col, 0.35)); m.scale.setScalar(0.4);
+      gfx(m, 8, f => { const p = ePos(id); if (!p) { m.visible = false; return; } m.position.copy(p).setY(p.y + 0.3); m.material.opacity = 0.3 * (0.6 + 0.4 * Math.sin(f * 60)) * (1 - f); });
+    }
+  },
+  missiles(ev, A, col, x, z) {
+    ev.shots.forEach(([tx, tz, t], i) => {
+      const launch = i * 0.06, fly = Math.max(0.15, t - launch), a = V(x, 1.4, z), b = V(tx, 0.1, tz), h = 2.5 + rr(0, 1.5);
+      const r = new THREE.Group(), body = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xdddddd })), fire = new THREE.Mesh(sphGeo, glowMat(col, 0.9));
+      body.scale.set(0.06, 0.22, 0.06); fire.scale.setScalar(0.08); fire.position.y = -0.14; r.add(body, fire);
+      const prev = V(0, 0, 0);
+      gfx(r, fly, f => {
+        prev.copy(r.position);
+        r.position.copy(a).lerp(b, f); r.position.y += Math.sin(f * Math.PI) * h;
+        if (f > 0.02) r.quaternion.setFromUnitVectors(V(0, 1, 0), r.position.clone().sub(prev).normalize());
+        if (Math.random() < 0.6) {   // smoke trail
+          const sm = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x999999, transparent: true, opacity: 0.5, depthWrite: false })); sm.position.copy(r.position); const s = rr(0.05, 0.1);
+          gfx(sm, 0.6, g2 => { sm.scale.setScalar(s * (1 + g2 * 2)); sm.material.opacity = 0.45 * (1 - g2); });
+        }
+      }, launch);
+      const ex = new THREE.Mesh(sphGeo, glowMat(col, 0.9)); ex.position.set(tx, 0.2, tz);
+      gfx(ex, 0.4, f => { ex.scale.setScalar(0.15 + ease.out(f) * 0.9); ex.material.opacity = 0.9 * (1 - f); }, t);
+      shockRing(tx, tz, 0.9, 0xffd27a, 0.35, t); sparks(tx, 0.2, tz, col, 8, 2.5, 0.5, 0.05, t);
+    });
+    flashLight(x, 1.5, z, col, 20, 0.4);
+  },
+  dust(ev, A, col, x, z) {
+    for (let i = 0; i < 70; i++) {
+      const a0 = rr(0, Math.PI * 2), m = new THREE.Mesh(sphGeo, glowMat(i % 4 ? col : 0xffffff, 0.9)), s = rr(0.03, 0.07), h = rr(0.6, 1.6);
+      gfx(m, rr(1.2, 1.8), f => { const r = ev.r * ease.out(f), a = a0 + f * 4; m.position.set(x + Math.cos(a) * r, h * (1 - f * 0.6), z + Math.sin(a) * r); m.scale.setScalar(s); m.material.opacity = 0.9 * (1 - f * f); }, rr(0, 0.25));
+    }
+    shockRing(x, z, ev.r, col, 0.9, 0, 0.12, 0.5);
+  },
+  dive(ev, A, col, x, z) {
+    const a = V(x, 1.2, z), b = V(ev.tx, 0.2, ev.tz), fly = 0.5;
+    const ball = new THREE.Group(), core = new THREE.Mesh(sphGeo, glowMat(0xfff1c0, 1)), out = new THREE.Mesh(sphGeo, glowMat(col, 0.6));
+    core.scale.setScalar(0.25); out.scale.setScalar(0.5); ball.add(core, out);
+    gfx(ball, fly, f => {
+      const p = a.clone().lerp(b, ease.in(f)); p.y += Math.sin(f * Math.PI) * 4 * (1 - f * 0.3); ball.position.copy(p);
+      const tr = new THREE.Mesh(sphGeo, glowMat(f > 0.5 ? col : 0xffb36b, 0.7)); tr.position.copy(p); const s = rr(0.15, 0.3);
+      gfx(tr, 0.4, g2 => { tr.scale.setScalar(s * (1 - g2)); tr.material.opacity = 0.7 * (1 - g2); });
+    });
+    const ex = new THREE.Mesh(sphGeo, glowMat(col, 0.9)); ex.position.copy(b);
+    gfx(ex, 0.55, f => { ex.scale.setScalar(0.3 + ease.out(f) * 1.6); ex.material.opacity = 0.9 * (1 - f); }, fly);
+    shockRing(ev.tx, ev.tz, 1.6, 0xffe08a, 0.5, fly, 0.12, 2); sparks(ev.tx, 0.3, ev.tz, col, 26, 4, 0.8, 0.07, fly);
+    flashLight(ev.tx, 1, ev.tz, col, 50, 0.4, fly);
+    setTimeout(() => { shake = Math.max(shake, 0.3); }, fly * 1000 / Math.max(1, speed));
+  },
+  saw(ev, A, col, x, z) {
+    const pts = [V(x, 0.9, z), ...ev.path.map(([px, pz]) => V(px, 0.4, pz))], hop = 0.11;
+    const saw = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24), new THREE.MeshStandardMaterial({ color: 0xc8d2e6, metalness: 0.9, roughness: 0.25 }));
+    saw.add(disc);
+    for (let i = 0; i < 12; i++) { const t = new THREE.Mesh(boxGeo, disc.material); t.scale.set(0.1, 0.035, 0.06); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36); t.rotation.y = -a + 0.6; saw.add(t); }
+    const blur = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.42, 32), glowMat(col, 0.35)); blur.rotation.x = -Math.PI / 2; saw.add(blur);
+    const n = pts.length - 1;
+    gfx(saw, hop * n + 0.25, f => {
+      const tt = f * (hop * n + 0.25) / hop, i = Math.min(n - 1, Math.floor(tt)), k = Math.min(1, tt - i);
+      saw.position.copy(pts[i]).lerp(pts[i + 1], k); saw.rotation.y += 0.9; saw.rotation.z = 0.35;
+      saw.scale.setScalar(tt > n ? Math.max(0.01, 1 - (tt - n) / 2.3) : 1);
+    });
+    ev.path.forEach(([px, pz], i) => { sparks(px, 0.4, pz, 0xfff6cf, 12, 3.5, 0.4, 0.035, (i + 1) * hop); floatTxt('✂', px, pz, '#e6eeff'); });
+  },
+  grab(ev, A, col, x, z) {
+    ev.from.forEach(([fx2, fz], i) => {
+      const [tx, tz] = ev.to[i], base = V(x + rr(-0.3, 0.3), 0.2, z + rr(-0.3, 0.3)), mat = new THREE.MeshStandardMaterial({ color: 0x8a4fd8, roughness: 0.5, emissive: 0x3a1066 });
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat), tipFrom = V(fx2, 0.3, fz), tipTo = V(tx, 0.3, tz);
+      gfx(mesh, 1, f => {
+        const out = f < 0.25 ? ease.out(f / 0.25) : 1, drag = f < 0.25 ? 0 : f < 0.6 ? ease.inOut((f - 0.25) / 0.35) : 1, back = f < 0.6 ? 1 : 1 - (f - 0.6) / 0.4;
+        const tip = tipFrom.clone().lerp(tipTo, drag), end = base.clone().lerp(tip, out * back);
+        const mid = base.clone().lerp(end, 0.5).add(V(0, 1.2 * out * back + 0.2, 0));
+        mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base, mid, end), 20, 0.07 * (0.4 + 0.6 * back), 6);
+      }, i * 0.05);
+      shockRing(fx2, fz, 0.7, col, 0.3, 0.2 + i * 0.05);
+    });
+  },
+  wave(ev, A, col, x, z) {
+    const wall = new THREE.Mesh(cylGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    const foam = new THREE.Mesh(torGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+    foam.rotation.x = -Math.PI / 2;
+    gfx(wall, 1.1, f => {
+      const r = 0.4 + ev.r * ease.out(f), h = Math.sin(Math.min(1, f * 1.2) * Math.PI) * 1.3;
+      wall.scale.set(r, Math.max(0.01, h), r); wall.position.set(x, h / 2, z); wall.material.opacity = 0.55 * (1 - f * 0.7);
+      foam.scale.set(r, r, 1 + h * 2); foam.position.set(x, h, z); foam.material.opacity = 0.9 * (1 - f);
+    });
+    gfx(foam, 1.1, () => {});
+    for (let i = 0; i < 40; i++) { const a = rr(0, Math.PI * 2); sparks(x + Math.cos(a) * ev.r * 0.6, 0.6, z + Math.sin(a) * ev.r * 0.6, i % 2 ? 0xffffff : col, 1, 3, 0.8, 0.06, rr(0.1, 0.5)); }
+    shake = Math.max(shake, 0.15);
+  },
+  rampage(ev, A, col, x, z) {
+    shockRing(x, z, 2.2, col, 0.5, 0, 0.12, 2); shockRing(x, z, 1.4, 0xffa04d, 0.4, 0.1);
+    sparks(x, 0.8, z, col, 30, 3, 0.9, 0.07);
+    floatTxt('RAGE!', x, z, '#ff5a5a');
+  },
+  swallow(ev, A, col, x, z) {
+    const mouth = V(x, 1.3, z);
+    ev.eaten.forEach(([ex, ez], i) => {
+      const orb = new THREE.Mesh(sphGeo, glowMat(col, 0.9)), a = V(ex, 0.4, ez);
+      gfx(orb, 0.45, f => { orb.position.copy(a).lerp(mouth, ease.in(f)); orb.position.y += Math.sin(f * Math.PI) * 0.8; orb.scale.setScalar(0.22 * (1 - f * 0.8)); }, i * 0.07);
+      floatTxt('💀', ex, ez, '#9dff6b');
+    });
+    const jaw = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.12, 8, 32, Math.PI * 1.6), glowMat(col, 0.8)); jaw.position.copy(mouth);
+    gfx(jaw, 0.8, f => { const k = f < 0.6 ? 1 : 1 - (f - 0.6) / 0.4; jaw.scale.setScalar(0.6 + 0.6 * ease.out(Math.min(1, f * 2))); jaw.rotation.set(0, 0, Math.PI * 0.2 + Math.sin(f * 20) * 0.3); jaw.material.opacity = 0.8 * k; jaw.lookAt(camera.position.clone().sub(board.position)); });
+    setTimeout(() => { const o = tw(ev.id); if (o) o.userData.hop = 1; floatTxt('CHOMP!', x, z, '#9dff6b'); }, 450 / Math.max(1, speed));
+  },
+  ice(ev, A, col, x, z) {
+    const a = V(x, 1.0, z), b = V(x + ev.dx * ev.len, 0.3, z + ev.dz * ev.len);
+    const cone = new THREE.Mesh(coneGeo, glowMat(0x6fd6ff, 0.22)); cone.material.side = THREE.DoubleSide;
+    const L = orient(cone, b, a);
+    gfx(cone, 0.8, f => { const s = ease.out(Math.min(1, f * 2.5)); cone.scale.set(ev.len * 0.62 * s, L * s, ev.len * 0.62 * s); cone.position.copy(a).lerp(b, 0.5 * s); cone.material.opacity = 0.22 * (1 - f); });
+    for (let i = 0; i < 45; i++) {
+      const m = new THREE.Mesh(octGeo, glowMat(0xffffff, 0.9)), s = rr(0.03, 0.07), spread = V(rr(-1, 1), rr(-0.2, 0.4), rr(-1, 1)).multiplyScalar(0.5);
+      gfx(m, rr(0.5, 0.8), f => { m.position.copy(a).lerp(b, f).addScaledVector(spread, f * ev.len * 0.5); m.scale.setScalar(s); m.rotation.y += 0.2; m.material.opacity = 0.9 * (1 - f); }, rr(0, 0.2));
+    }
+    for (const id of ev.ids || []) {   // ice blocks on the frozen pests
+      const block = new THREE.Mesh(octGeo, new THREE.MeshStandardMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2, emissive: 0x2a6a88 }));
+      block.scale.set(0.38, 0.55, 0.38);
+      gfx(block, 3, f => { const p = ePos(id); if (!p) { block.visible = false; return; } block.position.copy(p).setY(p.y + 0.3); block.scale.setScalar(f < 0.1 ? f * 5 : 0.5); block.scale.y = 0.7 * Math.min(1, f * 10); block.material.opacity = f > 0.9 ? 0.55 * (1 - f) * 10 : 0.55; }, 0.15);
+    }
+    flashLight(x, 1, z, col, 20, 0.5);
+  },
+  roar(ev, A, col, x, z) {
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(torGeo, glowMat(i % 2 ? 0xffffff : col, 0.8)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.9, z);
+      gfx(m, 0.7, f => { m.scale.set(0.3 + ev.r * ease.out(f), 0.3 + ev.r * ease.out(f), 1 + f * 6); m.material.opacity = 0.8 * (1 - f); }, i * 0.08);
+    }
+    shake = Math.max(shake, 0.3); flashLight(x, 1.2, z, col, 30, 0.6);
+    for (const e of G.enemies) if (S.PESTS[e.type].boss) { const p = ePos(e.id); if (p) floatTxt('CRUSHED', p.x, p.z, '#c9b6ff'); }
+  },
+  gear5(ev, A, col, x, z) {
+    screenFlash('#fff', 500, 0.9);
+    const tx = ev.tx, tz = ev.tz, drop = 0.5, fist = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: 0xfff6ee, roughness: 0.55, emissive: 0x5a4a40 });
+    const hand = new THREE.Mesh(sphGeo, skin); hand.scale.set(1.5, 1.1, 1.5);
+    for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(sphGeo, skin); k.scale.setScalar(0.45); k.position.set(-0.9 + i * 0.6, -0.65, 0.9); fist.add(k); }
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 1, 18), skin); arm.position.y = 0; fist.add(hand, arm);
+    const aura = new THREE.Mesh(sphGeo, glowMat(0xffffff, 0.35)); aura.scale.setScalar(2.2); fist.add(aura);
+    gfx(fist, drop + 0.9, f => {
+      const t2 = f * (drop + 0.9);
+      const y = t2 < drop ? 14 - 13 * ease.in(t2 / drop) : 1 + 13 * ease.in(Math.max(0, (t2 - drop - 0.35) / 0.55));
+      fist.position.set(tx, y + 0.3, tz);
+      const stretch = t2 < drop ? 1 + (1 - t2 / drop) * 0.6 : 1 + Math.max(0, (t2 - drop - 0.35)) * 2;
+      hand.scale.set(1.5 / Math.sqrt(stretch), 1.1 * stretch, 1.5 / Math.sqrt(stretch));
+      arm.scale.set(1, 14, 1); arm.position.y = 7.5;
+      aura.material.opacity = 0.35 * (0.7 + 0.3 * Math.sin(t2 * 30));
+    });
+    // impact
+    shockRing(tx, tz, ev.r * 1.3, 0xffffff, 0.8, drop, 0.12, 2.5); shockRing(tx, tz, ev.r, 0xb57bff, 0.7, drop + 0.08, 0.14, 1.5); shockRing(tx, tz, ev.r * 0.7, 0xffd54a, 0.6, drop + 0.16);
+    const boom = new THREE.Mesh(sphGeo, glowMat(0xffffff, 1)); boom.position.set(tx, 0.3, tz);
+    gfx(boom, 0.7, f => { boom.scale.set(ev.r * 0.8 * ease.out(f), ev.r * 0.4 * ease.out(f), ev.r * 0.8 * ease.out(f)); boom.material.opacity = 1 - f; }, drop);
+    flashLight(tx, 2, tz, 0xffffff, 120, 0.7, drop);
+    sparks(tx, 0.4, tz, 0xffffff, 40, 6, 1.1, 0.08, drop); sparks(tx, 0.4, tz, 0xffd54a, 30, 5, 1, 0.07, drop);
+    for (let i = 0; i < 12; i++) {   // SpaceGodzilla crystals burst out of the ground
+      const a = i / 12 * Math.PI * 2 + rr(-0.2, 0.2), r = rr(1.2, ev.r * 0.9), cr = new THREE.Mesh(octGeo, new THREE.MeshStandardMaterial({ color: 0xc58bff, transparent: true, opacity: 0.85, emissive: 0x6a2aa8, roughness: 0.15, metalness: 0.3 }));
+      const h = rr(0.6, 1.3); cr.position.set(tx + Math.cos(a) * r, 0, tz + Math.sin(a) * r); cr.rotation.set(rr(-0.4, 0.4), rr(0, 3), rr(-0.4, 0.4));
+      gfx(cr, 2.6, f => { const k = f < 0.12 ? ease.out(f / 0.12) : f > 0.8 ? 1 - (f - 0.8) / 0.2 : 1; cr.scale.set(0.22 * k, h * k, 0.22 * k); cr.position.y = h * k * 0.5; }, drop + i * 0.02);
+    }
+    setTimeout(() => { shake = Math.max(shake, 0.7); screenFlash('#fff', 300, 0.6); popFx(tx, tz, true); }, drop * 1000 / Math.max(1, speed));
+    for (const o of towerObjs.values()) shockRing(o.position.x, o.position.z, 1.1, 0xffffff, 0.5, drop + 0.2);
+  },
+};
+
+// Lasting looks: Mothra's dust zone, the Drums of Liberation beat on every pet, a raging Behemoth.
+const buffFx = new Map();
+function syncBuffFx(time) {
+  const live = new Set();
+  let drums = false;
+  for (const b of G.buffs || []) {
+    if (b.all) { drums = true; continue; }
+    const k = `${b.x},${b.z},${b.until}`; live.add(k);
+    let m = buffFx.get(k);
+    if (!m) {
+      m = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(b.r, 48), glowMat(0xffe9a0, 0.12)), edge = new THREE.Mesh(new THREE.RingGeometry(b.r - 0.06, b.r, 64), glowMat(0xffe9a0, 0.6));
+      disc.rotation.x = edge.rotation.x = -Math.PI / 2; disc.position.y = 0.08; edge.position.y = 0.09; m.add(disc, edge);
+      for (let i = 0; i < 24; i++) { const s = new THREE.Mesh(sphGeo, glowMat(0xffffff, 0.8)); s.scale.setScalar(0.03); s.userData.a = Math.random() * 6.3; s.userData.r = Math.random() * b.r; s.userData.h = Math.random(); m.add(s); }
+      m.position.set(b.x, 0, b.z); board.add(m); buffFx.set(k, m);
+    }
+    m.children.forEach((c, i) => { if (i < 2) c.material.opacity = (i ? 0.5 : 0.12) * (0.75 + 0.25 * Math.sin(time * 3)); else { c.userData.a += 0.01; c.position.set(Math.cos(c.userData.a) * c.userData.r, 0.2 + ((time * 0.4 + c.userData.h) % 1) * 1.4, Math.sin(c.userData.a) * c.userData.r); } });
+  }
+  for (const [k, m] of buffFx) if (!live.has(k)) { m.removeFromParent(); buffFx.delete(k); }
+  // drums: every pet bounces on the beat, white rings pulse out twice a second
+  const beat = drums ? (time * 2) % 1 : 0;
+  if (drums && beat < syncBuffFx.lastBeat) for (const o of towerObjs.values()) shockRing(o.position.x, o.position.z, 1.2, 0xffffff, 0.45, 0, 0.11, 0.8);
+  syncBuffFx.lastBeat = beat;
+  $('game').classList.toggle('drums', drums);
+  for (const o of towerObjs.values()) {
+    const t = o.userData.t, rage = t.rageT > 0;
+    if (rage && !o.userData.rage) {
+      const g = new THREE.Group(), a = new THREE.Mesh(sphGeo, glowMat(0xff3b3b, 0.45)); a.scale.set(0.9, 1.4, 0.9); a.position.y = 0.9; g.add(a);
+      for (let i = 0; i < 10; i++) { const f = new THREE.Mesh(coneGeo, glowMat(i % 2 ? 0xff7a2b : 0xff3b3b, 0.7)); f.userData.a = i / 10 * 6.28; g.add(f); }
+      o.add(g); o.userData.rage = g;
+    } else if (!rage && o.userData.rage) { o.userData.rage.removeFromParent(); o.userData.rage = null; }
+    if (o.userData.rage) o.userData.rage.children.forEach((c, i) => {
+      if (!i) { c.material.opacity = 0.35 + 0.15 * Math.sin(time * 12); return; }
+      const a = c.userData.a + time * 2, h = (time * 1.5 + i * 0.13) % 1;
+      c.position.set(Math.cos(a) * 0.5, 0.2 + h * 1.6, Math.sin(a) * 0.5); c.scale.set(0.13 * (1 - h), 0.45 * (1 - h), 0.13 * (1 - h));
+    });
+    if (o.userData.scale0 === undefined) o.userData.scale0 = o.scale.x;
+    const big = (rage ? 1.2 : 1) * (drums ? 1 + 0.08 * Math.max(0, 1 - beat * 4) : 1);
+    o.scale.setScalar(o.userData.scale0 * big);
+  }
 }
 
 window.__siege = () => G;   // for debugging in the console
