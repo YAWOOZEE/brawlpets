@@ -95,7 +95,7 @@ Each of the 16 Kaiju has a signature skill on a round button above the hotbar (o
 Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is better): no ability 3808; most abilities 3100–3550; Missiles/Rampage ~2900; Gear 5 ~2050 (tuned down from 797 so it's the best but fair).
 
 ## Balance pass (Dec 2026: "too easy, we beat Hard without a struggle")
-- Titanic: x1.5 damage, +0.3 range (was x2, +0.5). Mini: x1.4 speed, x0.75 damage, x0.9 cost (was x1.7, x0.7, x0.7).
+- Titanic: x1.5 damage, +0.3 range (was x2, +0.5). Mini unchanged (x1.7 speed, x0.7 damage, x0.7 cost): a Mini nerf was tried and undone.
 - Rainbow: +2 cash per pest it pops (was +1 per hit, which made fast Rainbow pets print money).
 - Cash: pests pay 90% of their listed cash; wave clear bonus 75 + 12 x wave (was 90 + 15 x wave).
 - Pest health: Normal 1.05, Hard 1.3, Nightmare 1.75 (was 1, 1.2, 1.7).
