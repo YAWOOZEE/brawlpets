@@ -153,7 +153,7 @@
       "Titanic": 6,
       "Mini": 10
     },
-    "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
+    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
     "shop": {
       "common": 200,
       "rare": 300,

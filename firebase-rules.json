@@ -7,7 +7,7 @@
       "$player": {
         ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
         "$egg": {
-          ".write": "!data.exists()",
+          ".write": "!data.exists() && !root.child('sells').child($player).child($egg).exists()",
           ".validate": "$egg.matches(/^b[0-9]+-[0-9]+$/) && newData.isString() && newData.val().length <= 40"
         }
       }
@@ -287,6 +287,28 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "sells": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$egg": {
+          ".write": "!data.exists() && !root.child('hatched').child($player).child($egg).exists()",
+          ".validate": "$egg.matches(/^b[0-9]+-[0-9]+$/) && newData.hasChildren(['egg', 'coins', 't'])",
+          "egg": {
+            ".validate": "newData.val() === 'common' || newData.val() === 'rare' || newData.val() === 'epic' || newData.val() === 'mythic' || newData.val() === 'legendary' || newData.val() === 'christmas' || newData.val() === 'artist' || newData.val() === 'candy' || newData.val() === 'fruit' || newData.val() === 'plush' || newData.val() === 'kaiju'"
+          },
+          "coins": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 2500"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

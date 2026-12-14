@@ -262,7 +262,7 @@ async function tradeWrite(path, method, body) {
   if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
   return r.json();
 }
-function unopened() { const o = opened(ME); return myEggs().filter(e => !o[e.id]); }
+function unopened() { const o = opened(ME); return myEggs().filter(e => !o[e.id] && !soldEgg(ME, e.id)); }
 function timeLeft(ms) {
   if (ms <= 0) return 'time up';
   const h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60e3);
@@ -853,13 +853,40 @@ function renderEggs() {
     return;
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
-    <div class="eggs">${list.map(e => { return `<button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>`; }).join('')}</div>
+    <div class="eggs">${list.map(e => { return `<div class="eggslot"><button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>${SYNC.url && CFG.coins ? `<button class="sellegg" data-sell="${e.id}">Sell 🪙 ${fmtC(eggSellValue(e))}</button>` : ''}</div>`; }).join('')}</div>
     ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
     ${shopHTML()}
     <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), candy hybrids (${Math.round(CFG.eggs.candyChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.candyChanceByTier[4] * 100)}%), fruit hybrids (${Math.round((CFG.eggs.fruitChanceByTier || [0, 0, 0, 0, 0])[0] * 100)}%–${Math.round((CFG.eggs.fruitChanceByTier || [0, 0, 0, 0, 0])[4] * 100)}%), horror plushies (${Math.round((CFG.eggs.plushChanceByTier || [0, 0, 0, 0, 0])[0] * 100)}%–${Math.round((CFG.eggs.plushChanceByTier || [0, 0, 0, 0, 0])[4] * 100)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-buy]', el).forEach(b => b.onclick = () => buyFlow(b.dataset.buy));
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
+  $$('[data-sell]', el).forEach(b => b.onclick = () => sellFlow(list.find(e => e.id === b.dataset.sell)));
+}
+// Sell an unopened egg for sellShare of its shop price. You never see what was inside.
+function sellFlow(e) {
+  if (!e) return;
+  const value = eggSellValue(e), key = eggSellKey(e);
+  openModal(`<div style="text-align:center">${eggArt(eT(e), 'wob big')}
+    <h3 class="lilita" style="font-size:24px;margin:6px 0">Sell this ${esc(tierName(eT(e)))} egg?</h3>
+    <p class="note">You get 🪙 <b>${fmtC(value)}</b> (${Math.round((COIN().sellShare ?? 0.75) * 100)}% of its shop price) and never find out what was inside. This can't be undone.</p>
+    <p id="smsg" class="tmsg bad" hidden></p>
+    <p><button class="btn big" id="sgo">Sell for 🪙 ${fmtC(value)}</button></p></div>`, m => {
+    $('#sgo', m).onclick = async ev => {
+      ev.target.disabled = true; ev.target.textContent = 'Selling…';
+      const msg = $('#smsg', m);
+      try {
+        if (opened(ME)[e.id]) throw new Error('hatched');
+        const r = await fetch(`${SYNC.url}/sells/${syncKey(ME)}/${encodeURIComponent(e.id)}.json`, { method: 'PUT', body: JSON.stringify({ egg: key, coins: value, t: new Date().toISOString() }) });
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status);
+        await pullCoins(); refreshCoins();
+        closeModal(); updateEggBadge(); renderEggs(); if (!$('#v-pets').hidden) renderPets();
+      } catch (err) {
+        msg.hidden = false; ev.target.disabled = false; ev.target.textContent = `Sell for 🪙 ${fmtC(value)}`;
+        msg.textContent = err.message === 'rules' ? 'Selling isn\'t switched on in the database yet (it needs the new database rules), or this egg was already hatched or sold.'
+          : err.message === 'hatched' ? 'This egg was already hatched.' : 'Couldn\'t reach the database. Check your connection and try again.';
+      }
+    };
+  });
 }
 
 // ---------------------------------------------------------------- pets view
@@ -882,7 +909,7 @@ function petsOf(tag) {   // pets this player owns now (hatched or traded in); fo
   const { own } = ownership(), o = opened(tag);
   const list = Object.keys(own).filter(u => own[u] === tag).map(u => ({ uid: u, ...eggByUid(u) })).filter(x => x.egg)
     .map(x => ({ egg: x.egg, uid: x.uid, hatchedBy: x.tag }));
-  if (tag !== ME) list.push(...(STATE.eggs[tag] || []).filter(e => !o[e.id]).map(e => ({ egg: e, mystery: true })));
+  if (tag !== ME) list.push(...(STATE.eggs[tag] || []).filter(e => !o[e.id] && !soldEgg(tag, e.id)).map(e => ({ egg: e, mystery: true })));
   return list.sort((a, b) => String(b.egg.t).localeCompare(String(a.egg.t)) || b.egg.id.localeCompare(a.egg.id, undefined, { numeric: true }));
 }
 const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${EQ_NOW.has(uid) ? 'equipped ' : ''}${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${egg.fused ? '<span class="tag fused">🧬 Fused</span>' : ''}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
@@ -960,7 +987,14 @@ function renderPets() {
 //   /buys/<tag key>/<id>  = { egg, tier, cost, t, pets: { <tag key>: pet, ... } }   (one egg for each of you, bought by one)
 //   /siege/<tag key>/<id> = { map, mode, fee, t, duo, end: { won, waves, coins, t, eggs: { <egg id>: { egg, tier, pet } } } }
 //     Pet Siege runs (siege.js): the entry fee is paid when the game starts, the reward when it ends. Eggs are only yours.
-let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), HIST = {};
+//   /sells/<tag key>/<egg id> = { egg, coins, t }   an unopened egg sold for coins (CFG.coins.sellShare of its shop price).
+//     The rules stop an egg from being both sold and hatched.
+let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), SELLS = LS.get('sells', {}), HIST = {};
+const soldEgg = (tag, id) => !!SELLS[syncKey(tag)]?.[id];
+// What an unopened egg sells for: sellShare (75%) of the shop price of that kind of egg (special eggs by their kind, the rest by tier).
+const TIER_KEYS = ['common', 'rare', 'epic', 'mythic', 'legendary'];
+function eggSellKey(e) { return e.shop || (e.event === 'christmas' ? 'christmas' : TIER_KEYS[e.tier] || 'common'); }
+const eggSellValue = e => Math.round((COIN().shop[eggSellKey(e)] || 0) * (COIN().sellShare ?? 0.75));
 const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
 const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, fruit: { name: 'Fruit', look: 'fruit' }, plush: { name: 'Plush', look: 'plush' }, kaiju: { name: 'Kaiju', look: 'kaiju' } };
@@ -974,8 +1008,9 @@ async function pullCoins() {
     const [e, b] = await Promise.all(['equip', 'buys'].map(async k => { const r = await fetch(`${SYNC.url}/${k}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()) || {}; }));
     // Pet Siege runs: read on their own, so coins still work before the database has the siege rules
     const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SIEGE, () => SIEGE) || {};
-    const changed = JSON.stringify([e, b, sg]) !== JSON.stringify([EQUIPS, BUYS, SIEGE]);
-    EQUIPS = e; BUYS = b; SIEGE = sg; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); SYNC.coinOk = true;
+    const sl = await fetch(`${SYNC.url}/sells.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SELLS, () => SELLS) || {};
+    const changed = JSON.stringify([e, b, sg, sl]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS]);
+    EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); SYNC.coinOk = true;
     applyBuys();
     return changed;
   } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
@@ -1029,7 +1064,8 @@ function coinsOf(tag, now = new Date().toISOString()) {
   const spent = Object.values(BUYS[syncKey(tag)] || {}).reduce((n, b) => n + (+b.cost || 0), 0);
   // hand-given coins (config coins.grants: { "#TAG": [{ coins, t, why }] }), e.g. a reward that went missing
   const granted = (COIN().grants?.[tag] || []).filter(g => g.t <= now).reduce((n, g) => n + (+g.coins || 0), 0);
-  return COIN().start + earned - spent + siegeNet(tag) + granted;
+  const o = opened(tag), sold = Object.entries(SELLS[syncKey(tag)] || {}).reduce((n, [id, s]) => n + (o[id] ? 0 : +s?.coins || 0), 0);
+  return COIN().start + earned - spent + siegeNet(tag) + granted + sold;
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };
@@ -1400,7 +1436,7 @@ async function headless() {
     siegeRuns: tag => SIEGE[syncKey(tag)] || {},
     // ids of every hatched pet anyone on the team owns (Siege bosses are corrupted versions of these)
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
-    rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id]).length,
+    rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id] && !soldEgg(ME, e.id)).length,
   };
 }
 async function boot() {
