@@ -33,16 +33,16 @@ export const MAPS = {
     water: [[5, 7], [6, 7], [7, 7], [5, 8], [6, 8], [7, 8], [12, 3], [13, 3], [12, 4], [13, 4]],
   },
   candy: {
-    name: 'Sugar Spiral', theme: 'candy', blurb: 'Spirals in to the gingerbread house in the middle', w: 17, h: 15, hp: 1.1,
+    name: 'Sugar Spiral', theme: 'candy', blurb: 'Spirals in to the gingerbread house in the middle', w: 17, h: 15, hp: 1.15,
     lanes: [[[-1, 1], [15, 1], [15, 13], [1, 13], [1, 4], [12, 4], [12, 10], [4, 10], [4, 7], [9, 7]]],
   },
   frost: {
-    name: 'Glacier Crossroads', theme: 'frost', blurb: 'The path crosses itself twice', w: 20, h: 12, hp: 1.35,
+    name: 'Glacier Crossroads', theme: 'frost', blurb: 'The path crosses itself twice', w: 20, h: 12, hp: 1.3,
     lanes: [[[-1, 3], [6, 3], [6, 9], [13, 9], [13, 2], [17, 2], [17, 6], [2, 6], [2, 11], [20, 11]]],
     water: [[14, 4], [15, 4], [14, 5], [15, 5], [4, 8], [5, 8], [4, 9], [5, 9]],
   },
   magma: {
-    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. Only swimmers can stand on lava', w: 18, h: 14, hp: 1.05,
+    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. Only swimmers can stand on lava', w: 18, h: 14, hp: 0.95,
     lanes: [[[-1, 1], [16, 1], [16, 12], [1, 12], [1, 4], [8, 4], [8, 8], [13, 8]]],
     // Lava: a crater and the river running out of it. Only swimmers can stand in lava (like water).
     lava: [[11, 3], [12, 3], [13, 3], [11, 4], [12, 4], [13, 4], [11, 5], [12, 5], [13, 5],
@@ -113,7 +113,7 @@ export const ROLES = {
   Support:         { cost: 350, range: 6, dmg: 4, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
   Artist:          { cost: 450, range: 5, dmg: 1.75, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
   Candy:           { cost: 425, range: 3.2, dmg: 5, rate: 0.85, kind: 'splash', splash: 1, slow: [0.3, 1.2], icon: '🍬' },
-  Festive:         { cost: 400, range: 2.8, dmg: 6, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
+  Festive:         { cost: 400, range: 2.8, dmg: 12, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).

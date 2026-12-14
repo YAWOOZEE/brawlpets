@@ -155,3 +155,7 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 
 - Kaiju rate 0.2 -> 0.177 so the beam matches pre-beam strength (solo Hard 10-22: 97.8 vs 97.5; 25-38: 40.2 vs 40.0).
 - Kaiju beam lasts 1 s (10 pulses, same total damage); rate 0.177 -> 0.173. Solo Hard 10-22: 98.5 (pre-beam 97.5), 25-38: 39.9 (40.0).
+- Festive damage 6 -> 12.
+- Map health re-tuned with the bot (engine/siege_bot.js; it no longer saves up for the Kaiju, which starved its defense).
+  Highest map health the bot clears Normal with (both loadouts, 3 seeds): Zigzag 1.23, Sugar 1.44, Glacier 1.57, Magma 1.14, Tides 0.80.
+  New multipliers (limit / Zigzag's): Zigzag 1, Sugar 1.1 -> 1.15, Glacier 1.35 -> 1.3, Magma 1.05 -> 0.95, Tides 0.65. Headroom now 1.20-1.25 on every map.
