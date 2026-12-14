@@ -161,3 +161,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   New multipliers (limit / Zigzag's): Zigzag 1, Sugar 1.1 -> 1.15, Glacier 1.35 -> 1.3, Magma 1.05 -> 0.95, Tides 0.65. Headroom now 1.20-1.25 on every map.
 - Class projectiles: Damage Dealer bullet, Marksman sci-fi bullet, Assassin skull shuriken (flat, spinning), Controller snowball, Artillery skull bomb (lobbed). Source .usdz in projectile-art/ (not committed), converted by engine/usdz_to_glb.py (vertex clustering to ~4-5k tris, texture baked into vertex colors, ~100 KB each). Drawn flat-shaded and two-sided. Other classes keep the glow ball.
 - Ability buttons: one per Kaiju you've placed (stacked bottom-left, smaller when there are several), each with its own cooldown; Q fires the first ready one.
+- Artillery attack speed x0.6 (rate 0.72 -> 0.432).
