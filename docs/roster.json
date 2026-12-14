@@ -2209,6 +2209,246 @@
    "baseName": "Gang Beast",
    "animal": "Plum",
    "name": "Gang Beast Plum"
+  },
+  {
+   "id": "alien-plush",
+   "kind": "plush",
+   "base": "Alien",
+   "baseName": "Alien",
+   "animal": "Plush",
+   "name": "Alien Plush"
+  },
+  {
+   "id": "bigfoot-plush",
+   "kind": "plush",
+   "base": "Bigfoot",
+   "baseName": "Bigfoot",
+   "animal": "Plush",
+   "name": "Bigfoot Plush"
+  },
+  {
+   "id": "bonnie-plush",
+   "kind": "plush",
+   "base": "Bonnie",
+   "baseName": "Bonnie",
+   "animal": "Plush",
+   "name": "Bonnie Plush"
+  },
+  {
+   "id": "chica-plush",
+   "kind": "plush",
+   "base": "Chica",
+   "baseName": "Chica",
+   "animal": "Plush",
+   "name": "Chica Plush"
+  },
+  {
+   "id": "chucky-plush",
+   "kind": "plush",
+   "base": "Chucky",
+   "baseName": "Chucky",
+   "animal": "Plush",
+   "name": "Chucky Plush"
+  },
+  {
+   "id": "chupacabra-plush",
+   "kind": "plush",
+   "base": "Chupacabra",
+   "baseName": "Chupacabra",
+   "animal": "Plush",
+   "name": "Chupacabra Plush"
+  },
+  {
+   "id": "cyclops-plush",
+   "kind": "plush",
+   "base": "Cyclops",
+   "baseName": "Cyclops",
+   "animal": "Plush",
+   "name": "Cyclops Plush"
+  },
+  {
+   "id": "cthulhu-plush",
+   "kind": "plush",
+   "base": "Cthulhu",
+   "baseName": "Cthulhu",
+   "animal": "Plush",
+   "name": "Cthulhu Plush"
+  },
+  {
+   "id": "devil-plush",
+   "kind": "plush",
+   "base": "Devil",
+   "baseName": "Devil",
+   "animal": "Plush",
+   "name": "Devil Plush"
+  },
+  {
+   "id": "el-silbon-plush",
+   "kind": "plush",
+   "base": "El Silbon",
+   "baseName": "El Silbon",
+   "animal": "Plush",
+   "name": "El Silbon Plush"
+  },
+  {
+   "id": "foxy-plush",
+   "kind": "plush",
+   "base": "Foxy",
+   "baseName": "Foxy",
+   "animal": "Plush",
+   "name": "Foxy Plush"
+  },
+  {
+   "id": "frankenstein-plush",
+   "kind": "plush",
+   "base": "Frankenstein",
+   "baseName": "Frankenstein",
+   "animal": "Plush",
+   "name": "Frankenstein Plush"
+  },
+  {
+   "id": "freddy-plush",
+   "kind": "plush",
+   "base": "Freddy",
+   "baseName": "Freddy",
+   "animal": "Plush",
+   "name": "Freddy Plush"
+  },
+  {
+   "id": "gargoyle-plush",
+   "kind": "plush",
+   "base": "Gargoyle",
+   "baseName": "Gargoyle",
+   "animal": "Plush",
+   "name": "Gargoyle Plush"
+  },
+  {
+   "id": "ghostface-plush",
+   "kind": "plush",
+   "base": "Ghostface",
+   "baseName": "Ghostface",
+   "animal": "Plush",
+   "name": "Ghostface Plush"
+  },
+  {
+   "id": "goblin-plush",
+   "kind": "plush",
+   "base": "Goblin",
+   "baseName": "Goblin",
+   "animal": "Plush",
+   "name": "Goblin Plush"
+  },
+  {
+   "id": "grim-reaper-plush",
+   "kind": "plush",
+   "base": "Grim Reaper",
+   "baseName": "Grim Reaper",
+   "animal": "Plush",
+   "name": "Grim Reaper Plush"
+  },
+  {
+   "id": "headless-horseman-plush",
+   "kind": "plush",
+   "base": "Headless Horseman",
+   "baseName": "Headless Horseman",
+   "animal": "Plush",
+   "name": "Headless Horseman Plush"
+  },
+  {
+   "id": "pennywise-plush",
+   "kind": "plush",
+   "base": "Pennywise",
+   "baseName": "Pennywise",
+   "animal": "Plush",
+   "name": "Pennywise Plush"
+  },
+  {
+   "id": "medusa-plush",
+   "kind": "plush",
+   "base": "Medusa",
+   "baseName": "Medusa",
+   "animal": "Plush",
+   "name": "Medusa Plush"
+  },
+  {
+   "id": "minotaur-plush",
+   "kind": "plush",
+   "base": "Minotaur",
+   "baseName": "Minotaur",
+   "animal": "Plush",
+   "name": "Minotaur Plush"
+  },
+  {
+   "id": "mummy-plush",
+   "kind": "plush",
+   "base": "Mummy",
+   "baseName": "Mummy",
+   "animal": "Plush",
+   "name": "Mummy Plush"
+  },
+  {
+   "id": "plague-doctor-plush",
+   "kind": "plush",
+   "base": "Plague Doctor",
+   "baseName": "Plague Doctor",
+   "animal": "Plush",
+   "name": "Plague Doctor Plush"
+  },
+  {
+   "id": "scarecrow-plush",
+   "kind": "plush",
+   "base": "Scarecrow",
+   "baseName": "Scarecrow",
+   "animal": "Plush",
+   "name": "Scarecrow Plush"
+  },
+  {
+   "id": "siren-head-plush",
+   "kind": "plush",
+   "base": "Siren Head",
+   "baseName": "Siren Head",
+   "animal": "Plush",
+   "name": "Siren Head Plush"
+  },
+  {
+   "id": "slenderman-plush",
+   "kind": "plush",
+   "base": "Slenderman",
+   "baseName": "Slenderman",
+   "animal": "Plush",
+   "name": "Slenderman Plush"
+  },
+  {
+   "id": "troll-plush",
+   "kind": "plush",
+   "base": "Troll",
+   "baseName": "Troll",
+   "animal": "Plush",
+   "name": "Troll Plush"
+  },
+  {
+   "id": "vampire-plush",
+   "kind": "plush",
+   "base": "Vampire",
+   "baseName": "Vampire",
+   "animal": "Plush",
+   "name": "Vampire Plush"
+  },
+  {
+   "id": "werewolf-plush",
+   "kind": "plush",
+   "base": "Werewolf",
+   "baseName": "Werewolf",
+   "animal": "Plush",
+   "name": "Werewolf Plush"
+  },
+  {
+   "id": "zombie-plush",
+   "kind": "plush",
+   "base": "Zombie",
+   "baseName": "Zombie",
+   "animal": "Plush",
+   "name": "Zombie Plush"
   }
  ]
 }

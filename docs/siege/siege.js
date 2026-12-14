@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=30';
+import * as S from './sim.js?v=31';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -15,9 +15,9 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', event: 'Festive', kaiju: 'Kaiju' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
-const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, event: 0xff4d5e, kaiju: 0x3dff9a };
+const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, event: 0xff4d5e, kaiju: 0x3dff9a };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
 // water in Brawl Stars. Kaiju: the ones that swim. Candy and Christmas: characters who swim.
 // Artist pets never swim.
@@ -73,9 +73,10 @@ const ROLE_DESC = {
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Huge splash hits that ignore armor, plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
+  Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
   Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
-const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', event: 'Christmas pet', kaiju: 'Kaiju' };
+const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', plush: 'Horror plushie', event: 'Christmas pet', kaiju: 'Kaiju' };
 let mvLoading = null;
 function loadModelViewer() {
   if (!mvLoading) mvLoading = new Promise(res => { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
@@ -83,10 +84,13 @@ function loadModelViewer() {
 }
 // Farms: what one makes each wave, and what finishes and sizes do for it (they don't attack, so the usual notes don't apply)
 const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Cheap: lots of smaller drops' };
+// Summoners: how many walkers, how often, and how much health each has (= the damage it can deal)
+const summonLine = (spec, lv) => { const st = S.towerStats(spec, lv); return `${S.SUMMON_N(lv)} × ${fmt(st.dmg)} hp every ${(1 / st.rate).toFixed(1)}s`; };
 const farmLine = (spec, lv) => { const c = S.farmCash(spec, lv), n = S.farmDrops(spec, lv); return `$${c} × ${n} = $${c * n}`; };
 const farmVar = spec => [spec.finish && `<li><b>${spec.finish}</b> ${spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash</li>`, spec.size && `<li><b>${spec.size}</b> ${FARM_SIZE[spec.size]}</li>`].filter(Boolean).join('');
 function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
+  if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
   return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
@@ -130,7 +134,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=47');
+    await import('../app.js?v=48');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -340,7 +344,7 @@ function showInfo(key) {
     <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
     <div class="pitop"><b class="lil">${esc(p.name)}</b><small>${KIND_NAME[p.kind] || p.kind}${hasModel ? ' · 3D' : ' · standee'}</small></div>
     <div class="pirole">${R.icon} <b>${role}</b> — ${esc(ROLE_DESC[role])}</div>
-    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.MAX_LEVEL)) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
+    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'summon' ? row('Walkers', summonLine(spec, 0), summonLine(spec, S.MAX_LEVEL)) : R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.MAX_LEVEL)) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
@@ -455,7 +459,7 @@ const texLoader = new THREE.TextureLoader();
 
 let hemiLight, sunLight, renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
 let G = null, speed = 1, paused = false, acc = 0, last = 0;
-let towerObjs = new Map(), enemyObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
+let towerObjs = new Map(), enemyObjs = new Map(), minionObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
 let BOSSES = [], specsUI = [];
 
 function initThree() {
@@ -745,6 +749,20 @@ function makePest(e) {
   return g;
 }
 
+// A Summoner's walker (placeholder until it gets its own model): a little plush blob, bigger when it has more health.
+function makeMinion(m) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const s = Math.min(2, Math.max(1, Math.sqrt(m.max / S.ROLES.Summoner.dmg)));
+  const mat = new THREE.MeshStandardMaterial({ color: KIND_COLOR.plush, roughness: 0.9 });
+  const b = new THREE.Mesh(sphere, mat); b.scale.set(0.13, 0.15, 0.13); b.position.y = 0.15; b.castShadow = true; body.add(b);
+  for (const k of [-1, 1]) {
+    const ear = new THREE.Mesh(sphere, mat); ear.scale.setScalar(0.05); ear.position.set(k * 0.09, 0.29, 0); body.add(ear);
+    const ew = new THREE.Mesh(sphere, eyeB); ew.scale.setScalar(0.025); ew.position.set(k * 0.05, 0.19, 0.115); body.add(ew);
+  }
+  g.userData.s = s; board.add(g);
+  return g;
+}
+
 // ---------- effects ----------
 const fxSphere = new THREE.SphereGeometry(0.07, 8, 6);
 const confettiGeo = new THREE.BoxGeometry(0.07, 0.07, 0.02);
@@ -836,7 +854,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -918,7 +936,9 @@ function handleEvents() {
       if (selected === ev.id) selected = null;
     } else if (ev.e === 'upgrade') {
       const o = towerObjs.get(ev.id); if (o) { ringFx(o.position.x, o.position.z, 1, 0xffc93c, 0.4); o.userData.lvl = (G.towers.find(x => x.id === ev.id) || {}).level; }
-    } else if (ev.e === 'shot') {
+    } else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
+    else if (ev.e === 'bump') ringFx(ev.x, ev.z, 0.35, KIND_COLOR.plush, 0.25);
+    else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
       const spec = o.userData.t.spec;
@@ -1010,7 +1030,7 @@ function setGhost() {
   if (placing < 0) return;
   const spec = specsUI[placing];
   ghost = makeTowerVisual(spec, true);
-  const ring = rangeRing(S.ROLES[spec.role].kind === 'farm' ? 0.6 : S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
+  const ring = rangeRing(['farm', 'summon'].includes(S.ROLES[spec.role].kind) ? 0.6 : S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
   ghost.visible = false; board.add(ghost);
 }
 
@@ -1031,6 +1051,9 @@ function drawPanel() {
     ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
     <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
     <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${t.spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`
+    : S.ROLES[t.spec.role].kind === 'summon' ? `<div class="ts">${stat('Walker hp', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Walkers', S.SUMMON_N(t.level), nx && S.SUMMON_N(t.level + 1))}${stat('Every', (1 / st.rate).toFixed(1) + 's', nx && (1 / nx.rate).toFixed(1) + 's')}</div>
+    <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
+    <div class="fx">${esc(['Never attacks: sends walkers from your hut', "Walkers can't reach flyers", t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean).join(' · '))}</div>`
     : `<div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>`}
@@ -1051,7 +1074,7 @@ let selRing = null;
 function updateSelRing() {
   if (selRing) { selRing.removeFromParent(); selRing = null; }
   const t = selected && G.towers.find(x => x.id === selected); if (!t) return;
-  selRing = rangeRing(S.ROLES[t.spec.role].kind === 'farm' ? 0.6 : S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
+  selRing = rangeRing(['farm', 'summon'].includes(S.ROLES[t.spec.role].kind) ? 0.6 : S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
 }
 
 $('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });
@@ -1253,6 +1276,20 @@ function frame(now) {
     if (o.userData.tint !== tint) { o.userData.tint = tint; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); } }); }
   }
   for (const [id, o] of enemyObjs) if (!alive.has(id)) { o.removeFromParent(); enemyObjs.delete(id); }
+  // Summoner walkers: come out of the hut and waddle back up the path.
+  const aliveM = new Set();
+  for (const m of G.minions || []) {
+    aliveM.add(m.id);
+    let o = minionObjs.get(m.id);
+    if (!o) { o = makeMinion(m); minionObjs.set(m.id, o); }
+    const path = G.paths[m.lane], d = m.pd + (m.d - m.pd) * alpha;
+    o.visible = d <= path.total;
+    const [x, z, hd] = S.posAt(path, d), ph = time * 11 + m.id;
+    o.position.set(x, Math.abs(Math.sin(ph)) * 0.06, z); o.rotation.y = hd + Math.PI;
+    o.children[0].rotation.z = Math.sin(ph) * 0.15;
+    const f = Math.max(0.35, m.hp / m.max); o.children[0].scale.setScalar(o.userData.s * (0.6 + 0.4 * f));   // shrinks as it gets hurt
+  }
+  for (const [id, o] of minionObjs) if (!aliveM.has(id)) { o.removeFromParent(); minionObjs.delete(id); }
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;

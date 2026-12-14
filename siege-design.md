@@ -130,3 +130,9 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Loadouts: max 2 pets of each class (role). Picker blocks a 3rd; an old loadout with 3 can't start until fixed.
 - Marksman: range 5 -> 8 (biggest in the game, Support is 6), damage 27 -> 25 to pay for it. One maxed tower alone, Hard 10-22, avg 3 maps: 54.8% -> ~57%.
 - Glowworm (healer): heal 4% -> 1% of max hp per 0.5s; on death heals pests within 2 tiles (same lane) by 15%. Hard waves 15-35 with a 10-tower mix: healing as a share of all pest hp went 21-33% -> 12-23%.
+- Horror plushies (Dec 13): 30 new pets, kind 'plush', role Summoner. Never attack: every 1/rate s they send SUMMON_N(level)
+  (1/1/2/2/3) walkers out of the hut, back up the busiest lane. A walker trades health with the first ground pest it touches
+  (pest takes the walker's hp as an onHit, so finishes work; walker loses the pest's hp). Walker hp = dmg 12 (x1.45/level).
+  One maxed tower alone, avg 3 maps: Hard 10-22 54% (Marksman 57, Artillery 46), Hard 25-38 8% (Marksman 10, Artillery 7.5).
+  Walkers are placeholder blobs until their own models exist.
+- Egg odds with plush added: candy/fruit/plush each [4,6,8,10,12]%, artist [10,14,18,22,26]%.

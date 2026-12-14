@@ -114,6 +114,9 @@ export const ROLES = {
   Candy:           { cost: 425, range: 3.2, dmg: 5, rate: 0.85, kind: 'splash', splash: 1, slow: [0.3, 1.2], icon: '🍬' },
   Festive:         { cost: 400, range: 2.8, dmg: 6, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
+  // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
+  // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
+  Summoner:        { cost: 400, range: 1.2, dmg: 12, rate: 0.25, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 35, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
 };
@@ -214,7 +217,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
-    towers: [], soldTowers: [], enemies: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
+    towers: [], soldTowers: [], enemies: [], minions: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
   };
 }
 
@@ -370,6 +373,42 @@ function music(g, t, st, a, range) {
 export const FARM_FINISH = f => f === 'Rainbow' ? 1.3 : f ? 1.1 : 1;
 export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * a.dmg * FARM_FINISH(spec.finish));
 export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats(spec, level).rate * a.rate * 10);
+// Summoners: walkers come out of the hut (the end of the path) and walk back toward the pests. When a walker touches a pest
+// they trade health: the pest takes the walker's health as damage (finishes apply), the walker loses the pest's health.
+// Whoever has health left keeps going. Walkers can't touch flyers. More walkers per wave at levels 2 and 4.
+export const SUMMON_N = level => 1 + Math.floor(level / 2);
+export const MINION_SPEED = 1.3, MINION_REACH = 0.3;
+function summon(g, t, st, a) {
+  if (g.phase !== 'wave') return;
+  if (t.cd > 0) t.cd -= DT * a.rate;
+  if (t.cd > 0) return;
+  // send them down the lane with the most ground pest health; wait if there's nothing to walk into
+  const by = g.paths.map(() => 0);
+  for (const e of g.enemies) if (e.hp > 0 && !e.flying) by[e.lane || 0] += e.hp;
+  let lane = -1; by.forEach((v, i) => { if (v > 0 && (lane < 0 || v > by[lane])) lane = i; });
+  if (lane < 0) return;
+  t.cd = 1 / st.rate;
+  const n = SUMMON_N(t.level), hp = st.dmg * a.dmg, end = g.paths[lane].total;
+  for (let i = 0; i < n; i++) g.minions.push({ id: g.nextId++, t: t.id, p: t.p, lane, d: end + 0.45 * i, pd: end + 0.45 * i, hp, max: hp });
+  g.events.push({ e: 'summon', id: t.id });
+}
+function moveMinions(g) {
+  for (const m of g.minions) {
+    m.pd = m.d; m.d -= MINION_SPEED * DT;
+    if (m.d > g.paths[m.lane].total) continue;   // still coming out of the hut
+    for (const e of g.enemies) {
+      if (m.hp <= 0) break;
+      if (e.hp <= 0 || e.flying || (e.lane || 0) !== m.lane || Math.abs(e.d - m.d) > MINION_REACH) continue;
+      const x = Math.min(m.hp, e.hp), t = g.towers.find(o => o.id === m.t);
+      const [ex, ez] = epos(g, e);
+      if (t) onHit(g, t, towerStats(t.spec, t.level), e, x); else hurt(g, { p: m.p, spec: {} }, e, x, true);
+      m.hp -= x;
+      g.events.push({ e: 'bump', x: ex, z: ez });
+    }
+  }
+  g.minions = g.minions.filter(m => m.hp > 0 && m.d > 0);
+}
+
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; }
@@ -433,6 +472,7 @@ export function step(g) {
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
     if (st.kind === 'farm') { farm(g, t, st, a); continue; }
+    if (st.kind === 'summon') { summon(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
@@ -471,6 +511,8 @@ export function step(g) {
       }
     } else onHit(g, t, st, e, dmg);
   }
+  if (!g.minions) g.minions = [];
+  if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
   if (g.lives <= 0) { g.lives = 0; g.phase = 'lost'; g.events.push({ e: 'lost' }); return; }
   if (g.phase === 'wave' && !g.spawns.length && !g.enemies.length) {
@@ -503,6 +545,7 @@ export function stateHash(g) {
   for (const p of g.players) { mix(Math.round(p.cash * 100)); mix(p.kills); }
   for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
   for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); }
+  for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }
 

@@ -489,6 +489,43 @@ FRUIT = [
 for _file, who, fruit in FRUIT:
     pets.append({"id": f"{slug(who)}-{slug(fruit)}", "kind": "fruit", "base": who, "baseName": who, "animal": fruit,
                  "name": f"{who} {fruit}", "prompt": ""})
+# Horror plushies: horror characters as plush toys (shop Plush egg, or as rare as candy/fruit hybrids in tier eggs). Art made by hand.
+# In Pet Siege they're Summoners: they don't attack, they send walkers out of the hut. (file name the art came in, character)
+PLUSH = [
+ ('alien', 'Alien'),
+ ('bigfoot', 'Bigfoot'),
+ ('bonnie', 'Bonnie'),
+ ('chica', 'Chica'),
+ ('chucky', 'Chucky'),
+ ('chupacabra', 'Chupacabra'),
+ ('cyclops', 'Cyclops'),
+ ('cthulu', 'Cthulhu'),
+ ('devil', 'Devil'),
+ ('el silbon', 'El Silbon'),
+ ('foxy', 'Foxy'),
+ ('frank', 'Frankenstein'),
+ ('freddy', 'Freddy'),
+ ('gargoyle', 'Gargoyle'),
+ ('ghostface', 'Ghostface'),
+ ('goblin', 'Goblin'),
+ ('grim reaper', 'Grim Reaper'),
+ ('headlesshorseman', 'Headless Horseman'),
+ ('it', 'Pennywise'),
+ ('medusa', 'Medusa'),
+ ('minotaur', 'Minotaur'),
+ ('mummy', 'Mummy'),
+ ('plaguedoctor', 'Plague Doctor'),
+ ('scarecrow', 'Scarecrow'),
+ ('siren', 'Siren Head'),
+ ('slenderman', 'Slenderman'),
+ ('troll', 'Troll'),
+ ('vamp', 'Vampire'),
+ ('werewolf', 'Werewolf'),
+ ('zombie', 'Zombie'),
+]
+for _file, who in PLUSH:
+    pets.append({"id": f"{slug(who)}-plush", "kind": "plush", "base": who, "baseName": who, "animal": "Plush",
+                 "name": f"{who} Plush", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -498,9 +535,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
     json.dump(out, f, ensure_ascii=False, indent=1)
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
-ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets)
+ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets); npl = sum(p["kind"] == "plush" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -550,6 +587,8 @@ md += ["", f"## Candy hybrids ({nc})\n", "Art made by hand (\"make a ___ candy i
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "candy"]
 md += ["", f"## Fruit hybrids ({nf})\n", "Art made by hand (video game character x fruit).\n", "| File | Character | Fruit |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "fruit"]
+md += ["", f"## Horror plushies ({npl})\n", "Art made by hand (horror character x plush toy).\n", "| File | Character |", "|---|---|"]
+md += [f"| `{p['id']}.png` | {p['baseName']} |" for p in pets if p["kind"] == "plush"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {ne} event")

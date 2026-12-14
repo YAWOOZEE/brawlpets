@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-259 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 10 limited-time event pets) + 5 eggs.
+289 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -483,3 +483,40 @@ Art made by hand (video game character x fruit).
 | `bendy-black-sapote.png` | Bendy | Black Sapote |
 | `piggy-dragon-fruit.png` | Piggy | Dragon Fruit |
 | `gang-beast-plum.png` | Gang Beast | Plum |
+
+## Horror plushies (30)
+
+Art made by hand (horror character x plush toy).
+
+| File | Character |
+|---|---|
+| `alien-plush.png` | Alien |
+| `bigfoot-plush.png` | Bigfoot |
+| `bonnie-plush.png` | Bonnie |
+| `chica-plush.png` | Chica |
+| `chucky-plush.png` | Chucky |
+| `chupacabra-plush.png` | Chupacabra |
+| `cyclops-plush.png` | Cyclops |
+| `cthulhu-plush.png` | Cthulhu |
+| `devil-plush.png` | Devil |
+| `el-silbon-plush.png` | El Silbon |
+| `foxy-plush.png` | Foxy |
+| `frankenstein-plush.png` | Frankenstein |
+| `freddy-plush.png` | Freddy |
+| `gargoyle-plush.png` | Gargoyle |
+| `ghostface-plush.png` | Ghostface |
+| `goblin-plush.png` | Goblin |
+| `grim-reaper-plush.png` | Grim Reaper |
+| `headless-horseman-plush.png` | Headless Horseman |
+| `pennywise-plush.png` | Pennywise |
+| `medusa-plush.png` | Medusa |
+| `minotaur-plush.png` | Minotaur |
+| `mummy-plush.png` | Mummy |
+| `plague-doctor-plush.png` | Plague Doctor |
+| `scarecrow-plush.png` | Scarecrow |
+| `siren-head-plush.png` | Siren Head |
+| `slenderman-plush.png` | Slenderman |
+| `troll-plush.png` | Troll |
+| `vampire-plush.png` | Vampire |
+| `werewolf-plush.png` | Werewolf |
+| `zombie-plush.png` | Zombie |
