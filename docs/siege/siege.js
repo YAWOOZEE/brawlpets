@@ -474,7 +474,7 @@ function initThree() {
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
   controls = new OrbitControls(camera, cv);
   controls.enableDamping = true; controls.minDistance = 7; controls.maxDistance = 32;
-  controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.15; controls.screenSpacePanning = false;
+  controls.minPolarAngle = 0.25; controls.maxPolarAngle = Math.PI / 2 - 0.01;   // drag all the way down to ground level controls.screenSpacePanning = false;
   hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x3a2a55, 1.4); scene.add(hemiLight);
   const sun = sunLight = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(-8, 16, 10); sun.castShadow = true;
