@@ -204,8 +204,8 @@ def install(pet_id, data, force=False, test=False):
 
 # ---------------------------------------------------------------- which pets
 def owned_ids():
-    """Pets either of you has: daily hatches (docs/state/game.json) plus eggs bought with coins (the shared
-    database's /buys, read only)."""
+    """Pets either of you has: daily hatches (docs/state/game.json), eggs bought with coins and eggs won in
+    Pet Siege (the shared database's /buys and /siege, read only)."""
     g = load_json(os.path.join(ROOT, "docs", "state", "game.json"), {})
     ids = {e["pet"]["id"] for lst in (g.get("eggs") or {}).values() for e in lst if e.get("pet")}
     url = (load_json(os.path.join(ROOT, "docs", "config.json"), {}).get("sync") or {}).get("url", "").rstrip("/")
@@ -221,6 +221,16 @@ def owned_ids():
                         if isinstance(pid, str): ids.add(pid)
         except Exception as e:
             print(f"  (couldn't read shop buys: {e})")
+        try:   # eggs won in Pet Siege: /siege/{player}/{run}/end/eggs/{id}/pet
+            with urllib.request.urlopen(url + "/siege.json", timeout=20) as r:
+                runs = json.load(r) or {}
+            for per in runs.values():
+                for run in (per or {}).values():
+                    for egg in (((run or {}).get("end") or {}).get("eggs") or {}).values():
+                        pid = ((egg or {}).get("pet") or {}).get("id")
+                        if isinstance(pid, str): ids.add(pid)
+        except Exception as e:
+            print(f"  (couldn't read siege rewards: {e})")
     return ids
 
 
