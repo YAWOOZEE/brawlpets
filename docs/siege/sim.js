@@ -118,7 +118,7 @@ export const ROLES = {
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 12, rate: 0.25, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 35, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 52.5, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 

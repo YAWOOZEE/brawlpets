@@ -136,3 +136,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   One maxed tower alone, avg 3 maps: Hard 10-22 54% (Marksman 57, Artillery 46), Hard 25-38 8% (Marksman 10, Artillery 7.5).
   Walkers are placeholder blobs until their own models exist.
 - Egg odds with plush added: candy/fruit/plush each [4,6,8,10,12]%, artist [10,14,18,22,26]%.
+- Kaiju damage 35 -> 52.5 (0.75x the original 70; abilities scale with it).
