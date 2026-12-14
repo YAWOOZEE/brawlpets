@@ -137,7 +137,7 @@ export const FINISHES = {
 export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
   Tiny:    { rate: 1.35, note: '+35% attack speed' },
-  Titanic: { dmg: 1.5, range: 0.3, cost: 1.6, note: '+50% damage, +0.3 range, costs more' },
+  Titanic: { dmg: 1.5, range: 0.3, cost: 1.5, note: '+50% damage, +0.3 range, costs 50% more' },
   Mini:    { rate: 1.7, cost: 0.7, note: 'Cheap and very fast' },
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
