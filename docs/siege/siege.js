@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=47';
+import * as S from './sim.js?v=48';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -461,7 +461,7 @@ function loadModel(id) {
 const texLoader = new THREE.TextureLoader();
 
 let hemiLight, sunLight, renderer, scene, camera, controls, board, raycaster = new THREE.Raycaster(), groundPlane;
-let G = null, speed = 1, paused = false, acc = 0, last = 0;
+let G = null, speed = 1, paused = false, acc = 0, last = 0, early = 0;
 let towerObjs = new Map(), enemyObjs = new Map(), minionObjs = new Map(), fx = [], selected = null, placing = -1, ghost = null, hoverCell = null;
 let BOSSES = [], specsUI = [];
 
@@ -1059,10 +1059,13 @@ function handleEvents() {
     } else if (ev.e === 'leak') {
       flashLives();
     } else if (ev.e === 'wave') {
-      const boss = G.spawns.some(s => s.type === 'boss');
-      toast(`Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetFor(ev.wave)]?.name || 'Pest King'}` : '', boss);
+      const boss = G.spawns.some(s => s.type === 'boss' && (s.w ?? ev.wave) === ev.wave);
+      toast(early ? `Wave ${ev.wave}, sent early` : `Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetFor(ev.wave)]?.name || 'Pest King'}` : early ? `+$${early}` : '', boss);
+      early = 0;
     } else if (ev.e === 'cleared') {
       toast(`Wave ${ev.wave} cleared`, `+$${ev.bonus}`);
+    } else if (ev.e === 'skipped') {
+      early = ev.bonus;   // shown with the next wave's toast
     } else if (ev.e === 'ab') abilityFx(ev);
     else if (ev.e === 'abfail') { if (G.towers.find(t => t.id === ev.id)?.p === ME) toast('No pests in range', 'Wait until pests get closer'); }
     else if (ev.e === 'won' || ev.e === 'lost') showEnd(ev.e);
@@ -1088,6 +1091,10 @@ function drawHud() {
   const sb = $('startwave');
   if (G.phase === 'ready') { sb.hidden = false; sb.textContent = 'Start wave 1'; $('nextin').textContent = 'Place some pets, then start'; }
   else if (G.phase === 'between') { sb.hidden = false; sb.textContent = `Skip to wave ${G.wave + 1}`; $('nextin').textContent = `Next wave in ${Math.ceil(G.betweenT / S.TPS)}s`; }
+  else if (G.phase === 'wave' && G.wave < G.maxWaves) {   // early skip, 30 s of game time into a wave (15 s at 2x)
+    const ok = S.canSkipEarly(G); sb.hidden = !ok; sb.textContent = `Send wave ${G.wave + 1} early`;
+    $('nextin').textContent = ok ? `+$${Math.round((S.TUNE.bonus0 + S.TUNE.bonusW * G.wave) * S.cashMul(G.wave))} now` : `Early skip in ${Math.ceil(S.skipEarlyIn(G) / speed)}s`;
+  }
   else { sb.hidden = true; $('nextin').textContent = ''; }
 }
 
@@ -1164,7 +1171,7 @@ function updateSelRing() {
   selRing = rangeRing(ringR(t.spec, t.level), 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
 }
 
-$('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });
+$('startwave').onclick = () => { if (G.phase === 'ready' || G.phase === 'between' || S.canSkipEarly(G)) cmd({ t: G.phase === 'ready' ? 'start' : 'skip' }); };
 $('speed').onclick = () => { const v = speed === 1 ? 2 : speed === 2 ? 3 : 1; if (NET) cmd({ t: 'speed', v }); else { speed = v; drawHud(); } };
 $('pause').onclick = () => { paused = !paused; drawHud(); };
 $('auto').onclick = () => cmd({ t: 'auto', on: !G.autoSkip });

@@ -238,6 +238,7 @@ export function apply(g, c) {
   const p = g.players.find(x => x.id === c.p);
   if (c.t === 'start' && g.phase === 'ready') { startWave(g); return true; }
   if (c.t === 'skip' && g.phase === 'between') { startWave(g); return true; }
+  if (c.t === 'skip' && canSkipEarly(g)) { skipEarly(g); return true; }
   if (c.t === 'auto') { g.autoSkip = !!c.on; return true; }
   if (!p) return false;
   if (c.t === 'place') {
@@ -275,16 +276,27 @@ export function apply(g, c) {
   return false;
 }
 
-function startWave(g) {
+function startWave(g, keep = []) {
   g.wave++; g.phase = 'wave'; g.waveTick = 0;
-  g.spawns = wavePlan(g.wave, g.rnd);
+  g.spawns = [...keep, ...wavePlan(g.wave, g.rnd).map(x => ({ ...x, w: g.wave }))].sort((a, b) => a.at - b.at);
   g.events.push({ e: 'wave', wave: g.wave });
 }
+// Early skip: SKIP_AFTER seconds of game time into a wave (so 15 s at 2x), you can start the next one on top of it.
+// The skipped wave's clear bonus is paid right away, and pests it hasn't sent yet still come (with their own wave's health).
+export const SKIP_AFTER = 30;
+export const canSkipEarly = g => g.phase === 'wave' && g.waveTick >= SKIP_AFTER * TPS && g.wave < g.maxWaves;
+export const skipEarlyIn = g => Math.max(0, SKIP_AFTER - g.waveTick / TPS);
+function skipEarly(g) {
+  const bonus = Math.round((TUNE.bonus0 + TUNE.bonusW * g.wave) * cashMul(g.wave));
+  for (const p of g.players) p.cash += bonus;
+  g.events.push({ e: 'skipped', wave: g.wave, bonus });
+  startWave(g, g.spawns.map(x => ({ ...x, at: x.at - g.waveTick })));
+}
 
-function spawn(g, type, d = 0, lane = null) {
-  const P = PESTS[type], s = hpScale(g.wave, g.mode) * (P.boss ? 1 + g.wave / 20 : lateMul(g.wave));
+function spawn(g, type, d = 0, lane = null, w = g.wave) {
+  const P = PESTS[type], s = hpScale(w, g.mode) * (P.boss ? 1 + w / 20 : lateMul(w));
   const hp = Math.round(P.hp * s * (g.hpMul || 1) * (g.mapHp || 1));
-  const e = { id: g.nextId++, type, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(g.wave / 12) : 0),
+  const e = { id: g.nextId++, type, w, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(w / 12) : 0),
     lane: lane ?? (g.spawned++ % g.paths.length), hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };
   g.enemies.push(e);
   return e;
@@ -326,7 +338,7 @@ function kill(g, e, t) {
     g.events.push({ e: 'burst', x, z, r: reach, color: 0x7dff6a });
   }
   if (P.child) for (let i = 0; i < P.child[1]; i++) {
-    const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i), e.lane); c.pd = c.d;
+    const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i), e.lane, e.w ?? g.wave); c.pd = c.d;
   }
 }
 
@@ -519,7 +531,7 @@ export function step(g) {
     if (g.betweenT <= 0) startWave(g);
   }
   if (g.phase === 'wave') {
-    while (g.spawns.length && g.spawns[0].at <= g.waveTick) spawn(g, g.spawns.shift().type);
+    while (g.spawns.length && g.spawns[0].at <= g.waveTick) { const x = g.spawns.shift(); spawn(g, x.type, 0, null, x.w); }
     g.waveTick++;
   }
   // Pests move, heal and take poison.
