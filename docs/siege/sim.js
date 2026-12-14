@@ -326,11 +326,17 @@ function kill(g, e, t) {
 
 // Kaiju breath: the attack's damage lands in BEAM_PULSES pulses over the beam's life. Each pulse hits the target (full),
 // pests in the splash around where the beam lands (70%) and pests the beam passes through on the way (50%).
-// The beam follows its target; if the target dies it keeps burning the last spot.
+// The beam follows its target; if the target dies (or leaves range) it swings to the next pest the Kaiju would pick.
+// With nothing left in range it keeps burning the last spot.
 export const BEAM_PULSES = 5, BEAM_W = 0.45, ABILITY_D = 0.5;
-function beamTick(g, t, st) {
+function beamTick(g, t, st, range) {
   const b = t.beam; b.left--;
-  const tg = g.enemies.find(o => o.id === b.to && o.hp > 0);
+  const inR = o => { const [x, z] = epos(g, o); return hyp(x - t.x, z - t.z) <= range; };
+  let tg = g.enemies.find(o => o.id === b.to && o.hp > 0);
+  if (!tg || !inR(tg)) {
+    const c = g.enemies.filter(o => o.hp > 0 && (!o.hidden || b.det) && inR(o)).sort(pickFn(g, t))[0];
+    if (c) { tg = c; b.to = c.id; }
+  }
   if (tg) { [b.x, b.z] = epos(g, tg); t.face = Math.atan2(b.x - t.x, b.z - t.z); }
   const every = Math.max(1, Math.round((ROLES[t.spec.role].beam * TPS) / BEAM_PULSES));
   if (b.left % every === 0) {
@@ -346,6 +352,11 @@ function beamTick(g, t, st) {
   }
   if (b.left <= 0) t.beam = null;
 }
+
+// how a tower picks its target from the pests in range (its First / Last / Strong setting)
+const pickFn = (g, t) => ({
+  first: (a2, b2) => left(g, a2) - left(g, b2), last: (a2, b2) => left(g, b2) - left(g, a2), strong: (a2, b2) => b2.hp - a2.hp || left(g, a2) - left(g, b2),
+}[t.mode] || ((a2, b2) => left(g, a2) - left(g, b2)));
 
 function onHit(g, t, st, e, dmg, walker = false) {
   const f = t.spec.finish;
@@ -514,7 +525,7 @@ export function step(g) {
     if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
-    if (t.beam) beamTick(g, t, st);
+    if (t.beam) beamTick(g, t, st, range);
     if (st.kind === 'farm') { farm(g, t, st, a); continue; }
     if (st.kind === 'summon') { summon(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
@@ -539,10 +550,7 @@ export function step(g) {
       g.events.push({ e: st.kind, id: t.id, r: range });
       continue;
     }
-    const pick = {
-      first: (a2, b2) => left(g, a2) - left(g, b2), last: (a2, b2) => left(g, b2) - left(g, a2), strong: (a2, b2) => b2.hp - a2.hp || left(g, a2) - left(g, b2),
-    }[t.mode] || ((a2, b2) => left(g, a2) - left(g, b2));
-    inRange.sort(pick);
+    inRange.sort(pickFn(g, t));
     const e = inRange[0];
     const [ex, ez] = epos(g, e);
     t.face = Math.atan2(ex - t.x, ez - t.z);

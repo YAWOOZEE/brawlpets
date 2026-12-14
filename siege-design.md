@@ -151,3 +151,5 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Electric chains to 1 pest (was 2). Damage Dealer solo Hard 10-22: Electric 55.8 -> 49.1 (Toxic 50.2, Meteor 48.8).
 - Kaiju attack is now a 0.5 s breath beam (rate 0.4 -> 0.2, same damage per attack in 5 pulses: target 100%, splash 70%, pests along the beam 50%). Solo Hard 10-22: 97.5 -> 78.5. Visual: atomicBeam() in siege.js.
 - Kaiju dmg 52.5 -> 105 to make up for the halved rate (abilities use ABILITY_D = 0.5 of it, so they're unchanged). Solo Hard 10-22: 95.3, 25-38: 40.4.
+- Kaiju beam swings to the next target (tower's First/Last/Strong pick) when its target dies or leaves range. Solo Hard 10-22: 99.5, 25-38: 44.7.
+

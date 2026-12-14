@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=40';
+import * as S from './sim.js?v=41';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -1443,7 +1443,7 @@ function atomicBeam(ev) {
   const spec = o.userData.t.spec, H = sizeHeight(spec, BYID[spec.pet]), k = H / 1.7;
   const end = V(ev.x, 0.35, ev.z);
   const mouth = () => { const f = o.userData.face ?? 0; return V(o.position.x + Math.sin(f) * 0.28 * k, H * 0.8, o.position.z + Math.cos(f) * 0.28 * k); };
-  const target = () => { const p = enemyObjs.get(ev.to)?.position; if (p) end.set(p.x, 0.35, p.z); return end; };
+  const target = () => { const to = G.towers.find(x => x.id === ev.id)?.beam?.to ?? ev.to, p = enemyObjs.get(to)?.position; if (p) end.set(p.x, 0.35, p.z); return end; };
   o.userData.hop = 1;
   const beam = new THREE.Group();
   const core = new THREE.Mesh(cylGeo, glowMat(BEAM_C.core, 1)), body = new THREE.Mesh(cylGeo, glowMat(BEAM_C.body, 0.7));
