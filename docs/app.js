@@ -1128,7 +1128,7 @@ function shopHTML() {
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
         <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? 'equip pets to earn' : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
-    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Kaiju and Christmas eggs always give that kind of pet, with Epic-egg variant odds.</p>`;
+    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Kaiju and Christmas eggs always give that kind of pet, with Mythic-egg variant odds.</p>`;
 }
 const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'fruit' || key === 'plush' || key === 'kaiju' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
 function buyFlow(key) {
