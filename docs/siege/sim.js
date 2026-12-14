@@ -129,7 +129,7 @@ export const FINISHES = {
   Aqua:     { color: 0x3fb8ff, note: 'Sometimes knocks pests back' },
   Cosmic:   { color: 0x9b7bff, note: 'Sees hidden pests, +0.5 range' },
   Shadow:   { color: 0x6a5a8a, note: 'Sees hidden pests' },
-  Electric: { color: 0xffe14a, note: 'Hits chain to 2 more pests' },
+  Electric: { color: 0xffe14a, note: 'Hits chain to 1 more pest (half damage)' },
   Glitch:   { color: 0x3dff9a, note: '15% chance of a triple-damage crit' },
   Meteor:   { color: 0xff7a2a, note: 'Hits burst into fire around the target' },
   Toxic:    { color: 0x8cff3a, note: 'Hits poison pests over time' },
@@ -341,7 +341,7 @@ function onHit(g, t, st, e, dmg, walker = false) {
   }
   if (f === 'Electric') {
     const [x, z] = epos(g, e);
-    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, hyp(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, hyp(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 1);
     for (const [o] of near) { hurt(g, t, o, dmg * (walker ? W_FIN.zap : 0.5), false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
   }
 }
@@ -388,7 +388,7 @@ export const W_NOTE = {
   Aqua: 'Bumps often knock pests far back; walkers lose 20% less health',
   Cosmic: 'Ghost walkers: +10% health and lose 15% less health in bumps',
   Shadow: 'Ghost walkers: lose 15% less health in bumps',
-  Electric: 'Bumps zap 2 more pests (30% damage)',
+  Electric: 'Bumps zap 1 more pest (30% damage)',
   Glitch: '15% of bumps crit: up to triple damage for the same walker health',
 };
 export const W_SIZE = { Huge: '+25% walker health', Tiny: 'Walkers come 35% more often', Titanic: '+50% walker health, costs more', Mini: 'Cheap, and walkers come much more often' };
