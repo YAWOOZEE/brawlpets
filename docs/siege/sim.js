@@ -146,10 +146,10 @@ export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
 export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
 export const SLOT_LIMIT = 3;
 // Cash: pests pay 90% of their listed cash, and clearing wave w pays 75 + 12w (was 100% and 90 + 15w: too much money).
-export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12, lateFrom: 15, lateK: 0.01, late2K: 0.01, lateMin: 0.65 };
-// Late-game cash: from wave 15, kill cash, clear bonuses and farm harvests shrink 1% a wave, and 2% a wave after wave 20,
-// down to 65% (x0.95 at wave 20, x0.85 at 25, x0.75 at 30, x0.65 from 35). Money came in too fast late on.
-export const cashMul = w => Math.max(TUNE.lateMin, 1 - TUNE.lateK * Math.max(0, w - TUNE.lateFrom) - TUNE.late2K * Math.max(0, w - 20));
+export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12, lateFrom: 15, lateK: 0.01, lateMin: 0.75 };
+// Late-game cash: from wave 15, kill cash, clear bonuses and farm harvests shrink 1% a wave, down to 75%
+// (x0.95 at wave 20, x0.85 at 30, x0.75 from 40). Money came in too fast late on.
+export const cashMul = w => Math.max(TUNE.lateMin, 1 - TUNE.lateK * Math.max(0, w - TUNE.lateFrom));
 export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35 * level) / 5) * 5; }
 
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
@@ -207,10 +207,10 @@ export function hpScale(w, mode) { const k = w - 1; return MODES[mode].hp * (1 +
 export let LATE = { from: 10, k: 0.01, p: 1.5 };   // x1.32 at wave 20, x1.9 at 30, x2.6 at 40, x3.5 at 50
 export const setLate = o => { LATE = { ...LATE, ...o }; };   // for balance testing
 export const lateMul = w => 1 + LATE.k * Math.pow(Math.max(0, w - LATE.from), LATE.p);
-// After wave 20 every pest (bosses too) gets +2% health a wave on top, up to +20% at wave 30, then it holds there.
-// With the faster cash taper after 20 (TUNE.late2K), this makes waves 21+ a fight again: on Normal the bot could take
-// ~1.5x tougher pests there solo and 2-2.6x in duos; now its whole-game room is 1.2-1.3x solo, 1.5-1.6x duo.
-export let LATE2 = { from: 20, k: 0.02, span: 10 };
+// After wave 20 every pest (bosses too) gets +3% health a wave on top, up to +30% at wave 30, then it holds there.
+// Waves 21-30 on Normal were a breeze: the bot could take ~1.5x tougher pests there solo and 2-2.6x in duos.
+// With this its whole-game room on Normal is 1.1-1.3x solo, 1.4-1.6x duo (was ~1.8-2.2x duo).
+export let LATE2 = { from: 20, k: 0.03, span: 10 };
 export const setLate2 = o => { LATE2 = { ...LATE2, ...o }; };   // for balance testing
 export const late2Mul = w => 1 + LATE2.k * Math.min(Math.max(0, w - LATE2.from), LATE2.span);
 
