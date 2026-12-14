@@ -674,6 +674,33 @@ function loadPests() {
   return Promise.all(Object.keys(PEST_GLB).map(t => t in pestGlb ? null : new Promise(res => loader.load(`siege/pests/${t}.glb?v=5`,
     g => { pestGlb[t] = { scene: g.scene, clip: g.animations[0] || null }; res(); }, undefined, () => { pestGlb[t] = null; res(); }))));
 }
+// Summoner walkers: docs/siege/walkers/<plush-id>.glb, rigged by Meshy with a walk clip (see engine/walkers.py).
+let walkerIds = null;
+const walkerGlb = {};   // plush id -> { scene, clip } once loaded, null if it has none
+async function loadWalkers(petIds) {
+  if (!walkerIds) walkerIds = new Set(await fetch('siege/walkers/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []));
+  return Promise.all([...new Set(petIds)].filter(id => walkerIds.has(id) && !(id in walkerGlb)).map(id => new Promise(res => loader.load(`siege/walkers/${id}.glb?v=1`,
+    g => { walkerGlb[id] = fitWalker(g.scene, g.animations[0] || null); res(); }, undefined, () => { walkerGlb[id] = null; res(); }))));
+}
+// Measure a walker once, from its skinned vertices (Meshy rigs in centimetres under a 0.01 armature, so the
+// rest-pose box is far off from what's drawn): scale to WALKER_H tall, feet on the ground, centred.
+function fitWalker(scene, clip) {
+  const m = cloneSkinned(scene); m.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(m, true), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = WALKER_H / (size.y || 1);
+  return { scene, clip, k, off: new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k) };
+}
+const WALKER_H = 0.7;   // a level-0 walker's height, in tiles
+function glbWalker(petId) {
+  const src = walkerGlb[petId]; if (!src) return null;
+  const m = cloneSkinned(src.scene);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  m.scale.setScalar(src.k); m.position.copy(src.off);
+  const wrap = new THREE.Group(); wrap.add(m);
+  let mixer = null;
+  if (src.clip) { mixer = new THREE.AnimationMixer(m); const a = mixer.clipAction(src.clip); a.time = Math.random() * src.clip.duration; a.play(); }
+  return { obj: wrap, mixer };
+}
 function glbPest(type) {
   const src = pestGlb[type]; if (!src) return null;
   const m = cloneSkinned(src.scene);
@@ -753,6 +780,8 @@ function makePest(e) {
 function makeMinion(m) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const s = Math.min(2, Math.max(1, Math.sqrt(m.max / S.ROLES.Summoner.dmg)));
+  const pet = G.towers.find(t => t.id === m.t)?.spec.pet, w = pet && glbWalker(pet);
+  if (w) { body.add(w.obj); g.userData.mixer = w.mixer; g.userData.s = s; board.add(g); return g; }
   const mat = new THREE.MeshStandardMaterial({ color: KIND_COLOR.plush, roughness: 0.9 });
   const b = new THREE.Mesh(sphere, mat); b.scale.set(0.13, 0.15, 0.13); b.position.y = 0.15; b.castShadow = true; body.add(b);
   for (const k of [-1, 1]) {
@@ -858,7 +887,7 @@ function startGame({ map, mode, seed, players, run }) {
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
-  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests()])).then(() => { $('loading').hidden = true; });
+  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests(), loadWalkers(all.map(s => s.pet))])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
@@ -1287,8 +1316,9 @@ function frame(now) {
     const path = G.paths[m.lane], d = m.pd + (m.d - m.pd) * alpha;
     o.visible = d <= path.total;
     const [x, z, hd] = S.posAt(path, d), ph = time * 11 + m.id;
-    o.position.set(x, Math.abs(Math.sin(ph)) * 0.06, z); o.rotation.y = hd + Math.PI;
-    o.children[0].rotation.z = Math.sin(ph) * 0.15;
+    o.position.set(x, o.userData.mixer ? 0 : Math.abs(Math.sin(ph)) * 0.06, z); o.rotation.y = hd + Math.PI;
+    if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * 1.3);   // walk clip, a bit quick: they're little
+    else o.children[0].rotation.z = Math.sin(ph) * 0.15;
     const f = Math.max(0.35, m.hp / m.max); o.children[0].scale.setScalar(o.userData.s * (0.6 + 0.4 * f));   // shrinks as it gets hurt
   }
   for (const [id, o] of minionObjs) if (!aliveM.has(id)) { o.removeFromParent(); minionObjs.delete(id); }
