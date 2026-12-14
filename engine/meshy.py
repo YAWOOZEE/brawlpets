@@ -204,8 +204,24 @@ def install(pet_id, data, force=False, test=False):
 
 # ---------------------------------------------------------------- which pets
 def owned_ids():
+    """Pets either of you has: daily hatches (docs/state/game.json) plus eggs bought with coins (the shared
+    database's /buys, read only)."""
     g = load_json(os.path.join(ROOT, "docs", "state", "game.json"), {})
-    return {e["pet"]["id"] for lst in (g.get("eggs") or {}).values() for e in lst if e.get("pet")}
+    ids = {e["pet"]["id"] for lst in (g.get("eggs") or {}).values() for e in lst if e.get("pet")}
+    url = (load_json(os.path.join(ROOT, "docs", "config.json"), {}).get("sync") or {}).get("url", "").rstrip("/")
+    if url:
+        try:
+            with urllib.request.urlopen(url + "/buys.json", timeout=20) as r:
+                buys = json.load(r) or {}
+            for per in buys.values():
+                for b in (per or {}).values():
+                    pets = (b or {}).get("pets") or []   # {player tag: {id, kind, finish...}}: an egg hatches for both of you
+                    for p in (pets.values() if isinstance(pets, dict) else pets.split(",") if isinstance(pets, str) else pets):
+                        pid = p.get("id") if isinstance(p, dict) else p
+                        if isinstance(pid, str): ids.add(pid)
+        except Exception as e:
+            print(f"  (couldn't read shop buys: {e})")
+    return ids
 
 
 def candidates():
