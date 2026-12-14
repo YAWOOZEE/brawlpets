@@ -129,3 +129,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Harder (Dec 13): all modes +20% pest health (Easy 0.91, Normal 1.2, Hard 1.49, Nightmare 2), late-wave growth k 0.0075 -> 0.01.
 - Loadouts: max 2 pets of each class (role). Picker blocks a 3rd; an old loadout with 3 can't start until fixed.
 - Marksman: range 5 -> 8 (biggest in the game, Support is 6), damage 27 -> 25 to pay for it. One maxed tower alone, Hard 10-22, avg 3 maps: 54.8% -> ~57%.
+- Glowworm (healer): heal 4% -> 1% of max hp per 0.5s; on death heals pests within 2 tiles (same lane) by 15%. Hard waves 15-35 with a 10-tower mix: healing as a share of all pest hp went 21-33% -> 12-23%.

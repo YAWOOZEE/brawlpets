@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=29';
+import * as S from './sim.js?v=30';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -940,7 +940,7 @@ function handleEvents() {
     } else if (ev.e === 'farm') {   // a Farm's harvest: a little hop and the cash floating up
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; floatTxt('+$' + ev.n, o.position.x, o.position.z, '#7dff6a');
-    } else if (ev.e === 'burst') ringFx(ev.x, ev.z, 0.9, ev.color, 0.3);
+    } else if (ev.e === 'burst') ringFx(ev.x, ev.z, ev.r || 0.9, ev.color, ev.r ? 0.5 : 0.3);
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
       if (a && b) zapFx(a.position.clone().setY(0.3), b.position.clone().setY(0.3));

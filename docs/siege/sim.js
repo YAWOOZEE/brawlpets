@@ -166,7 +166,7 @@ export const PESTS = {
   skitter:  { name: 'Skitter', hp: 8, speed: 2.1, cash: 3, leak: 1 },
   beetle:   { name: 'Beetle', hp: 26, speed: 0.85, cash: 8, leak: 2, armor: 4, child: ['grub', 1] },
   ghost:    { name: 'Ghostmoth', hp: 16, speed: 1.35, cash: 7, leak: 2, hidden: true },
-  glow:     { name: 'Glowworm', hp: 34, speed: 0.8, cash: 9, leak: 2, heal: 0.04 },
+  glow:     { name: 'Glowworm', hp: 34, speed: 0.8, cash: 9, leak: 2, heal: 0.01, deathHeal: [0.15, 2] },   // heal: share of max hp every 0.5s to pests close by; deathHeal: [share, reach] burst when it dies
   mom:      { name: 'Swarm Mom', hp: 60, speed: 0.75, cash: 10, leak: 4, child: ['skitter', 4] },
   gremlin:  { name: 'Gremlin', hp: 22, speed: 1.45, cash: 7, leak: 2, flying: true },
   boss:     { name: 'Boss', hp: 450, speed: 0.45, cash: 120, leak: 60, armor: 3, boss: true },
@@ -310,6 +310,11 @@ function kill(g, e, t) {
   for (const p of g.players) p.cash += Math.round(P.cash * TUNE.kill);
   if (t) { const p = g.players.find(x => x.id === t.p); if (p) { p.kills++; if (t.spec.finish === 'Rainbow') p.cash += 2; } }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
+  if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
+    const [amt, reach] = P.deathHeal, [x, z] = epos(g, e);
+    for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < reach) o.hp = Math.min(o.max, o.hp + o.max * amt);
+    g.events.push({ e: 'burst', x, z, r: reach, color: 0x7dff6a });
+  }
   if (P.child) for (let i = 0; i < P.child[1]; i++) {
     const c = spawn(g, P.child[0], Math.max(0, e.d - 0.25 * i), e.lane); c.pd = c.d;
   }
