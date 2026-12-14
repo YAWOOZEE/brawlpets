@@ -149,3 +149,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   Glitch crit costs 1/3; Electric chain 30% from walkers. Solo maxed Summoner Hard 10-22: none 53.8, finishes 57-65.
 - Titanic cost x1.6 -> x1.5.
 - Electric chains to 1 pest (was 2). Damage Dealer solo Hard 10-22: Electric 55.8 -> 49.1 (Toxic 50.2, Meteor 48.8).
+- Kaiju attack is now a 0.5 s breath beam (rate 0.4 -> 0.2, same damage per attack in 5 pulses: target 100%, splash 70%, pests along the beam 50%). Solo Hard 10-22: 97.5 -> 78.5. Visual: atomicBeam() in siege.js.

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=38';
+import * as S from './sim.js?v=39';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -72,7 +72,7 @@ const ROLE_DESC = {
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Sticky splash shots that slow down whole groups.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
-  Kaiju: 'Huge splash hits that ignore armor, plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
+  Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
   Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
@@ -970,6 +970,7 @@ function handleEvents() {
     } else if (ev.e === 'boom') shellBoom(ev);
     else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
     else if (ev.e === 'bump') ringFx(ev.x, ev.z, 0.35, KIND_COLOR.plush, 0.25);
+    else if (ev.e === 'beam') atomicBeam(ev);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -1421,6 +1422,76 @@ function lobShell(from, ev, color) {
     if (Math.random() < 0.5) {   // smoke trail
       const sm = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.45, depthWrite: false })); sm.position.copy(m.position); const s = rr(0.06, 0.11);
       gfx(sm, 0.5, g2 => { sm.scale.setScalar(s * (1 + g2 * 2)); sm.material.opacity = 0.4 * (1 - g2); });
+    }
+  });
+}
+// Kaiju attack: an atomic breath beam from the mouth to the target for ev.dur seconds (game time), following the target.
+// Layers: white-hot core, cyan body, deep-blue glow and halo, two spiralling energy strands, sparks racing down the beam,
+// a flaring mouth glow and a burning blue impact with shockwaves. Width ramps in fast and flickers; the tail fades after.
+let helixGeo = null;
+function helix() {
+  if (helixGeo) return helixGeo;
+  const pts = []; for (let i = 0; i <= 160; i++) { const f = i / 160, a = f * Math.PI * 2 * 7; pts.push(V(Math.cos(a), f, Math.sin(a))); }
+  helixGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.11, 6, false);
+  return helixGeo;
+}
+const BEAM_C = { core: 0xe2f9ff, body: 0x3cb8ff, glow: 0x1a66ff, halo: 0x0f2fc8, spark: 0x8fe8ff };
+// a see-through color that tints instead of adding light, so the blue stays blue on bright ground
+const tintMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+function atomicBeam(ev) {
+  const o = towerObjs.get(ev.id); if (!o) return;
+  const spec = o.userData.t.spec, H = sizeHeight(spec, BYID[spec.pet]), k = H / 1.7;
+  const end = V(ev.x, 0.35, ev.z);
+  const mouth = () => { const f = o.userData.face ?? 0; return V(o.position.x + Math.sin(f) * 0.28 * k, H * 0.8, o.position.z + Math.cos(f) * 0.28 * k); };
+  const target = () => { const p = enemyObjs.get(ev.to)?.position; if (p) end.set(p.x, 0.35, p.z); return end; };
+  o.userData.hop = 1;
+  const beam = new THREE.Group();
+  const core = new THREE.Mesh(cylGeo, glowMat(BEAM_C.core, 1)), body = new THREE.Mesh(cylGeo, glowMat(BEAM_C.body, 0.7));
+  const glow = new THREE.Mesh(cylGeo, tintMat(BEAM_C.glow, 0.55)), halo = new THREE.Mesh(cylGeo, tintMat(BEAM_C.halo, 0.22));
+  const spin = new THREE.Group(), s1 = new THREE.Mesh(helix(), glowMat(BEAM_C.spark, 0.9)), s2 = new THREE.Mesh(helix(), tintMat(BEAM_C.glow, 0.8));
+  s2.rotation.y = Math.PI; spin.add(s1, s2);
+  beam.add(halo, glow, body, core, spin);
+  const lip = new THREE.Mesh(sphGeo, glowMat(BEAM_C.core, 0.9)), lipHalo = new THREE.Mesh(sphGeo, tintMat(BEAM_C.glow, 0.45));
+  const hit = new THREE.Mesh(sphGeo, glowMat(BEAM_C.body, 0.8)), hitHalo = new THREE.Mesh(sphGeo, tintMat(BEAM_C.glow, 0.4));
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1, 40), tintMat(BEAM_C.halo, 0.4)); scorch.rotation.x = -Math.PI / 2;
+  const grp = new THREE.Group(); grp.add(beam, lip, lipHalo, hit, hitHalo, scorch);
+  const D = ev.dur, tail = 0.16, T = D + tail;
+  let lastPulse = -1;
+  // charge: blue sparks rise around the Kaiju (its spines lighting up) just before it fires
+  sparks(o.position.x, H * 0.4, o.position.z, BEAM_C.body, 10, 1.6, 0.35, 0.04, 0, 2);
+  flashLight(o.position.x, H * 0.7, o.position.z, BEAM_C.glow, 40, 0.3);
+  shockRing(o.position.x, o.position.z, 0.9 * k, BEAM_C.glow, 0.35);
+  gfx(grp, T, function (f) {
+    const t = f * T, a = mouth(), b = target();
+    o.userData.face = Math.atan2(b.x - o.position.x, b.z - o.position.z);
+    const L = orient(beam, a, b);
+    const grow = Math.min(1, t / 0.06), fade = t < D ? 1 : Math.max(0, 1 - (t - D) / tail), w = grow * fade;
+    const fl = 0.85 + 0.15 * Math.sin(t * 95) + 0.08 * (Math.random() - 0.5);
+    core.scale.set(0.042 * w * fl, L, 0.042 * w * fl);
+    body.scale.set(0.08 * w * fl, L, 0.08 * w * fl);
+    glow.scale.set(0.15 * w * (0.9 + 0.1 * fl), L, 0.15 * w * (0.9 + 0.1 * fl));
+    halo.scale.set(0.27 * w, L, 0.27 * w);
+    spin.position.y = -L / 2; spin.scale.set(0.16 * w, L, 0.16 * w); spin.rotation.y = -t * 26;
+    core.material.opacity = fade; body.material.opacity = 0.6 * fade; glow.material.opacity = 0.55 * fade; halo.material.opacity = (0.18 + 0.06 * fl) * fade;
+    s1.material.opacity = 0.9 * fade; s2.material.opacity = 0.8 * fade;
+    lip.position.copy(a); lip.scale.setScalar(0.16 * k * w * fl); lipHalo.position.copy(a); lipHalo.scale.setScalar(0.34 * k * w);
+    lip.material.opacity = 0.9 * fade; lipHalo.material.opacity = 0.45 * fade;
+    hit.position.copy(b); hit.scale.setScalar(0.18 * w * fl); hitHalo.position.copy(b); hitHalo.scale.setScalar((0.36 + 0.14 * Math.sin(t * 40)) * w);
+    hit.material.opacity = 0.8 * fade; hitHalo.material.opacity = 0.4 * fade;
+    scorch.position.set(b.x, 0.07, b.z); scorch.scale.setScalar((ev.splash || 1.2) * 0.5 * w); scorch.material.opacity = 0.35 * fade;
+    if (t < D) {
+      // energy racing down the beam
+      if (Math.random() < 0.9) {
+        const p = new THREE.Mesh(sphGeo, glowMat(Math.random() < 0.5 ? BEAM_C.core : BEAM_C.spark, 0.95)), s = rr(0.03, 0.06);
+        gfx(p, 0.18, g2 => { const a2 = mouth(), b2 = target(); p.position.copy(a2).lerp(b2, g2); p.position.y += Math.sin(g2 * 20) * 0.04; p.scale.setScalar(s * (1 - g2 * 0.5)); p.material.opacity = 0.95 * (1 - g2 * 0.6); });
+      }
+      // the impact boils: sparks every frame-ish, a shockwave on each damage pulse
+      if (Math.random() < 0.55) sparks(b.x, 0.3, b.z, Math.random() < 0.4 ? BEAM_C.core : BEAM_C.body, 3, 2.6, 0.4, 0.04);
+      const pulse = Math.floor(t / (D / 5));
+      if (pulse !== lastPulse && pulse < 5) { lastPulse = pulse; shockRing(b.x, b.z, (ev.splash || 1.2) * 0.75, BEAM_C.body, 0.3, 0, 0.1, 1.5); flashLight(b.x, 0.4, b.z, BEAM_C.glow, 25, 0.15); }
+      shake = Math.max(shake, 0.05);
+    } else if (!this.done) {   // closing blast where the beam ends
+      this.done = true; shockRing(b.x, b.z, ev.splash || 1.2, BEAM_C.glow, 0.45, 0, 0.12, 2); sparks(b.x, 0.3, b.z, BEAM_C.body, 14, 3.2, 0.5, 0.05);
     }
   });
 }

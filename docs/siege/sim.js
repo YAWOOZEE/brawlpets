@@ -119,7 +119,7 @@ export const ROLES = {
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 52.5, rate: 0.4, kind: 'splash', splash: 1.6, pierce: true, limit: 1, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 52.5, rate: 0.2, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 0.5, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
@@ -324,6 +324,29 @@ function kill(g, e, t) {
   }
 }
 
+// Kaiju breath: the attack's damage lands in BEAM_PULSES pulses over the beam's life. Each pulse hits the target (full),
+// pests in the splash around where the beam lands (70%) and pests the beam passes through on the way (50%).
+// The beam follows its target; if the target dies it keeps burning the last spot.
+export const BEAM_PULSES = 5, BEAM_W = 0.45;
+function beamTick(g, t, st) {
+  const b = t.beam; b.left--;
+  const tg = g.enemies.find(o => o.id === b.to && o.hp > 0);
+  if (tg) { [b.x, b.z] = epos(g, tg); t.face = Math.atan2(b.x - t.x, b.z - t.z); }
+  const every = Math.max(1, Math.round((ROLES[t.spec.role].beam * TPS) / BEAM_PULSES));
+  if (b.left % every === 0) {
+    const L = Math.max(0.01, hyp(b.x - t.x, b.z - t.z)), ux = (b.x - t.x) / L, uz = (b.z - t.z) / L;
+    for (const o of g.enemies) {
+      if (o.hp <= 0 || (o.hidden && !b.det)) continue;
+      const [ox, oz] = epos(g, o);
+      let k = 0;
+      if (hyp(ox - b.x, oz - b.z) <= st.splash) k = o.id === b.to ? 1 : 0.7;
+      else { const s = (ox - t.x) * ux + (oz - t.z) * uz; if (s > 0 && s < L && Math.abs((ox - t.x) * uz - (oz - t.z) * ux) < BEAM_W) k = 0.5; }
+      if (k) onHit(g, t, st, o, b.dmg * k);
+    }
+  }
+  if (b.left <= 0) t.beam = null;
+}
+
 function onHit(g, t, st, e, dmg, walker = false) {
   const f = t.spec.finish;
   let hit = dmg;
@@ -491,6 +514,7 @@ export function step(g) {
     if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
+    if (t.beam) beamTick(g, t, st);
     if (st.kind === 'farm') { farm(g, t, st, a); continue; }
     if (st.kind === 'summon') { summon(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
@@ -528,6 +552,12 @@ export function step(g) {
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
       g.pending.push({ at: g.tick + Math.round(lob * TPS), t: t.id, p: t.p, x: lx, z: lz, r: st.splash, dmg, shell: true });
       g.events.push({ e: 'shot', id: t.id, to: e.id, x: lx, z: lz, lob, splash: st.splash });
+      continue;
+    }
+    if (ROLES[t.spec.role].beam) {   // Kaiju: a breath beam that follows the target for 0.5 s (see beamTick)
+      const B = ROLES[t.spec.role].beam;
+      t.beam = { to: e.id, x: ex, z: ez, left: Math.round(B * TPS), dmg: dmg / BEAM_PULSES, det: !!(st.detect || a.detect) };
+      g.events.push({ e: 'beam', id: t.id, to: e.id, x: ex, z: ez, dur: B, splash: st.splash });
       continue;
     }
     g.events.push({ e: 'shot', id: t.id, to: e.id, x: ex, z: ez, splash: st.splash });
