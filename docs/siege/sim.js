@@ -112,7 +112,9 @@ export const ROLES = {
   Assassin:        { cost: 275, range: 2.4, dmg: 6.5, rate: 2.4, kind: 'single', icon: '🗡️' },
   Support:         { cost: 350, range: 6, dmg: 4, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
   Artist:          { cost: 450, range: 5, dmg: 1.75, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
-  Candy:           { cost: 425, range: 3.2, dmg: 5, rate: 0.85, kind: 'splash', splash: 1, slow: [0.3, 1.2], icon: '🍬' },
+  // Candy lobs a syrup bottle every 4 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
+  // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
+  Candy:           { cost: 425, range: 4.0, dmg: 30, rate: 0.25, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 3.5, slow: 0.45, dps: 0.05 }, icon: '🍬' },
   Festive:         { cost: 400, range: 2.8, dmg: 12, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
@@ -162,7 +164,7 @@ export function towerStats(spec, level = 0) {
     range: (r.range + (sz.range || 0) + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level),
     dmg: r.dmg * (sz.dmg || 1) * up,
     rate: r.rate * (sz.rate || 1) * powi(1.1, level),
-    splash: r.splash || 0, slow: r.slow || null, freeze: r.freeze || 0, aura: r.aura || null,
+    splash: r.splash || 0, slow: r.slow || null, residue: r.residue || null, freeze: r.freeze || 0, aura: r.aura || null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -568,6 +570,13 @@ export function step(g) {
     for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
   }
   if (g.buffs.length) g.buffs = g.buffs.filter(b => b.until > g.tick);
+  if (g.puddles?.length) {   // Candy residue: pests on it are slowed and take damage every tick (ignores armor, like poison)
+    g.puddles = g.puddles.filter(p => p.until > g.tick);
+    for (const p of g.puddles) {
+      const t = g.towers.find(x => x.id === p.t) || { p: p.p, spec: {} };
+      for (const e of pestsNear(g, p.x, p.z, p.r, false)) if (e.hp > 0) { slowE(e, p.f, 0.2); hurt(g, t, e, p.dps * DT, true); }
+    }
+  }
   // Towers attack.
   for (const t of g.towers) {
     const st = towerStats(t.spec, t.level), a = auraFor(g, t);
@@ -699,12 +708,15 @@ function pestsNear(g, x, z, r, flyers = true) {
 // An Artillery shell landing: full damage in the middle, 70% toward the edge. Ground pests only; finishes apply.
 function shellHit(g, t, h) {
   const st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
-  for (const e of pestsNear(g, h.x, h.z, h.r, false)) {
+  for (const e of pestsNear(g, h.x, h.z, h.r, !st.ground)) {   // Artillery shells miss flyers; Candy syrup splashes them
     if (e.hp <= 0) continue;
     const [ex, ez] = epos(g, e);
     onHit(g, t, st, e, hyp(ex - h.x, ez - h.z) <= h.r * 0.45 ? h.dmg : h.dmg * 0.7);
   }
-  g.events.push({ e: 'boom', x: h.x, z: h.z, r: h.r });
+  // Candy: the syrup leaves a residue over the splash that slows and hurts every pest touching it until it dries up
+  const R = st.residue;
+  if (R) (g.puddles ||= []).push({ t: t.id, p: t.p, x: h.x, z: h.z, r: h.r, f: R.slow, dps: h.dmg * R.dps, until: g.tick + Math.round(R.dur * TPS) });   // ground only: flyers float over it
+  g.events.push({ e: 'boom', id: t.id, x: h.x, z: h.z, r: h.r });
 }
 function blast(g, t, x, z, r, dmg, flyers = true) {
   const hit = pestsNear(g, x, z, r, flyers); for (const e of hit) hurt(g, t, e, dmg, true); return hit;

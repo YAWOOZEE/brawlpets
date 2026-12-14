@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=50';
+import * as S from './sim.js?v=51';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -70,7 +70,7 @@ const ROLE_DESC = {
   Assassin: 'Very fast hits at short range. Shreds anything that walks past.',
   Support: 'Boosts the damage and range of pets near it. Barely attacks itself.',
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
-  Candy: 'Sticky splash shots that slow down whole groups.',
+  Candy: 'Lobs a bottle of magic syrup that bursts into a huge splash, leaving a purple residue that slows and hurts every pest walking on it.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -95,7 +95,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests' : '',
+  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -685,6 +685,7 @@ const walkerGlb = {};   // plush id -> { scene, clip } once loaded, null if it h
 const PROJ = {
   'Damage Dealer': ['damage-dealer', 0.45, 'bullet'], Marksman: ['marksman', 0.55, 'bullet'],
   Assassin: ['assassin', 0.45, 'spin'], Controller: ['controller', 0.34, 'tumble'], Artillery: ['artillery', 0.48, 'tumble'],
+  Candy: ['candy', 0.55, 'tumble'],
 };
 const projGlb = {};
 function loadProjectiles(roles) {
@@ -1016,7 +1017,7 @@ function handleEvents() {
       if (selected === ev.id) selected = null;
     } else if (ev.e === 'upgrade') {
       const o = towerObjs.get(ev.id); if (o) { ringFx(o.position.x, o.position.z, 1, 0xffc93c, 0.4); o.userData.lvl = (G.towers.find(x => x.id === ev.id) || {}).level; }
-    } else if (ev.e === 'boom') shellBoom(ev);
+    } else if (ev.e === 'boom') { if (G.towers.find(x => x.id === ev.id)?.spec.role === 'Candy') syrupSplash(ev); else shellBoom(ev); }
     else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
     else if (ev.e === 'bump') ringFx(ev.x, ev.z, 0.35, KIND_COLOR.plush, 0.25);
     else if (ev.e === 'beam') atomicBeam(ev);
@@ -1025,7 +1026,7 @@ function handleEvents() {
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
       const spec = o.userData.t.spec;
       const color = S.FINISHES[spec.finish]?.color ?? (KIND_COLOR[BYID[spec.pet]?.kind] || 0xffffff);
-      if (ev.lob) { lobShell(o.position, ev, color); continue; }   // Artillery: the explosion comes with the 'boom' event when it lands
+      if (ev.lob) { lobShell(o.position, ev, color, spec.role); continue; }   // Artillery / Candy: the burst comes with the 'boom' event when it lands
       const from = new THREE.Vector3(o.position.x, 0.8, o.position.z), to = new THREE.Vector3(ev.x, 0.3, ev.z);
       if (!projectileFx(spec.role, from, to, color)) shotFx(from, to, color);
       if (ev.splash) ringFx(ev.x, ev.z, ev.splash, color, 0.3);
@@ -1136,7 +1137,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
-  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1481,7 +1482,8 @@ function gfx(mesh, dur, upd, delay = 0) {
 }
 // Artillery: a big round shell lobbed high, trailing smoke, landing where the sim says (ev.lob seconds of game time).
 const shellMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.45, metalness: 0.4 });
-function lobShell(from, ev, color) {
+function lobShell(from, ev, color, role = 'Artillery') {
+  if (role === 'Candy') return syrupLob(from, ev);
   const a = V(from.x, 0.9, from.z), b = V(ev.x, 0.15, ev.z), h = 2.4 + a.distanceTo(b) * 0.18;
   const m = new THREE.Group(), pm = projMesh('Artillery'), glow = new THREE.Mesh(sphGeo, glowMat(color, pm ? 0.3 : 0.55));
   const ball = pm ? pm.wrap : new THREE.Mesh(sphGeo, shellMat);
@@ -1566,6 +1568,77 @@ function atomicBeam(ev) {
   });
 }
 // ...and the explosion where it lands: fireball, shockwave across the splash, sparks and a puff of dirt.
+// Candy: a bottle of glowing purple syrup lobbed high and slow, tumbling end over end and dripping syrup on the way;
+// it lands with a glassy crack and a huge sticky splash that lingers as a shimmering puddle while the slow lasts.
+const SYRUP = { deep: 0x5a12c8, body: 0x9b3cff, bright: 0xd07bff, glint: 0xf3d9ff, dark: 0x2a0657 };
+let splatGeo = null;
+function syrupLob(from, ev) {
+  const a = V(from.x, 1.0, from.z), b = V(ev.x, 0.2, ev.z), h = 3.2 + a.distanceTo(b) * 0.22;
+  const m = new THREE.Group(), pm = projMesh('Candy'), aura = new THREE.Mesh(sphGeo, glowMat(SYRUP.body, 0.35));
+  const bottle = pm ? pm.wrap : new THREE.Mesh(sphGeo, tintMat(SYRUP.body, 0.9));
+  if (!pm) bottle.scale.setScalar(0.16); aura.scale.setScalar(0.3); m.add(aura, bottle);
+  const spinAxis = V(rr(-0.3, 0.3), 0, 1).normalize();
+  gfx(m, ev.lob, f => {
+    m.position.copy(a).lerp(b, f); m.position.y += Math.sin(f * Math.PI) * h;
+    bottle.rotateOnAxis(spinAxis, 0.14);   // slow end-over-end tumble
+    aura.material.opacity = 0.25 + 0.15 * Math.sin(f * 24); aura.scale.setScalar(0.28 + 0.05 * Math.sin(f * 18));
+    if (Math.random() < 0.55) {   // syrup drips that fall and fade
+      const d = new THREE.Mesh(sphGeo, tintMat(Math.random() < 0.5 ? SYRUP.body : SYRUP.deep, 0.85)), s = rr(0.035, 0.06);
+      d.position.copy(m.position); d.scale.set(s, s * 1.5, s); let vy = 0, last = 0;
+      gfx(d, 0.55, function (g2) { const dt = (g2 - last) * this.dur; last = g2; vy -= 7 * dt; d.position.y = Math.max(0.05, d.position.y + vy * dt); d.material.opacity = 0.85 * (1 - g2); });
+    }
+    if (Math.random() < 0.35) {   // magic sparkles shed from the glass
+      const sp = new THREE.Mesh(sphGeo, glowMat(SYRUP.glint, 0.9)), s = rr(0.02, 0.04);
+      sp.position.copy(m.position).add(V(rr(-0.12, 0.12), rr(-0.12, 0.12), rr(-0.12, 0.12)));
+      gfx(sp, 0.45, g2 => { sp.scale.setScalar(s * (1 - g2)); sp.position.y += 0.006; sp.material.opacity = 0.9 * (1 - g2); });
+    }
+  });
+}
+function syrupSplash(ev) {
+  const { x, z, r } = ev, slow = S.ROLES.Candy.residue.dur;   // the puddle is the residue: it lasts exactly as long
+  splatGeo ||= new THREE.CircleGeometry(1, 28);
+  flashLight(x, 0.5, z, SYRUP.body, 14, 0.22);
+  // glass shards
+  for (let i = 0; i < 10; i++) {
+    const sh = new THREE.Mesh(boxGeo, glowMat(SYRUP.glint, 0.95)), v = V(rr(-1, 1), rr(0.6, 1.4), rr(-1, 1)).normalize().multiplyScalar(rr(2.2, 3.6));
+    sh.scale.set(rr(0.02, 0.04), rr(0.05, 0.09), 0.01); sh.position.set(x, 0.3, z); const spin = V(rr(-12, 12), rr(-12, 12), rr(-12, 12)); let last = 0;
+    gfx(sh, rr(0.45, 0.7), function (f) { const dt = (f - last) * this.dur; last = f; v.y -= 9 * dt; sh.position.addScaledVector(v, dt); if (sh.position.y < 0.04) { sh.position.y = 0.04; v.multiplyScalar(0.4); } sh.rotation.x += spin.x * dt; sh.rotation.y += spin.y * dt; sh.material.opacity = 0.95 * (1 - f); });
+  }
+  // the burst: a syrup dome that blooms out and slumps flat
+  const dome = new THREE.Mesh(sphGeo, tintMat(SYRUP.deep, 0.7)), domeGlow = new THREE.Mesh(sphGeo, glowMat(SYRUP.body, 0.22));
+  dome.position.set(x, 0.05, z); domeGlow.position.set(x, 0.05, z);
+  gfx(dome, 0.55, f => { const k = ease.out(f); dome.scale.set(0.2 + r * 0.75 * k, (0.2 + 0.9 * Math.sin(Math.min(1, f * 1.6) * Math.PI)) * 0.55, 0.2 + r * 0.75 * k); dome.material.opacity = 0.7 * (1 - f * f); });
+  gfx(domeGlow, 0.4, f => { domeGlow.scale.setScalar(0.3 + r * 0.5 * ease.out(f)); domeGlow.material.opacity = 0.22 * (1 - f); });
+  // syrup globs flung out in arcs, each leaving a splat where it lands
+  for (let i = 0; i < 26; i++) {
+    const ang = rr(0, Math.PI * 2), dist = r * rr(0.35, 1.0), peak = rr(0.4, 1.1), s = rr(0.06, 0.13);
+    const blob = new THREE.Mesh(sphGeo, tintMat(i % 3 ? SYRUP.body : SYRUP.deep, 0.9));
+    const ex = x + Math.cos(ang) * dist, ez = z + Math.sin(ang) * dist, dur = rr(0.35, 0.6);
+    gfx(blob, dur, f => { blob.position.set(x + (ex - x) * f, 0.15 + Math.sin(f * Math.PI) * peak, z + (ez - z) * f); blob.scale.set(s, s * (1 + 0.6 * Math.sin(f * Math.PI)), s); if (f >= 1) blob.visible = false; });
+    const sp = new THREE.Mesh(splatGeo, tintMat(SYRUP.deep, 0.7)); sp.rotation.x = -Math.PI / 2; sp.position.set(ex, 0.07 + i * 0.0004, ez); const ss = s * rr(1.6, 2.6);
+    gfx(sp, slow, f => { sp.scale.setScalar(ss * Math.min(1, f * 12)); sp.material.opacity = 0.7 * (f < 0.75 ? 1 : (1 - f) / 0.25); }, dur);
+  }
+  // the puddle: overlapping syrup pools across the whole splash, shimmering while the slow lasts
+  const pool = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const p = new THREE.Mesh(splatGeo, tintMat(i ? SYRUP.deep : SYRUP.dark, i ? 0.4 : 0.35)), ang = rr(0, Math.PI * 2), d = i ? r * rr(0.15, 0.45) : 0;
+    p.rotation.x = -Math.PI / 2; p.position.set(Math.cos(ang) * d, 0.055 + i * 0.002, Math.sin(ang) * d); p.userData.s = i ? r * rr(0.45, 0.65) : r * 0.9; pool.add(p);
+  }
+  const sheen = new THREE.Mesh(splatGeo, glowMat(SYRUP.body, 0.25)); sheen.rotation.x = -Math.PI / 2; sheen.position.y = 0.07; pool.add(sheen);
+  pool.position.set(x, 0, z);
+  gfx(pool, slow, f => {
+    const grow = ease.out(Math.min(1, f * 5)), fade = f < 0.7 ? 1 : (1 - f) / 0.3;
+    pool.children.forEach((p, i) => { if (p === sheen) return; p.scale.setScalar(p.userData.s * grow); p.material.opacity = (i ? 0.4 : 0.35) * fade; });
+    sheen.scale.setScalar(r * 0.8 * grow * (0.9 + 0.1 * Math.sin(f * 20))); sheen.material.opacity = (0.18 + 0.1 * Math.sin(f * 14)) * fade;
+    if (Math.random() < 0.4 * fade) {   // mystic bubbles and motes rising off the puddle
+      const ang = rr(0, Math.PI * 2), d = rr(0, r * 0.85), b = new THREE.Mesh(sphGeo, glowMat(Math.random() < 0.5 ? SYRUP.bright : SYRUP.glint, 0.8)), s = rr(0.025, 0.05);
+      b.position.set(x + Math.cos(ang) * d, 0.08, z + Math.sin(ang) * d);
+      gfx(b, rr(0.6, 1), g2 => { b.position.y = 0.08 + g2 * 0.6; b.scale.setScalar(s * (1 - g2 * 0.5)); b.material.opacity = 0.8 * (1 - g2); });
+    }
+  });
+  shockRing(x, z, r, SYRUP.body, 0.45); shockRing(x, z, r * 0.7, SYRUP.deep, 0.55, 0.06);
+  sparks(x, 0.3, z, SYRUP.glint, 14, 3.2, 0.6, 0.04);
+}
 function shellBoom(ev) {
   const { x, z, r } = ev;
   flashLight(x, 0.4, z, 0xffa040, 30, 0.25);
