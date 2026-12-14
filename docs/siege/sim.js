@@ -212,6 +212,9 @@ export const lateMul = w => 1 + LATE.k * Math.pow(Math.max(0, w - LATE.from), LA
 // Duo games: both players get full starting cash and every kill pays both, so the team has
 // twice the money. Pests get extra health to match (tuned with bot runs, see siege-design.md).
 export const DUO_HP = 2;
+// Solo games: pests have 0.4x of duo health (was 0.5x). Bot runs showed a duo could take ~1.9x tougher pests than a solo player
+// (two loadouts, two Kaiju, more boosts and coverage), and solo felt harder in play.
+export const SOLO_HP = 0.8;
 
 // players: [{ id, name, loadout: [spec x5] }]
 export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
@@ -221,7 +224,7 @@ export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bo
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
     players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
-    towers: [], soldTowers: [], enemies: [], minions: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : 1,
+    towers: [], soldTowers: [], enemies: [], minions: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : SOLO_HP,
   };
 }
 
