@@ -105,7 +105,7 @@ export function posAt(path, d) {
 export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
   Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
-  Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.5, kind: 'single', detect: true, pierce: true, icon: '🔭' },
+  Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.425, kind: 'single', detect: true, pierce: true, icon: '🔭' },
   Artillery:       { cost: 400, range: 4.6, dmg: 9, rate: 0.6, kind: 'splash', splash: 1.3, ground: true, icon: '💣' },
   Controller:      { cost: 325, range: 3.4, dmg: 7, rate: 1, kind: 'single', slow: [0.4, 1.4], icon: '🌀' },
   Assassin:        { cost: 275, range: 2.4, dmg: 6.5, rate: 2.4, kind: 'single', icon: '🗡️' },

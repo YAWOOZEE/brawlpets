@@ -137,3 +137,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
   Walkers are placeholder blobs until their own models exist.
 - Egg odds with plush added: candy/fruit/plush each [4,6,8,10,12]%, artist [10,14,18,22,26]%.
 - Kaiju damage 35 -> 52.5 (0.75x the original 70; abilities scale with it).
+- Marksman attack speed 0.5 -> 0.425 hits/s (0.85x).
