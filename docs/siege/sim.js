@@ -119,7 +119,7 @@ export const ROLES = {
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.177, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 0.5, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
@@ -328,7 +328,7 @@ function kill(g, e, t) {
 // pests in the splash around where the beam lands (70%) and pests the beam passes through on the way (50%).
 // The beam follows its target; if the target dies (or leaves range) it swings to the next pest the Kaiju would pick.
 // With nothing left in range it keeps burning the last spot.
-export const BEAM_PULSES = 5, BEAM_W = 0.45, ABILITY_D = 0.5;
+export const BEAM_PULSES = 10, BEAM_W = 0.45, ABILITY_D = 0.5;
 function beamTick(g, t, st, range) {
   const b = t.beam; b.left--;
   const inR = o => { const [x, z] = epos(g, o); return hyp(x - t.x, z - t.z) <= range; };
@@ -562,7 +562,7 @@ export function step(g) {
       g.events.push({ e: 'shot', id: t.id, to: e.id, x: lx, z: lz, lob, splash: st.splash });
       continue;
     }
-    if (ROLES[t.spec.role].beam) {   // Kaiju: a breath beam that follows the target for 0.5 s (see beamTick)
+    if (ROLES[t.spec.role].beam) {   // Kaiju: a breath beam that follows the target for 1 s (see beamTick)
       const B = ROLES[t.spec.role].beam;
       t.beam = { to: e.id, x: ex, z: ez, left: Math.round(B * TPS), dmg: dmg / BEAM_PULSES, det: !!(st.detect || a.detect) };
       g.events.push({ e: 'beam', id: t.id, to: e.id, x: ex, z: ez, dur: B, splash: st.splash });

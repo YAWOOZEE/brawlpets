@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=42';
+import * as S from './sim.js?v=43';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -1487,8 +1487,8 @@ function atomicBeam(ev) {
       }
       // the impact boils: sparks every frame-ish, a shockwave on each damage pulse
       if (Math.random() < 0.55) sparks(b.x, 0.3, b.z, Math.random() < 0.4 ? BEAM_C.core : BEAM_C.body, 3, 2.6, 0.4, 0.04);
-      const pulse = Math.floor(t / (D / 5));
-      if (pulse !== lastPulse && pulse < 5) { lastPulse = pulse; shockRing(b.x, b.z, (ev.splash || 1.2) * 0.75, BEAM_C.body, 0.3, 0, 0.1, 1.5); flashLight(b.x, 0.4, b.z, BEAM_C.glow, 25, 0.15); }
+      const pulse = Math.floor(t / (D / S.BEAM_PULSES));
+      if (pulse !== lastPulse && pulse < S.BEAM_PULSES) { lastPulse = pulse; shockRing(b.x, b.z, (ev.splash || 1.2) * 0.75, BEAM_C.body, 0.3, 0, 0.1, 1.5); flashLight(b.x, 0.4, b.z, BEAM_C.glow, 25, 0.15); }
       shake = Math.max(shake, 0.05);
     } else if (!this.done) {   // closing blast where the beam ends
       this.done = true; shockRing(b.x, b.z, ev.splash || 1.2, BEAM_C.glow, 0.45, 0, 0.12, 2); sparks(b.x, 0.3, b.z, BEAM_C.body, 14, 3.2, 0.5, 0.05);
