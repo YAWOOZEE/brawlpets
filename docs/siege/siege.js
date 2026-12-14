@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=35';
+import * as S from './sim.js?v=36';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -83,9 +83,11 @@ function loadModelViewer() {
   return mvLoading;
 }
 // Farms: what one makes each wave, and what finishes and sizes do for it (they don't attack, so the usual notes don't apply)
-const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Cheap: lots of smaller drops' };
+const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Cheap: lots more drops' };
 // Summoners: how many walkers, how often, and how much health each has (= the damage it can deal)
-const summonLine = (spec, lv) => { const st = S.towerStats(spec, lv); return `${S.SUMMON_N(lv)} × ${fmt(st.dmg)} hp every ${(1 / st.rate).toFixed(1)}s`; };
+const finNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_NOTE[spec.finish]) || S.FINISHES[spec.finish].note;
+const sizeNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_SIZE[spec.size]) || S.SIZES[spec.size].note;
+const summonLine = (spec, lv) => { const st = S.towerStats(spec, lv); return `${S.SUMMON_N(lv)} × ${fmt(S.walkerHp(spec, lv))} hp every ${(1 / st.rate).toFixed(1)}s`; };
 const farmLine = (spec, lv) => { const c = S.farmCash(spec, lv), n = S.farmDrops(spec, lv); return `$${c} × ${n} = $${c * n}`; };
 const farmVar = spec => [spec.finish && `<li><b>${spec.finish}</b> ${spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash</li>`, spec.size && `<li><b>${spec.size}</b> ${FARM_SIZE[spec.size]}</li>`].filter(Boolean).join('');
 function effectsList(spec, st) {
@@ -338,7 +340,7 @@ function showInfo(key) {
   let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
   const fx = effectsList(spec, st);
-  const vari = R.kind === 'farm' ? farmVar(spec) : [spec.finish && `<li><b>${spec.finish}</b> ${esc(S.FINISHES[spec.finish].note)}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(S.SIZES[spec.size].note)}</li>`].filter(Boolean).join('');
+  const vari = R.kind === 'farm' ? farmVar(spec) : [spec.finish && `<li><b>${spec.finish}</b> ${esc(finNote(spec))}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(sizeNote(spec))}</li>`].filter(Boolean).join('');
   const hasModel = MODELS.has(id), over = pickOver(key);
   $('pk-info').innerHTML = `<div class="pi">
     <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
@@ -1082,9 +1084,9 @@ function drawPanel() {
     ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
     <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
     <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${t.spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`
-    : S.ROLES[t.spec.role].kind === 'summon' ? `<div class="ts">${stat('Walker hp', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Walkers', S.SUMMON_N(t.level), nx && S.SUMMON_N(t.level + 1))}${stat('Every', (1 / st.rate).toFixed(1) + 's', nx && (1 / nx.rate).toFixed(1) + 's')}</div>
+    : S.ROLES[t.spec.role].kind === 'summon' ? `<div class="ts">${stat('Walker hp', fmt(S.walkerHp(t.spec, t.level)), nx && fmt(S.walkerHp(t.spec, t.level + 1)))}${stat('Walkers', S.SUMMON_N(t.level), nx && S.SUMMON_N(t.level + 1))}${stat('Every', (1 / st.rate).toFixed(1) + 's', nx && (1 / nx.rate).toFixed(1) + 's')}</div>
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
-    <div class="fx">${esc(['Never attacks: sends walkers from your hut', "Walkers can't reach flyers", t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean).join(' · '))}</div>`
+    <div class="fx">${esc(['Never attacks: sends walkers from your hut', "Walkers can't reach flyers", t.spec.finish ? `${t.spec.finish}: ${finNote(t.spec)}` : '', t.spec.size ? `${t.spec.size}: ${sizeNote(t.spec)}` : ''].filter(Boolean).join(' · '))}</div>`
     : `<div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>`}

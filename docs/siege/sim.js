@@ -138,7 +138,7 @@ export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
   Tiny:    { rate: 1.35, note: '+35% attack speed' },
   Titanic: { dmg: 1.5, range: 0.3, cost: 1.6, note: '+50% damage, +0.3 range, costs more' },
-  Mini:    { rate: 1.7, dmg: 0.7, cost: 0.7, note: 'Cheap and very fast, weaker hits' },
+  Mini:    { rate: 1.7, cost: 0.7, note: 'Cheap and very fast' },
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;
@@ -324,16 +324,16 @@ function kill(g, e, t) {
   }
 }
 
-function onHit(g, t, st, e, dmg) {
+function onHit(g, t, st, e, dmg, walker = false) {
   const f = t.spec.finish;
   let hit = dmg;
-  if (f === 'Glitch' && g.rnd() < 0.15) { hit *= 3; g.events.push({ e: 'crit', id: e.id }); }
+  if (f === 'Glitch' && !walker && g.rnd() < 0.15) { hit *= 3; g.events.push({ e: 'crit', id: e.id }); }
   hurt(g, t, e, hit, st.pierce);
   // Frost: a little slow on every hit; on pets that already slow (Controller, Candy) it makes their slow stronger and longer.
   const sl = st.slow ? (f === 'Frost' ? [st.slow[0] + 0.1, st.slow[1] + 0.4] : st.slow) : f === 'Frost' ? [0.25, 0.8] : null;
   if (sl) { e.slowF = Math.max(e.slowF, sl[0]); e.slowT = Math.max(e.slowT, sl[1]); }
   if (f === 'Toxic') { e.poison = Math.max(e.poison, dmg * 0.3); e.poisonT = 3; e.poisonBy = t.id; }
-  if (f === 'Aqua' && g.rnd() < 0.2 && !PESTS[e.type].boss) e.d = Math.max(0, e.d - 0.45);
+  if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
     for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
@@ -342,7 +342,7 @@ function onHit(g, t, st, e, dmg) {
   if (f === 'Electric') {
     const [x, z] = epos(g, e);
     const near = g.enemies.filter(o => o !== e && o.hp > 0 && (!o.hidden || st.detect)).map(o => [o, hyp(...sub(epos(g, o), x, z))]).filter(a => a[1] < 1.6).sort((a, b) => a[1] - b[1]).slice(0, 2);
-    for (const [o] of near) { hurt(g, t, o, dmg * 0.5, false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
+    for (const [o] of near) { hurt(g, t, o, dmg * (walker ? W_FIN.zap : 0.5), false); g.events.push({ e: 'zap', from: e.id, to: o.id }); }
   }
 }
 // Artists play nonstop: every pest in range takes damage every tick (70% of it), and once per beat
@@ -379,6 +379,21 @@ export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats
 // Whoever has health left keeps going. Walkers can't touch flyers. More walkers per wave at levels 2 and 4.
 export const SUMMON_N = level => 1 + Math.floor(level / 2);
 export const MINION_SPEED = 1.3, MINION_REACH = 0.3;
+// Finishes on walkers (most finishes act after the health trade, so some get walker-only versions):
+// ghost = Shadow/Cosmic walkers lose only this share of the health they deal; cosmicHp = Cosmic walker health bonus;
+// glitch = a crit costs this share; frost = [freeze s, share]; aqua = [knockback chance, distance, share]; zap = Electric chain share.
+export const W_FIN = { ghost: 0.85, cosmicHp: 1.1, glitch: 1 / 3, frost: [0.8, 0.8], aqua: [0.5, 0.9, 0.8], zap: 0.3 };
+export const W_NOTE = {
+  Frost: 'Bumped pests freeze for a moment; walkers lose 20% less health',
+  Aqua: 'Bumps often knock pests far back; walkers lose 20% less health',
+  Cosmic: 'Ghost walkers: +10% health and lose 15% less health in bumps',
+  Shadow: 'Ghost walkers: lose 15% less health in bumps',
+  Electric: 'Bumps zap 2 more pests (30% damage)',
+  Glitch: '15% of bumps crit: up to triple damage for the same walker health',
+};
+export const W_SIZE = { Huge: '+25% walker health', Tiny: 'Walkers come 35% more often', Titanic: '+50% walker health, costs more', Mini: 'Cheap, and walkers come much more often' };
+export const walkerHp = (spec, level) => towerStats(spec, level).dmg * (spec.finish === 'Cosmic' ? W_FIN.cosmicHp : 1);
+const walkerCost = (g, f) => f === 'Shadow' || f === 'Cosmic' ? W_FIN.ghost : f === 'Frost' ? W_FIN.frost[1] : f === 'Aqua' ? W_FIN.aqua[2] : f === 'Glitch' && g.rnd() < 0.15 ? W_FIN.glitch : 1;
 function summon(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.cd > 0) t.cd -= DT * a.rate;
@@ -389,7 +404,7 @@ function summon(g, t, st, a) {
   let lane = -1; by.forEach((v, i) => { if (v > 0 && (lane < 0 || v > by[lane])) lane = i; });
   if (lane < 0) return;
   t.cd = 1 / st.rate;
-  const n = SUMMON_N(t.level), hp = st.dmg * a.dmg, end = g.paths[lane].total;
+  const n = SUMMON_N(t.level), hp = walkerHp(t.spec, t.level) * a.dmg, end = g.paths[lane].total;
   for (let i = 0; i < n; i++) g.minions.push({ id: g.nextId++, t: t.id, p: t.p, lane, d: end + 0.45 * i, pd: end + 0.45 * i, hp, max: hp });
   g.events.push({ e: 'summon', id: t.id });
 }
@@ -400,10 +415,14 @@ function moveMinions(g) {
     for (const e of g.enemies) {
       if (m.hp <= 0) break;
       if (e.hp <= 0 || e.flying || (e.lane || 0) !== m.lane || Math.abs(e.d - m.d) > MINION_REACH) continue;
-      const x = Math.min(m.hp, e.hp), t = g.towers.find(o => o.id === m.t);
-      const [ex, ez] = epos(g, e);
-      if (t) onHit(g, t, towerStats(t.spec, t.level), e, x); else hurt(g, { p: m.p, spec: {} }, e, x, true);
-      m.hp -= x;
+      const t = g.towers.find(o => o.id === m.t), f = t?.spec.finish, c = t ? walkerCost(g, f) : 1;
+      const x = Math.min(m.hp / c, e.hp), [ex, ez] = epos(g, e);
+      if (t) {
+        if (c < 1 && f === 'Glitch') g.events.push({ e: 'crit', id: e.id });
+        onHit(g, t, towerStats(t.spec, t.level), e, x, true);
+        if (f === 'Frost' && e.hp > 0 && !PESTS[e.type].boss) e.frozeT = Math.max(e.frozeT, W_FIN.frost[0]);
+      } else hurt(g, { p: m.p, spec: {} }, e, x, true);
+      m.hp -= x * c;
       g.events.push({ e: 'bump', x: ex, z: ez });
     }
   }

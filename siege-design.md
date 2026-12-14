@@ -143,3 +143,7 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Class swaps by hand: Wendy Marksman, Ziggy Artillery, Starr Nova Assassin, Meeple Marksman, Bolt Tank, Sirius Artillery, Cosmo Controller, Damian Tank, Finx Marksman.
 - Walkers have models (Dec 14): walker-art/<plush-id>.png (T-pose) -> engine/walkers.py -> Meshy image-to-3D (12k tris) + Rigging (walk clip included) -> docs/siege/walkers/<plush-id>.glb. ~35 credits each. The game sizes them from their skinned vertices (Meshy rigs in cm under a 0.01 armature, so the rest-pose box is wrong), WALKER_H 0.7 tiles, scaled up with level like the blobs.
 - Summoner walkers: 12 hp every 4 s -> 36 hp every 12 s (fewer, tougher; same strength: 54% alone on Hard 10-22 either way).
+- Mini size: no more weaker hits (rate x1.7, cost x0.7, no downside).
+- Summoner finishes reworked (most finishes landed after the walker/pest health trade so did nothing): W_FIN in sim.js.
+  Shadow/Cosmic ghost walkers lose 85% health per bump (Cosmic +10% hp); Frost freezes 0.8 s + walkers lose 80%; Aqua 50% knockback 0.9 + 80%;
+  Glitch crit costs 1/3; Electric chain 30% from walkers. Solo maxed Summoner Hard 10-22: none 53.8, finishes 57-65.
