@@ -153,3 +153,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Kaiju dmg 52.5 -> 105 to make up for the halved rate (abilities use ABILITY_D = 0.5 of it, so they're unchanged). Solo Hard 10-22: 95.3, 25-38: 40.4.
 - Kaiju beam swings to the next target (tower's First/Last/Strong pick) when its target dies or leaves range. Solo Hard 10-22: 99.5, 25-38: 44.7.
 
+- Kaiju rate 0.2 -> 0.177 so the beam matches pre-beam strength (solo Hard 10-22: 97.8 vs 97.5; 25-38: 40.2 vs 40.0).
