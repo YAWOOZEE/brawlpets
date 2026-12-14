@@ -146,7 +146,10 @@ export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
 export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
 export const SLOT_LIMIT = 3;
 // Cash: pests pay 90% of their listed cash, and clearing wave w pays 75 + 12w (was 100% and 90 + 15w: too much money).
-export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12 };
+export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12, lateFrom: 15, lateK: 0.01, lateMin: 0.75 };
+// Late-game cash: from wave 15, kill cash, clear bonuses and farm harvests shrink 1% a wave, down to 75%
+// (x0.95 at wave 20, x0.85 at 30, x0.75 from 40). Money came in too fast late on.
+export const cashMul = w => Math.max(TUNE.lateMin, 1 - TUNE.lateK * Math.max(0, w - TUNE.lateFrom));
 export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35 * level) / 5) * 5; }
 
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
@@ -311,7 +314,7 @@ function hurt(g, t, e, dmg, pierce) {
 function kill(g, e, t) {
   const P = PESTS[e.type];
   // Kill cash is shared by every player, so co-op never fights over last hits.
-  for (const p of g.players) p.cash += Math.round(P.cash * TUNE.kill);
+  for (const p of g.players) p.cash += Math.round(P.cash * TUNE.kill * cashMul(g.wave));
   if (t) { const p = g.players.find(x => x.id === t.p); if (p) { p.kills++; if (t.spec.finish === 'Rainbow') p.cash += 2; } }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
   if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
@@ -404,10 +407,21 @@ function music(g, t, st, a, range) {
 }
 // Farms make a set harvest each wave: rate x 10 drops (5 at base), one every 1/rate seconds once the wave starts, each worth
 // `dmg` cash. Upgrades and size (Huge/Titanic more cash, Tiny/Mini more drops) and Support (+damage) / Artist (+speed)
-// boosts all count; any finish adds 10% (Rainbow 30%). Long waves don't pay more, so farms can't snowball.
-export const FARM_FINISH = f => f === 'Rainbow' ? 1.3 : f ? 1.1 : 1;
+// boosts all count. Long waves don't pay more, so farms can't snowball.
+// Finishes on farms: Rainbow +20% cash; Glitch: 15% of drops pay double; Cosmic: 1 more drop a wave. The rest add 10% cash,
+// and each drop also pings the nearest pest in the farm's range (the drop's cash as damage) with the finish's effect:
+// Frost slows, Aqua may knock back, Electric chains, Meteor bursts into fire, Toxic poisons, Shadow makes it take +50% damage.
+export const FARM_FIN = { rainbow: 1.2, glitch: [0.15, 2], other: 1.1, shadowVuln: 2 };
+export const FARM_PING = new Set(['Frost', 'Aqua', 'Electric', 'Meteor', 'Toxic', 'Shadow']);
+export const FARM_NOTE = {
+  Rainbow: '+20% cash', Glitch: '15% of drops pay double', Cosmic: '1 more drop every wave',
+  Frost: '+10% cash; each drop chills the nearest pest', Aqua: '+10% cash; each drop may knock the nearest pest back',
+  Electric: '+10% cash; each drop zaps the nearest pest (chains)', Meteor: '+10% cash; each drop sets fire around the nearest pest',
+  Toxic: '+10% cash; each drop poisons the nearest pest', Shadow: '+10% cash; each drop makes the nearest pest take +50% damage for 2s',
+};
+export const FARM_FINISH = f => f === 'Rainbow' ? FARM_FIN.rainbow : f && f !== 'Glitch' && f !== 'Cosmic' ? FARM_FIN.other : 1;
 export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * a.dmg * FARM_FINISH(spec.finish));
-export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats(spec, level).rate * a.rate * 10);
+export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats(spec, level).rate * a.rate * 10) + (spec.finish === 'Cosmic' ? 1 : 0);
 // Summoners: walkers come out of the hut (the end of the path) and walk back toward the pests. When a walker touches a pest
 // they trade health: the pest takes the walker's health as damage (finishes apply), the walker loses the pest's health.
 // Whoever has health left keeps going. Walkers can't touch flyers. More walkers per wave at levels 2 and 4.
@@ -465,15 +479,30 @@ function moveMinions(g) {
 
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
-  if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; }
+  if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; t.pings = 0; t.pcd = 0; }
+  if (t.pings > 0) farmPing(g, t, st);
   if (!(t.left > 0)) return;
   t.cd -= DT * a.rate;
   if (t.cd > 0) return;
   t.cd = 1 / st.rate; t.left--;
-  const n = farmCash(t.spec, t.level, a), p = g.players.find(x => x.id === t.p);
+  const f = t.spec.finish, base = farmCash(t.spec, t.level, a), lucky = f === 'Glitch' && g.rnd() < FARM_FIN.glitch[0];
+  const n = Math.round(base * (lucky ? FARM_FIN.glitch[1] : 1) * cashMul(g.wave)), p = g.players.find(x => x.id === t.p);
   if (p) { p.cash += n; p.farmed = (p.farmed || 0) + n; }
   t.made = (t.made || 0) + n;
-  g.events.push({ e: 'farm', id: t.id, n });
+  g.events.push({ e: 'farm', id: t.id, n, lucky });
+  if (FARM_PING.has(f)) { t.pings++; t.pdmg = base; }   // each drop earns a ping, saved until a pest comes in range (this wave only)
+}
+// A saved ping hits the nearest pest in range with the finish's effect, at most one every 0.5 s.
+function farmPing(g, t, st) {
+  if ((t.pcd -= DT) > 0) return;
+  let best = null, bd = st.range;
+  for (const e of g.enemies) { if (e.hp <= 0) continue; const [x, z] = epos(g, e), d = hyp(x - t.x, z - t.z); if (d <= bd) { bd = d; best = e; } }
+  if (!best) return;
+  t.pings--; t.pcd = 0.5;
+  const f = t.spec.finish;
+  if (f === 'Shadow') { best.vulnT = Math.max(best.vulnT || 0, FARM_FIN.shadowVuln); hurt(g, t, best, t.pdmg, true); }
+  else onHit(g, t, st, best, t.pdmg);
+  g.events.push({ e: 'ping', id: t.id, to: best.id, color: FINISHES[f].color });
 }
 const sub = (p, x, z) => [p[0] - x, p[1] - z];
 export const epos = (g, e) => posAt(g.paths[e.lane || 0], e.d);
@@ -582,7 +611,7 @@ export function step(g) {
   g.enemies = g.enemies.filter(e => e.hp > 0);
   if (g.lives <= 0) { g.lives = 0; g.phase = 'lost'; g.events.push({ e: 'lost' }); return; }
   if (g.phase === 'wave' && !g.spawns.length && !g.enemies.length) {
-    const bonus = Math.round(TUNE.bonus0 + TUNE.bonusW * g.wave);
+    const bonus = Math.round((TUNE.bonus0 + TUNE.bonusW * g.wave) * cashMul(g.wave));
     for (const p of g.players) p.cash += bonus;
     g.events.push({ e: 'cleared', wave: g.wave, bonus });
     if (g.wave >= g.maxWaves) { g.phase = 'won'; g.events.push({ e: 'won' }); return; }

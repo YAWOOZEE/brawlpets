@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=45';
+import * as S from './sim.js?v=46';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -88,8 +88,9 @@ const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Ti
 const finNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_NOTE[spec.finish]) || S.FINISHES[spec.finish].note;
 const sizeNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_SIZE[spec.size]) || S.SIZES[spec.size].note;
 const summonLine = (spec, lv) => { const st = S.towerStats(spec, lv); return `${S.SUMMON_N(lv)} × ${fmt(S.walkerHp(spec, lv))} hp every ${(1 / st.rate).toFixed(1)}s`; };
+const ringR = (spec, lv) => { const k = S.ROLES[spec.role].kind; return k === 'summon' || (k === 'farm' && !S.FARM_PING.has(spec.finish)) ? 0.6 : S.towerStats(spec, lv).range; };
 const farmLine = (spec, lv) => { const c = S.farmCash(spec, lv), n = S.farmDrops(spec, lv); return `$${c} × ${n} = $${c * n}`; };
-const farmVar = spec => [spec.finish && `<li><b>${spec.finish}</b> ${spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash</li>`, spec.size && `<li><b>${spec.size}</b> ${FARM_SIZE[spec.size]}</li>`].filter(Boolean).join('');
+const farmVar = spec => [spec.finish && `<li><b>${spec.finish}</b> ${S.FARM_NOTE[spec.finish]}</li>`, spec.size && `<li><b>${spec.size}</b> ${FARM_SIZE[spec.size]}</li>`].filter(Boolean).join('');
 function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
@@ -856,9 +857,9 @@ function ringFx(x, z, r, color, dur = 0.35) {
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z);
   addFx({ mesh: m, t: 0, dur, upd(f) { m.scale.setScalar(Math.max(0.01, r * f)); m.material.opacity = 0.8 * (1 - f); } });
 }
-function zapFx(a, b) {
+function zapFx(a, b, color = 0xffe14a) {
   const geo = new THREE.BufferGeometry().setFromPoints([a, new THREE.Vector3((a.x + b.x) / 2 + .15, a.y + .2, (a.z + b.z) / 2 - .1), b]);
-  const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe14a }));
+  const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
   addFx({ mesh: m, t: 0, dur: 0.12, upd() {} });
 }
 function popFx(x, z, big) {
@@ -1042,7 +1043,10 @@ function handleEvents() {
       noteFx(o.position.x, o.position.z, color);
     } else if (ev.e === 'farm') {   // a Farm's harvest: a little hop and the cash floating up
       const o = towerObjs.get(ev.id); if (!o) continue;
-      o.userData.hop = 1; floatTxt('+$' + ev.n, o.position.x, o.position.z, '#7dff6a');
+      o.userData.hop = 1; floatTxt((ev.lucky ? '2× +$' : '+$') + ev.n, o.position.x, o.position.z, ev.lucky ? '#3dff9a' : '#7dff6a');
+    } else if (ev.e === 'ping') {   // a Farm drop pinging a pest with its finish
+      const a = towerObjs.get(ev.id), b = enemyObjs.get(ev.to);
+      if (a && b) zapFx(a.position.clone().setY(0.5), b.position.clone().setY(0.3), ev.color);
     } else if (ev.e === 'burst') ringFx(ev.x, ev.z, ev.r || 0.9, ev.color, ev.r ? 0.5 : 0.3);
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
@@ -1051,7 +1055,7 @@ function handleEvents() {
       const o = enemyObjs.get(ev.id); if (o) floatTxt('CRIT', o.position.x, o.position.z, '#3dff9a');
     } else if (ev.e === 'pop') {
       const o = enemyObjs.get(ev.id);
-      if (o) { popFx(o.position.x, o.position.z, ev.type === 'boss'); floatTxt('+' + S.PESTS[ev.type].cash, o.position.x, o.position.z); }
+      if (o) { popFx(o.position.x, o.position.z, ev.type === 'boss'); floatTxt('+' + Math.round(S.PESTS[ev.type].cash * S.TUNE.kill * S.cashMul(G.wave)), o.position.x, o.position.z); }
     } else if (ev.e === 'leak') {
       flashLives();
     } else if (ev.e === 'wave') {
@@ -1113,7 +1117,7 @@ function setGhost() {
   if (placing < 0) return;
   const spec = specsUI[placing];
   ghost = makeTowerVisual(spec, true);
-  const ring = rangeRing(['farm', 'summon'].includes(S.ROLES[spec.role].kind) ? 0.6 : S.towerStats(spec, 0).range, 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
+  const ring = rangeRing(ringR(spec, 0), 0xffffff); ghost.add(ring); ghost.userData.ring = ring;
   ghost.visible = false; board.add(ghost);
 }
 
@@ -1133,7 +1137,7 @@ function drawPanel() {
     <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
     <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
-    <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${t.spec.finish === 'Rainbow' ? '+30%' : '+10%'} cash` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`
+    <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${S.FARM_NOTE[t.spec.finish]}` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`
     : S.ROLES[t.spec.role].kind === 'summon' ? `<div class="ts">${stat('Walker hp', fmt(S.walkerHp(t.spec, t.level)), nx && fmt(S.walkerHp(t.spec, t.level + 1)))}${stat('Walkers', S.SUMMON_N(t.level), nx && S.SUMMON_N(t.level + 1))}${stat('Every', (1 / st.rate).toFixed(1) + 's', nx && (1 / nx.rate).toFixed(1) + 's')}</div>
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${esc(['Never attacks: sends walkers from your hut', "Walkers can't reach flyers", t.spec.finish ? `${t.spec.finish}: ${finNote(t.spec)}` : '', t.spec.size ? `${t.spec.size}: ${sizeNote(t.spec)}` : ''].filter(Boolean).join(' · '))}</div>`
@@ -1157,7 +1161,7 @@ let selRing = null;
 function updateSelRing() {
   if (selRing) { selRing.removeFromParent(); selRing = null; }
   const t = selected && G.towers.find(x => x.id === selected); if (!t) return;
-  selRing = rangeRing(['farm', 'summon'].includes(S.ROLES[t.spec.role].kind) ? 0.6 : S.towerStats(t.spec, t.level).range, 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
+  selRing = rangeRing(ringR(t.spec, t.level), 0x4dc3ff); selRing.position.set(t.x, 0, t.z); board.add(selRing);
 }
 
 $('startwave').onclick = () => cmd({ t: G.phase === 'ready' ? 'start' : 'skip' });
