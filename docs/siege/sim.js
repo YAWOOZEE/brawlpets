@@ -106,7 +106,8 @@ export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
   Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
   Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.425, kind: 'single', detect: true, pierce: true, icon: '🔭' },
-  Artillery:       { cost: 400, range: 4.6, dmg: 9, rate: 0.6, kind: 'splash', splash: 1.3, ground: true, icon: '💣' },
+  // Artillery lobs a shell: it lands `lob` seconds later where the pest will be, and explodes (full damage near the middle).
+  Artillery:       { cost: 400, range: 5.5, dmg: 10.8, rate: 0.72, kind: 'splash', splash: 1.6, lob: 0.6, ground: true, icon: '💣' },
   Controller:      { cost: 325, range: 3.4, dmg: 7, rate: 1, kind: 'single', slow: [0.4, 1.4], icon: '🌀' },
   Assassin:        { cost: 275, range: 2.4, dmg: 6.5, rate: 2.4, kind: 'single', icon: '🗡️' },
   Support:         { cost: 350, range: 6, dmg: 4, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
@@ -461,7 +462,7 @@ export function step(g) {
   // Delayed ability hits (missiles) and timed buffs.
   if (g.pending.length) {
     const now = g.pending.filter(h => h.at <= g.tick); g.pending = g.pending.filter(h => h.at > g.tick);
-    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; blast(g, t, h.x, h.z, h.r, h.dmg, true); }
+    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
   }
   if (g.buffs.length) g.buffs = g.buffs.filter(b => b.until > g.tick);
   // Towers attack.
@@ -502,6 +503,14 @@ export function step(g) {
     const e = inRange[0];
     const [ex, ez] = epos(g, e);
     t.face = Math.atan2(ex - t.x, ez - t.z);
+    const lob = ROLES[t.spec.role].lob;
+    if (lob) {   // a shell aimed where the pest will be when it lands
+      const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
+      const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
+      g.pending.push({ at: g.tick + Math.round(lob * TPS), t: t.id, p: t.p, x: lx, z: lz, r: st.splash, dmg, shell: true });
+      g.events.push({ e: 'shot', id: t.id, to: e.id, x: lx, z: lz, lob, splash: st.splash });
+      continue;
+    }
     g.events.push({ e: 'shot', id: t.id, to: e.id, x: ex, z: ez, splash: st.splash });
     if (st.kind === 'splash') {
       for (const o of g.enemies) {
@@ -579,6 +588,16 @@ function pestsNear(g, x, z, r, flyers = true) {
   const out = [];
   for (const e of g.enemies) { if (e.hp <= 0 || (!flyers && e.flying)) continue; const [ex, ez] = epos(g, e); if (hyp(ex - x, ez - z) <= r) out.push(e); }
   return out.sort((a, b) => left(g, a) - left(g, b));   // closest to the den first
+}
+// An Artillery shell landing: full damage in the middle, 70% toward the edge. Ground pests only; finishes apply.
+function shellHit(g, t, h) {
+  const st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+  for (const e of pestsNear(g, h.x, h.z, h.r, false)) {
+    if (e.hp <= 0) continue;
+    const [ex, ez] = epos(g, e);
+    onHit(g, t, st, e, hyp(ex - h.x, ez - h.z) <= h.r * 0.45 ? h.dmg : h.dmg * 0.7);
+  }
+  g.events.push({ e: 'boom', x: h.x, z: h.z, r: h.r });
 }
 function blast(g, t, x, z, r, dmg, flyers = true) {
   const hit = pestsNear(g, x, z, r, flyers); for (const e of hit) hurt(g, t, e, dmg, true); return hit;

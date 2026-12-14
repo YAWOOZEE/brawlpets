@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=33';
+import * as S from './sim.js?v=34';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 
@@ -65,7 +65,7 @@ const ROLE_DESC = {
   'Damage Dealer': 'Steady single-target shots. A good all-rounder.',
   Tank: 'Stomps every pest around it at once. Short range, and it can\'t hit flying pests.',
   Marksman: 'The longest range of any pet, with big hits that ignore armor. Sees hidden pests from the start, but fires slowly.',
-  Artillery: 'Lobs shots that splash a whole group. Can\'t hit flying pests.',
+  Artillery: 'Lobs big shells high over the path that explode where they land, hitting a whole group. Can\'t hit flying pests.',
   Controller: 'Weak hits that slow pests down a lot, so other pets get more time.',
   Assassin: 'Very fast hits at short range. Shreds anything that walks past.',
   Support: 'Boosts the damage and range of pets near it. Barely attacks itself.',
@@ -936,13 +936,15 @@ function handleEvents() {
       if (selected === ev.id) selected = null;
     } else if (ev.e === 'upgrade') {
       const o = towerObjs.get(ev.id); if (o) { ringFx(o.position.x, o.position.z, 1, 0xffc93c, 0.4); o.userData.lvl = (G.towers.find(x => x.id === ev.id) || {}).level; }
-    } else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
+    } else if (ev.e === 'boom') shellBoom(ev);
+    else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
     else if (ev.e === 'bump') ringFx(ev.x, ev.z, 0.35, KIND_COLOR.plush, 0.25);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
       const spec = o.userData.t.spec;
       const color = S.FINISHES[spec.finish]?.color ?? (KIND_COLOR[BYID[spec.pet]?.kind] || 0xffffff);
+      if (ev.lob) { lobShell(o.position, ev, color); continue; }   // Artillery: the explosion comes with the 'boom' event when it lands
       shotFx(new THREE.Vector3(o.position.x, 0.8, o.position.z), new THREE.Vector3(ev.x, 0.3, ev.z), color);
       if (ev.splash) ringFx(ev.x, ev.z, ev.splash, color, 0.3);
     } else if (ev.e === 'stomp' || ev.e === 'pulse') {
@@ -1374,6 +1376,35 @@ function gfx(mesh, dur, upd, delay = 0) {
   const f = { mesh, t: -delay, dur, upd, game: true };
   if (delay > 0) mesh.visible = false; else upd.call(f, 0);   // never show a frame of the raw mesh
   addFx(f); return mesh;
+}
+// Artillery: a big round shell lobbed high, trailing smoke, landing where the sim says (ev.lob seconds of game time).
+const shellMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.45, metalness: 0.4 });
+function lobShell(from, ev, color) {
+  const a = V(from.x, 0.9, from.z), b = V(ev.x, 0.15, ev.z), h = 2.4 + a.distanceTo(b) * 0.18;
+  const m = new THREE.Group(), ball = new THREE.Mesh(sphGeo, shellMat), glow = new THREE.Mesh(sphGeo, glowMat(color, 0.55));
+  ball.scale.setScalar(0.17); glow.scale.setScalar(0.24); m.add(ball, glow);
+  gfx(m, ev.lob, f => {
+    m.position.copy(a).lerp(b, f); m.position.y += Math.sin(f * Math.PI) * h;
+    m.rotation.x += 0.3; glow.material.opacity = 0.35 + 0.25 * Math.sin(f * 30);
+    if (Math.random() < 0.5) {   // smoke trail
+      const sm = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.45, depthWrite: false })); sm.position.copy(m.position); const s = rr(0.06, 0.11);
+      gfx(sm, 0.5, g2 => { sm.scale.setScalar(s * (1 + g2 * 2)); sm.material.opacity = 0.4 * (1 - g2); });
+    }
+  });
+}
+// ...and the explosion where it lands: fireball, shockwave across the splash, sparks and a puff of dirt.
+function shellBoom(ev) {
+  const { x, z, r } = ev;
+  flashLight(x, 0.4, z, 0xffa040, 30, 0.25);
+  const fb = new THREE.Mesh(sphGeo, glowMat(0xff8a3d, 0.9)); fb.position.set(x, 0.25, z);
+  gfx(fb, 0.45, f => { fb.scale.setScalar(0.2 + ease.out(f) * r * 0.55); fb.material.opacity = 0.9 * (1 - f); });
+  shockRing(x, z, r, 0xffd27a, 0.4);
+  sparks(x, 0.2, z, 0xffb347, 12, 3, 0.5, 0.05);
+  for (let i = 0; i < 6; i++) {
+    const d = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x6b5236, transparent: true, opacity: 0.7, depthWrite: false }));
+    const ang = rr(0, Math.PI * 2), dist = rr(0.1, r * 0.5), s = rr(0.1, 0.18); d.position.set(x, 0.15, z);
+    gfx(d, 0.6, f => { d.position.set(x + Math.cos(ang) * dist * ease.out(f), 0.15 + Math.sin(f * Math.PI) * 0.4, z + Math.sin(ang) * dist * ease.out(f)); d.scale.setScalar(s * (1 + f)); d.material.opacity = 0.7 * (1 - f); });
+  }
 }
 function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay = 0, up = 1) {
   for (let i = 0; i < n; i++) {

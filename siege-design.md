@@ -138,3 +138,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Egg odds with plush added: candy/fruit/plush each [4,6,8,10,12]%, artist [10,14,18,22,26]%.
 - Kaiju damage 35 -> 52.5 (0.75x the original 70; abilities scale with it).
 - Marksman attack speed 0.5 -> 0.425 hits/s (0.85x).
+- Artillery: range 4.6 -> 5.5, dmg 9 -> 10.8, rate 0.6 -> 0.72 (each 1.2x), splash 1.3 -> 1.6. Shells now land 0.6s after firing (aimed where the pest will be) and explode: full damage within 45% of the splash, 70% further out. One maxed tower alone, Hard 10-22: 46% -> 71% (Tank 72, Artist 78).
