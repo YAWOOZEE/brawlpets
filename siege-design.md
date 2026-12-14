@@ -159,3 +159,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Map health re-tuned with the bot (engine/siege_bot.js; it no longer saves up for the Kaiju, which starved its defense).
   Highest map health the bot clears Normal with (both loadouts, 3 seeds): Zigzag 1.23, Sugar 1.44, Glacier 1.57, Magma 1.14, Tides 0.80.
   New multipliers (limit / Zigzag's): Zigzag 1, Sugar 1.1 -> 1.15, Glacier 1.35 -> 1.3, Magma 1.05 -> 0.95, Tides 0.65. Headroom now 1.20-1.25 on every map.
+- Class projectiles: Damage Dealer bullet, Marksman sci-fi bullet, Assassin skull shuriken (flat, spinning), Controller snowball, Artillery skull bomb (lobbed). Source .usdz in projectile-art/ (not committed), converted by engine/usdz_to_glb.py (vertex clustering to ~4-5k tris, texture baked into vertex colors, ~100 KB each). Drawn flat-shaded and two-sided. Other classes keep the glow ball.

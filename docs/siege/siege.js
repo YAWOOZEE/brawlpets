@@ -679,6 +679,54 @@ function loadPests() {
 // Summoner walkers: docs/siege/walkers/<plush-id>.glb, rigged by Meshy with a walk clip (see engine/walkers.py).
 let walkerIds = null;
 const walkerGlb = {};   // plush id -> { scene, clip } once loaded, null if it has none
+// Projectile models (docs/siege/projectiles, made from Meshy models by engine/usdz_to_glb.py): [file, length in tiles, motion].
+// bullet: flies tip-first (the models point along -X); spin: a shuriken lying flat and spinning; tumble: rolls end over end.
+const PROJ = {
+  'Damage Dealer': ['damage-dealer', 0.45, 'bullet'], Marksman: ['marksman', 0.55, 'bullet'],
+  Assassin: ['assassin', 0.45, 'spin'], Controller: ['controller', 0.34, 'tumble'], Artillery: ['artillery', 0.48, 'tumble'],
+};
+const projGlb = {};
+function loadProjectiles(roles) {
+  return Promise.all([...new Set(roles)].filter(r => PROJ[r] && !(r in projGlb)).map(r => new Promise(res => loader.load(`siege/projectiles/${PROJ[r][0]}.glb?v=1`, g => {
+    const m = g.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(V(0, 0, 0)), c = box.getCenter(V(0, 0, 0));
+    const k = PROJ[r][1] / Math.max(size.x, size.y, size.z);
+    // simplified meshes have rough normals: flat shading + both sides keeps the lighting clean
+    m.traverse(o => { if (o.isMesh) { o.material.flatShading = true; o.material.side = THREE.DoubleSide; o.castShadow = false; } });
+    m.scale.setScalar(k); m.position.set(-c.x * k, -c.y * k, -c.z * k);
+    projGlb[r] = m; res();
+  }, undefined, () => res()))));
+}
+// wrap (aims at the target) > spin (animated) > orient (fixed turn so the model faces forward) > model
+function projMesh(role) {
+  const src = projGlb[role]; if (!src) return null;
+  const kind = PROJ[role][2], wrap = new THREE.Group(), spin = new THREE.Group(), orient = new THREE.Group();
+  orient.add(src.clone()); spin.add(orient); wrap.add(spin);
+  if (kind === 'bullet') orient.rotation.y = Math.PI / 2;   // -X tip -> +Z (forward)
+  if (kind === 'spin') orient.rotation.x = Math.PI / 2;     // lie the shuriken flat
+  wrap.rotation.order = 'YXZ';
+  return { wrap, spin, kind };
+}
+function aim(wrap, from, to) { const d = to.clone().sub(from); wrap.rotation.y = Math.atan2(d.x, d.z); wrap.rotation.x = -Math.atan2(d.y, Math.hypot(d.x, d.z)); }
+// a shot with the class's projectile model; false if this class has none (or it hasn't loaded)
+function projectileFx(role, from, to, color) {
+  const p = projMesh(role); if (!p) return false;
+  const { wrap, spin, kind } = p, dur = Math.min(0.3, Math.max(0.1, from.distanceTo(to) / 18));
+  aim(wrap, from, to);
+  const tumble = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize();
+  let last = 0;
+  gfx(wrap, dur, f => {
+    wrap.position.lerpVectors(from, to, f); wrap.position.y += Math.sin(f * Math.PI) * 0.1;
+    const dt = (f - last) * dur; last = f;
+    if (kind === 'spin') spin.rotation.y += dt * 40;
+    else if (kind === 'tumble') spin.rotateOnAxis(tumble, dt * 18);
+    else spin.rotation.z += dt * 25;   // bullets roll
+    if (Math.random() < 0.6) {   // a short glowing trail in the finish / pet color
+      const t = new THREE.Mesh(sphGeo, glowMat(color, 0.5)); t.position.copy(wrap.position); const s = 0.05;
+      gfx(t, 0.18, g2 => { t.scale.setScalar(s * (1 - g2)); t.material.opacity = 0.5 * (1 - g2); });
+    }
+  });
+  return true;
+}
 async function loadWalkers(petIds) {
   if (!walkerIds) walkerIds = new Set(await fetch('siege/walkers/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []));
   return Promise.all([...new Set(petIds)].filter(id => walkerIds.has(id) && !(id in walkerGlb)).map(id => new Promise(res => loader.load(`siege/walkers/${id}.glb?v=1`,
@@ -889,7 +937,7 @@ function startGame({ map, mode, seed, players, run }) {
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
-  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests(), loadWalkers(all.map(s => s.pet))])).then(() => { $('loading').hidden = true; });
+  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests(), loadWalkers(all.map(s => s.pet)), loadProjectiles(all.map(s => s.role))])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
@@ -977,7 +1025,8 @@ function handleEvents() {
       const spec = o.userData.t.spec;
       const color = S.FINISHES[spec.finish]?.color ?? (KIND_COLOR[BYID[spec.pet]?.kind] || 0xffffff);
       if (ev.lob) { lobShell(o.position, ev, color); continue; }   // Artillery: the explosion comes with the 'boom' event when it lands
-      shotFx(new THREE.Vector3(o.position.x, 0.8, o.position.z), new THREE.Vector3(ev.x, 0.3, ev.z), color);
+      const from = new THREE.Vector3(o.position.x, 0.8, o.position.z), to = new THREE.Vector3(ev.x, 0.3, ev.z);
+      if (!projectileFx(spec.role, from, to, color)) shotFx(from, to, color);
       if (ev.splash) ringFx(ev.x, ev.z, ev.splash, color, 0.3);
     } else if (ev.e === 'stomp' || ev.e === 'pulse') {
       const o = towerObjs.get(ev.id); if (!o) continue;
@@ -1414,8 +1463,9 @@ function gfx(mesh, dur, upd, delay = 0) {
 const shellMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.45, metalness: 0.4 });
 function lobShell(from, ev, color) {
   const a = V(from.x, 0.9, from.z), b = V(ev.x, 0.15, ev.z), h = 2.4 + a.distanceTo(b) * 0.18;
-  const m = new THREE.Group(), ball = new THREE.Mesh(sphGeo, shellMat), glow = new THREE.Mesh(sphGeo, glowMat(color, 0.55));
-  ball.scale.setScalar(0.17); glow.scale.setScalar(0.24); m.add(ball, glow);
+  const m = new THREE.Group(), pm = projMesh('Artillery'), glow = new THREE.Mesh(sphGeo, glowMat(color, pm ? 0.3 : 0.55));
+  const ball = pm ? pm.wrap : new THREE.Mesh(sphGeo, shellMat);
+  if (!pm) ball.scale.setScalar(0.17); glow.scale.setScalar(0.24); m.add(ball, glow);
   gfx(m, ev.lob, f => {
     m.position.copy(a).lerp(b, f); m.position.y += Math.sin(f * Math.PI) * h;
     m.rotation.x += 0.3; glow.material.opacity = 0.35 + 0.25 * Math.sin(f * 30);

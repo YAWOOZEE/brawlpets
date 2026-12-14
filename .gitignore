@@ -12,3 +12,6 @@ __pycache__/
 engine/meshy_tasks.json
 engine/meshy_test/
 engine/siege_pest_tasks.json
+
+# source models for Siege projectiles (huge); engine/usdz_to_glb.py makes docs/siege/projectiles/*.glb from them
+projectile-art/
