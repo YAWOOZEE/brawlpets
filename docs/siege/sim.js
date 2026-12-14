@@ -119,7 +119,7 @@ export const ROLES = {
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 52.5, rate: 0.2, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 0.5, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.2, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 0.5, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
@@ -327,7 +327,7 @@ function kill(g, e, t) {
 // Kaiju breath: the attack's damage lands in BEAM_PULSES pulses over the beam's life. Each pulse hits the target (full),
 // pests in the splash around where the beam lands (70%) and pests the beam passes through on the way (50%).
 // The beam follows its target; if the target dies it keeps burning the last spot.
-export const BEAM_PULSES = 5, BEAM_W = 0.45;
+export const BEAM_PULSES = 5, BEAM_W = 0.45, ABILITY_D = 0.5;
 function beamTick(g, t, st) {
   const b = t.beam; b.left--;
   const tg = g.enemies.find(o => o.id === b.to && o.hp > 0);
@@ -657,7 +657,8 @@ const P2 = (g, e) => { const [x, z] = epos(g, e); return [Math.round(x * 100) / 
 
 function castAbility(g, t) {
   const key = abilityOf(t.spec); if (!key || t.ab > 0) return false;
-  const A = ABILITIES[key], st = towerStats(t.spec, t.level), D = st.dmg, R = st.range;
+  // D: abilities were tuned when a Kaiju hit for half as much (before the beam), so they use half its beam damage
+  const A = ABILITIES[key], st = towerStats(t.spec, t.level), D = st.dmg * ABILITY_D, R = st.range;
   const ev = { e: 'ab', key, id: t.id, x: t.x, z: t.z };
   const near = r => pestsNear(g, t.x, t.z, r);
   let ok = true;
