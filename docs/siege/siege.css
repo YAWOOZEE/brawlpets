@@ -170,7 +170,11 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .rw .bad { color: var(--loss); }
 
 /* Kaiju ability button: portrait, cooldown sweep, glow when ready */
-.abil { position: absolute; left: 14px; bottom: calc(108px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; z-index: 4; --p: 1; --ac: #ffc93c; }
+.abils { position: absolute; left: 14px; bottom: calc(108px + env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; pointer-events: none; z-index: 4; }
+.abil { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; --p: 1; --ac: #ffc93c; }
+.abils.many .abtn { width: 62px; height: 62px; }
+.abils.many .abcd { font-size: 22px; }
+.abils.many .abicon { width: 28px; height: 28px; font-size: 18px; }
 .abtn { position: relative; width: 78px; height: 78px; border-radius: 50%; border: 0; padding: 0; overflow: hidden; cursor: pointer; background: #120f24;
   box-shadow: 0 0 0 3px rgba(0,0,0,.45), 0 6px 16px rgba(0,0,0,.5); transition: transform .12s; }
 .abtn::before { content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 2;

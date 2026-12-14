@@ -1422,26 +1422,35 @@ function hslPulse(finish, t) {
 }
 
 // ---------- Kaiju abilities: button and effects ----------
-// The button: a round portrait of your Kaiju with a cooldown sweep; glows when ready. Tap it (or press Q) to fire.
-function myKaiju() { return G && G.towers.find(t => t.p === ME && S.abilityOf(t.spec)); }
+// One button per Kaiju you've placed: a round portrait with a cooldown sweep; glows when ready. Tap it to fire;
+// Q fires the first one that's ready.
+function myKaijus() { return G ? G.towers.filter(t => t.p === ME && S.abilityOf(t.spec)).sort((a, b) => a.id - b.id) : []; }
 function drawAbility() {
-  const el = $('abil'), t = myKaiju();
-  if (!t) { el.hidden = true; el._id = null; return; }
-  const key = S.abilityOf(t.spec), A = S.ABILITIES[key], total = A.cd * S.TPS, left = Math.max(0, t.ab || 0);
-  if (el._id !== t.id) {
-    el._id = t.id; el.hidden = false;
-    el.style.setProperty('--ac', '#' + A.color.toString(16).padStart(6, '0'));
-    el.innerHTML = `<button class="abtn" id="abtn" aria-label="${esc(A.name)}"><img src="${thumb(t.spec.pet)}" alt=""><i class="abicon">${A.icon}</i><b class="abcd" id="abcd"></b></button><span class="abname">${esc(A.name)}</span>`;
-    $('abtn').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fireAbility(); });
-    $('abtn').addEventListener('click', e => { if (e.detail === 0) fireAbility(); });   // keyboard Enter/Space
+  const box = $('abil'), ts = myKaijus();
+  if (!ts.length) { box.hidden = true; box._ids = ''; box.innerHTML = ''; return; }
+  const ids = ts.map(t => t.id).join(',');
+  if (box._ids !== ids) {
+    box._ids = ids; box.hidden = false; box.classList.toggle('many', ts.length > 1);
+    box.innerHTML = ts.map(t => { const A = S.ABILITIES[S.abilityOf(t.spec)];
+      return `<div class="abil" data-id="${t.id}" style="--ac:#${A.color.toString(16).padStart(6, '0')}"><button class="abtn" aria-label="${esc(A.name)}"><img src="${thumb(t.spec.pet)}" alt=""><i class="abicon">${A.icon}</i><b class="abcd"></b></button><span class="abname">${esc(A.name)}</span></div>`; }).join('');
+    for (const el of box.children) {
+      const id = +el.dataset.id, btn = el.querySelector('.abtn');
+      btn.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fireAbility(id); });
+      btn.addEventListener('click', e => { if (e.detail === 0) fireAbility(id); });   // keyboard Enter/Space
+    }
   }
-  el.style.setProperty('--p', (1 - left / total).toFixed(4));
-  el.classList.toggle('ready', left <= 0);
-  $('abcd').textContent = left > 0 ? Math.ceil(left / S.TPS) : '';
+  for (const el of box.children) {
+    const t = ts.find(x => x.id === +el.dataset.id); if (!t) continue;
+    const total = S.ABILITIES[S.abilityOf(t.spec)].cd * S.TPS, left = Math.max(0, t.ab || 0);
+    el.style.setProperty('--p', (1 - left / total).toFixed(4));
+    el.classList.toggle('ready', left <= 0);
+    el.querySelector('.abcd').textContent = left > 0 ? Math.ceil(left / S.TPS) : '';
+  }
 }
-function fireAbility() {
-  const t = myKaiju(); if (!t) return;
-  if (t.ab > 0) { $('abil').animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 180); return; }
+function fireAbility(id) {
+  const ts = myKaijus(); if (!ts.length) return;
+  const t = id != null ? ts.find(x => x.id === id) : (ts.find(x => !(x.ab > 0)) || ts[0]); if (!t) return;
+  if (t.ab > 0) { $('abil').querySelector(`[data-id="${t.id}"]`)?.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 180); return; }
   cmd({ t: 'ability', id: t.id });
 }
 addEventListener('keydown', e => { if (G && (e.key === 'q' || e.key === 'Q')) fireAbility(); });
