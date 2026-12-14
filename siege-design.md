@@ -142,3 +142,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Brawler classes: the 22 brawlers that had no class (Unknown) were assigned to the smallest classes (seeded shuffle), so every class has 16 brawler pets (Controller 15). In docs/siege/classes.json.
 - Class swaps by hand: Wendy Marksman, Ziggy Artillery, Starr Nova Assassin, Meeple Marksman, Bolt Tank, Sirius Artillery, Cosmo Controller, Damian Tank, Finx Marksman.
 - Walkers have models (Dec 14): walker-art/<plush-id>.png (T-pose) -> engine/walkers.py -> Meshy image-to-3D (12k tris) + Rigging (walk clip included) -> docs/siege/walkers/<plush-id>.glb. ~35 credits each. The game sizes them from their skinned vertices (Meshy rigs in cm under a 0.01 armature, so the rest-pose box is wrong), WALKER_H 0.7 tiles, scaled up with level like the blobs.
+- Summoner walkers: 12 hp every 4 s -> 36 hp every 12 s (fewer, tougher; same strength: 54% alone on Hard 10-22 either way).
