@@ -1152,7 +1152,7 @@ function handleEvents() {
     } else if (ev.e === 'ping') {   // a Farm drop pinging a pest with its finish
       const a = towerObjs.get(ev.id), b = enemyObjs.get(ev.to);
       if (a && b) zapFx(a.position.clone().setY(0.5), b.position.clone().setY(0.3), ev.color);
-    } else if (ev.e === 'burst') ringFx(ev.x, ev.z, ev.r || 0.9, ev.color, ev.r ? 0.5 : 0.3);
+    } else if (ev.e === 'burst') { if (ev.r) ringFx(ev.x, ev.z, ev.r, ev.color, 0.5); else meteorFx(ev.x, ev.z); }
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
       if (a && b) zapFx(a.position.clone().setY(0.3), b.position.clone().setY(0.3));
@@ -1847,6 +1847,63 @@ function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay =
       m.material.opacity = 1 - f; m.scale.setScalar(size * (1 - f * 0.6));
     }, delay);
   }
+}
+// Meteor finish: a little flaming rock streaks down onto the target and blows up in fire. Pets that hit a lot of pests
+// at once (an Artist hits everything in range each beat) can start a dozen of these together, so past a budget the
+// extra ones only get the impact, and past a bigger one only a quick flash.
+const METEOR_C = { white: 0xfff6d8, yellow: 0xffd23a, orange: 0xff7a1a, red: 0xe0300f, rock: 0x3b1d12, smoke: 0x4a3a34, scorch: 0x1c120c };
+let meteorGeo = null, meteorRecent = [];
+function meteorFx(x, z) {
+  meteorGeo ||= new THREE.DodecahedronGeometry(1, 0);
+  const now = performance.now(); meteorRecent = meteorRecent.filter(t => now - t < 400); meteorRecent.push(now);
+  const busy = meteorRecent.length, full = busy <= 3, light = busy > 7;
+  if (light) {   // a crowd all bursting at once (an Artist's beat): just embers and a thin ring each, so it doesn't white out
+    sparks(x, 0.2, z, Math.random() < 0.5 ? METEOR_C.orange : METEOR_C.yellow, 4, 2.2, 0.4, 0.035);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 24), glowMat(METEOR_C.orange, 0.45)); ring.material.side = THREE.DoubleSide; ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.1, z);
+    gfx(ring, 0.28, f => { ring.scale.setScalar(Math.max(0.01, 0.6 * ease.out(f))); ring.material.opacity = 0.45 * (1 - f); });
+    return;
+  }
+  const fall = full ? 0.16 : 0;
+  if (full) {   // the rock: a dark tumbling stone in a hot shell, leaving a fire trail
+    const from = V(x + rr(-1.4, -0.8), 3.4, z + rr(-1.0, -0.4)), to = V(x, 0.2, z);
+    const rock = new THREE.Group(), stone = new THREE.Mesh(meteorGeo, new THREE.MeshBasicMaterial({ color: METEOR_C.rock }));
+    const shell = new THREE.Mesh(sphGeo, glowMat(METEOR_C.orange, 0.75)), hot = new THREE.Mesh(sphGeo, glowMat(METEOR_C.yellow, 0.6));
+    stone.scale.setScalar(0.11); shell.scale.setScalar(0.17); hot.scale.setScalar(0.12); rock.add(shell, stone, hot);
+    gfx(rock, fall, f => {
+      rock.position.copy(from).lerp(to, ease.in(f)); stone.rotation.x += 0.5; stone.rotation.y += 0.3;
+      const puff = new THREE.Mesh(sphGeo, glowMat(Math.random() < 0.5 ? METEOR_C.orange : METEOR_C.yellow, 0.7)); puff.position.copy(rock.position); const ps = rr(0.07, 0.13);
+      gfx(puff, 0.28, g2 => { puff.scale.setScalar(ps * (1 - g2 * 0.7)); puff.material.opacity = 0.7 * (1 - g2); puff.material.color.lerp(new THREE.Color(METEOR_C.red), 0.08); });
+    });
+  }
+  // the blast: white-hot core, an orange fireball inside a red one, a shockwave and a flash
+  if (full) flashLight(x, 0.35, z, METEOR_C.orange, 10, 0.2, fall);
+  const core = new THREE.Mesh(sphGeo, glowMat(METEOR_C.white, 0.7)), ball = new THREE.Mesh(sphGeo, tintMat(METEOR_C.orange, 0.75)), outer = new THREE.Mesh(sphGeo, tintMat(METEOR_C.red, 0.4));
+  core.position.set(x, 0.22, z); ball.position.set(x, 0.25, z); outer.position.set(x, 0.25, z);
+  gfx(core, 0.16, f => { core.scale.setScalar(0.08 + 0.16 * ease.out(f)); core.material.opacity = 0.7 * (1 - f); }, fall);
+  gfx(ball, 0.38, f => { const k = ease.out(f); ball.scale.set(0.12 + 0.33 * k, 0.1 + 0.26 * k, 0.12 + 0.33 * k); ball.position.y = 0.2 + 0.25 * f; ball.material.opacity = 0.75 * (1 - f * f); ball.material.color.lerp(new THREE.Color(METEOR_C.red), 0.05); }, fall);
+  gfx(outer, 0.45, f => { const k = ease.out(f); outer.scale.set(0.15 + 0.45 * k, 0.12 + 0.3 * k, 0.15 + 0.45 * k); outer.position.y = 0.2 + 0.35 * f; outer.material.opacity = 0.4 * (1 - f); }, fall);
+  shockRing(x, z, 0.9, METEOR_C.orange, 0.35, fall, 0.1, 1.2);
+  sparks(x, 0.2, z, METEOR_C.yellow, full ? 10 : 5, 3.2, 0.55, 0.045, fall);
+  if (!full) return;
+  sparks(x, 0.2, z, METEOR_C.orange, 6, 2.2, 0.7, 0.035, fall, 1.6);
+  // flame tongues licking up from the crater
+  for (let i = 0; i < 4; i++) {
+    const fl = new THREE.Mesh(coneGeo, glowMat(i % 2 ? METEOR_C.orange : METEOR_C.yellow, 0.75)), ang = rr(0, Math.PI * 2), d = rr(0.05, 0.3), h = rr(0.35, 0.6), w = rr(0.07, 0.11);
+    fl.position.set(x + Math.cos(ang) * d, 0, z + Math.sin(ang) * d);
+    gfx(fl, rr(0.35, 0.5), f => { const k = Math.sin(Math.min(1, f * 1.3) * Math.PI); fl.scale.set(w * (0.5 + k * 0.6), h * k + 0.01, w * (0.5 + k * 0.6)); fl.position.y = fl.scale.y / 2; fl.material.opacity = 0.75 * (1 - f); }, fall + rr(0, 0.06));
+  }
+  // smoke rolling up
+  for (let i = 0; i < 3; i++) {
+    const sm = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: METEOR_C.smoke, transparent: true, opacity: 0.5, depthWrite: false })), dx = rr(-0.2, 0.2), dz = rr(-0.2, 0.2), s0 = rr(0.1, 0.16);
+    gfx(sm, rr(0.7, 0.95), f => { sm.position.set(x + dx * (1 + f), 0.3 + f * 0.9, z + dz * (1 + f)); sm.scale.setScalar(s0 * (1 + f * 1.6)); sm.material.opacity = 0.45 * (f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85); }, fall + 0.08);
+  }
+  // a scorch mark with a glowing rim that cools and fades
+  splatGeo ||= new THREE.CircleGeometry(1, 28);
+  const sc = new THREE.Mesh(splatGeo, tintMat(METEOR_C.scorch, 0.55)), rim = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 28), glowMat(METEOR_C.orange, 0.7));
+  for (const m of [sc, rim]) { m.rotation.x = -Math.PI / 2; m.position.set(x, 0.058 + Math.random() * 0.004, z); }
+  rim.material.side = THREE.DoubleSide;
+  gfx(sc, 1.3, f => { sc.scale.setScalar(0.42 * Math.min(1, f * 10)); sc.material.opacity = 0.55 * (f < 0.6 ? 1 : (1 - f) / 0.4); }, fall);
+  gfx(rim, 0.8, f => { rim.scale.setScalar(0.42 * Math.min(1, f * 8)); rim.material.opacity = 0.7 * (1 - f); rim.material.color.lerp(new THREE.Color(METEOR_C.red), 0.06); }, fall);
 }
 // a music note that floats up from an Artist and fades
 let noteTex = null;
