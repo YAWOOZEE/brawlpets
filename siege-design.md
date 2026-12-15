@@ -185,3 +185,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Meteor burst 45% -> 35% of the hit; Meteor and Toxic finish notes now state their percentages.
 - Meteor finish looks: a little flaming rock streaks down, then a fireball, shockwave, embers, flame tongues, smoke and a glowing scorch mark. A crowd bursting at once (an Artist's beat) gets the full effect on the first 3, a lighter blast up to 7, then just embers and a thin ring each, so it never whites out.
 - Toxic finish looks: poisoned pests get a pulsing green sheen (their own colours still show), a toxic-green health bar, a swirling green haze at their feet, a bobbing skull over them, and bubbles that rise and pop (60 at most on the board). It all fades as the poison runs out.
+- Candy base damage 30 -> 25 (residue damage scales with it).
