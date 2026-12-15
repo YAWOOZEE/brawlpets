@@ -120,7 +120,7 @@ export const ROLES = {
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
-  Farm:            { cost: 400, range: 1.5, dmg: 20, rate: 0.5, kind: 'farm', icon: '🌾' },
+  Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -219,8 +219,8 @@ export const late2Mul = w => 1 + LATE2.k * Math.min(Math.max(0, w - LATE2.from),
 // ---------- game ----------
 // Duo games: both players get full starting cash and every kill pays both, so the team has
 // twice the money. Pests get extra health to match (tuned with bot runs, see siege-design.md).
-export const DUO_HP = 2;
-// Solo games: pests have 0.4x of duo health (was 0.5x). Bot runs showed a duo could take ~1.9x tougher pests than a solo player
+export const DUO_HP = 2.1;   // was 2
+// Solo games: pests have 0.8x base health (0.4x of the old duo 2x; with duo at 2.1x it's ~0.38x). Bot runs showed a duo could take ~1.9x tougher pests than a solo player
 // (two loadouts, two Kaiju, more boosts and coverage), and solo felt harder in play.
 export const SOLO_HP = 0.8;
 

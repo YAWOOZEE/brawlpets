@@ -174,3 +174,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Candy nerf: fires every 6 s (was 4). Solo bench Hard 25-38: 32 -> 20.3 (old Candy 9.4, Tank 40.6).
 - Controller nerf: slow 40% -> 30% (still 1.4 s; Frost finish makes it 40% / 1.8 s).
 - Loadouts are 6 pets (was 5): LOADOUT_N in siege.js; practice default adds a Support. Phones: setup slots in 2 rows of 3, game bar cards shrink to fit 6, top bar tightened (the sound button had pushed Auto off-screen). Farm nerf: drop cash 22 -> 20 (about -9% at every level). Artist nerf: dmg 1.75 -> 1.575 (0.9x).
+- Duo pest health 2x -> 2.1x (solo stays 0.8x). Farm drop cash 20 -> 18 (level 0: $18 x 5, max: $36 x 7).
