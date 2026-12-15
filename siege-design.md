@@ -187,3 +187,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Toxic finish looks: poisoned pests get a pulsing green sheen (their own colours still show), a toxic-green health bar, a swirling green haze at their feet, a bobbing skull over them, and bubbles that rise and pop (60 at most on the board). It all fades as the poison runs out.
 - Candy base damage 30 -> 25 (residue damage scales with it).
 - Pet card 'How it works': every number for the pet's attack (per hit, per second, range, splash, armor), slow/residue/aura, its finish worked out from its own hit, size, upgrades, and Kaiju ability damage, at level 1 -> fully upgraded. Finish/size dropdowns no longer overflow on phones.
+- Chopper (Rampage Kaiju) no longer gets 2% stronger every wave; Rampage itself is unchanged.

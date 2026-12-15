@@ -595,7 +595,6 @@ export function step(g) {
   for (const t of g.towers) {
     const st = towerStats(t.spec, t.level), a = auraFor(g, t);
     if (t.ab !== undefined) { if (t.ab > 0) t.ab--; if (t.rageT > 0) { t.rageT--; a.rate *= 2; a.dmg *= 1.3; } }
-    if (abilityOf(t.spec) === 'rampage') a.dmg *= 1 + Math.min(0.4, 0.02 * (g.wave - (t.placedWave || 0)));
     for (const b of g.buffs) if (b.all || hyp(b.x - t.x, b.z - t.z) <= b.r) { a.dmg *= b.dmg || 1; a.rate *= b.rate || 1; if (b.detect) a.detect = true; }
     const range = st.range * a.range;
     if (t.beam) beamTick(g, t, st, range);
@@ -703,7 +702,7 @@ export const ABILITIES = {
   saw:      { pet: 'zoro-gigan', name: 'Chainsaw', icon: '🪚', cd: 30, color: 0xd6e2ff, desc: 'A spinning saw that cuts through a pest and ricochets through 6 more.' },
   grab:     { pet: 'sanji-scylla', name: 'Tentacle Grab', icon: '🐙', cd: 40, color: 0xb57bff, desc: 'Tentacles drag the 6 pests closest to the den far back down the path.' },
   wave:     { pet: 'nami-tiamat', name: 'Tidal Wave', icon: '🌊', cd: 45, color: 0x3da9ff, desc: 'A wave that knocks every pest around back and slows them.' },
-  rampage:  { pet: 'chopper-behemoth', name: 'Rampage', icon: '💢', cd: 60, color: 0xff3b3b, desc: 'Goes berserk for 10 s: double attack speed and +30% damage. Also gets 2% stronger every wave (up to +40%).' },
+  rampage:  { pet: 'chopper-behemoth', name: 'Rampage', icon: '💢', cd: 60, color: 0xff3b3b, desc: 'Goes berserk for 10 s: double attack speed and +30% damage.' },
   swallow:  { pet: 'brook-skullcrawler', name: 'Swallow', icon: '💀', cd: 40, color: 0x9dff6b, desc: 'Gulps down the 7 toughest normal pests in one bite. Bosses take a huge bite instead.' },
   ice:      { pet: 'jinbe-shimo', name: 'Ice Breath', icon: '❄️', cd: 40, color: 0xbff4ff, desc: 'A cone of frost that freezes pests solid for 3 s.' },
   roar:     { pet: 'garp-titan-x', name: 'Sonic Roar', icon: '📢', cd: 45, color: 0xc9b6ff, desc: 'A roar that hits everything in range, crushes bosses and slows them down.' },
