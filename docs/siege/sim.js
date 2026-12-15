@@ -108,7 +108,7 @@ export const ROLES = {
   Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.425, kind: 'single', detect: true, pierce: true, icon: '🔭' },
   // Artillery lobs a shell: it lands `lob` seconds later where the pest will be, and explodes (full damage near the middle).
   Artillery:       { cost: 400, range: 5.5, dmg: 10.8, rate: 0.432, kind: 'splash', splash: 1.6, lob: 0.6, ground: true, icon: '💣' },
-  Controller:      { cost: 325, range: 3.4, dmg: 7, rate: 1, kind: 'single', slow: [0.4, 1.4], icon: '🌀' },
+  Controller:      { cost: 325, range: 3.4, dmg: 7, rate: 1, kind: 'single', slow: [0.3, 1.4], icon: '🌀' },
   Assassin:        { cost: 275, range: 2.4, dmg: 6.5, rate: 2.4, kind: 'single', icon: '🗡️' },
   Support:         { cost: 350, range: 6, dmg: 4, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
   Artist:          { cost: 450, range: 5, dmg: 1.75, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
