@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
 import * as S from './sim.js?v=57';
-import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
+import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=9';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
 
@@ -39,7 +39,7 @@ async function loadData() {
   const j = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const [roster, models, classes, game, cfg] = await Promise.all([j('roster.json'), j('art/models/index.json'), j('siege/classes.json'), j('state/game.json'), j('config.json')]);
   COINCFG = cfg?.coins || null;
-  PETS = roster?.pets || []; PETS.forEach(p => BYID[p.id] = p);
+  PETS = roster?.pets || []; PETS.forEach(p => BYID[p.id] = p); ARTISTS = roster?.artists || {};
   MODELS = new Set(models || []); CLASSES = classes || {};
   // Rivals who beat us most: their brawler pets become bosses.
   RIVALS = (game?.bosses || []).filter(b => b.type === 'rival').sort((a, b) => (b.facts?.beatUs || 0) - (a.facts?.beatUs || 0)).map(b => b.key);
@@ -139,7 +139,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=50');
+    await import('../app.js?v=51');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -1072,7 +1072,7 @@ function netStatus() {
   if (NET.gone !== null && !goneTold) { goneTold = true; toast(`${other} left`, 'Their pets stay. Keep going!'); }
   const w = !NET.canStep(G.tick) ? NET.waitingFor() : 0;
   if (w < 2500) { el.hidden = true; return; }
-  const html = `Waiting for ${esc(other)}…${w > 15000 ? ' <button class="go small" id="dropbtn">Keep playing solo</button>' : ''}`;
+  const html = `Waiting for ${esc(other)}…${w > 90000 ? ' <button class="go small" id="dropbtn">Keep playing solo</button>' : ''}`;
   if (el._html !== html) { el._html = html; el.innerHTML = html; const b = $('dropbtn'); if (b) b.onclick = () => NET.dropOther(); }
   el.hidden = false;
 }
@@ -1185,8 +1185,68 @@ function toast(a, b = '', boss = false) {
 }
 function flashLives() { const b = $('h-lives'); b.animate([{ transform: 'scale(1.4)', color: '#fff' }, { transform: 'scale(1)' }], 300); }
 
+// ---------- artist music ----------
+// One pill per different artist on the board (anyone's pets, one per artist however many of theirs are placed).
+// Tap a pill to play that artist's SoundCloud (a random track, hidden player); tapping another switches over.
+// Pills go away when an artist's last pet is sold, and all music stops when you leave the game.
+let ARTISTS = {}, MUS = new Map(), musKey = '', musOn = null, scApi = null;
+const loadSC = () => scApi ||= new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js';
+  s.onload = () => res(window.SC); s.onerror = () => { scApi = null; rej(); }; document.head.appendChild(s);
+});
+function musShow(base) {
+  const m = MUS.get(base); if (!m) return;
+  m.pill.innerHTML = `<i>${m.playing ? '⏸' : '▶'}</i><b>${esc(m.name)}</b>${m.song ? `<small>${esc(m.song)}</small>` : ''}`;
+  m.pill.classList.toggle('on', m.playing); m.pill.title = m.song || `Play ${m.name}`;
+}
+function musPlay(base) {
+  const m = MUS.get(base); if (!m) return;
+  for (const [k, o] of MUS) if (k !== base && o.playing) o.w?.pause();   // one artist at a time
+  if (m.w) return m.playing ? m.w.pause() : m.w.play();
+  if (m.iframe) return;   // still loading
+  m.iframe = document.createElement('iframe'); m.iframe.className = 'schide'; m.iframe.allow = 'autoplay; encrypted-media'; m.iframe.title = 'SoundCloud player';
+  m.iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.url)}&auto_play=false&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false`;
+  document.body.appendChild(m.iframe);
+  m.pill.innerHTML = `<i>…</i><b>${esc(m.name)}</b>`;
+  loadSC().then(SC => {
+    const w = SC.Widget(m.iframe); let skips = 0, started = false;
+    const tell = on => { m.playing = on; if (on) { musOn = base; for (const [k, o] of MUS) if (k !== base && o.playing) o.w?.pause(); } w.getCurrentSound(s => { m.song = s?.title || ''; musShow(base); }); musShow(base); };
+    w.bind(SC.Widget.Events.PLAY_PROGRESS, e => { if (e.currentPosition > 0) started = true; });
+    w.bind(SC.Widget.Events.PLAY, () => tell(true)); w.bind(SC.Widget.Events.PAUSE, () => tell(false)); w.bind(SC.Widget.Events.FINISH, () => tell(false));
+    const check = () => setTimeout(() => { if (!m.iframe?.isConnected || started) return; w.isPaused(p => { if (p && skips++ < 3) { w.next(); w.play(); check(); } }); }, 2500);
+    w.bind(SC.Widget.Events.READY, () => { m.w = w; w.getSounds(list => { const n = (list || []).length; if (n > 1) w.skip(Math.floor(Math.random() * n)); w.play(); check(); }); });
+  }, () => { window.open(m.url, '_blank', 'noopener'); m.iframe?.remove(); m.iframe = null; musShow(base); });
+}
+// Tap or double-tap: a single tap waits a moment to see if a second one follows.
+function tapOrDouble(el, one, two) {
+  let t = null; el.onclick = () => { if (t) { clearTimeout(t); t = null; two(); } else t = setTimeout(() => { t = null; one(); }, 260); };
+}
+// Next song in that artist's list (back to the first after the last); starts it if nothing was playing yet.
+function musNext(base) {
+  const m = MUS.get(base); if (!m) return;
+  if (!m.w) return musPlay(base);
+  for (const [k, o] of MUS) if (k !== base && o.playing) o.w?.pause();
+  m.w.getSounds(list => m.w.getCurrentSoundIndex(i => { const n = (list || []).length || 1; m.w.skip(((i ?? 0) + 1) % n); m.w.play(); }));
+}
+function musDrop(base) { const m = MUS.get(base); if (!m) return; m.w?.pause(); m.iframe?.remove(); m.pill.remove(); MUS.delete(base); }
+// Called with the HUD: builds/removes pills when the set of artists on the board changes.
+function drawMusic() {
+  const box = $('music'); if (!box) return;
+  const bases = G ? [...new Set(G.towers.map(t => BYID[t.spec.pet]).filter(p => p?.kind === 'artist' && ARTISTS[p.base]?.song).map(p => p.base))].sort() : [];
+  const key = bases.join(','); if (key === musKey) return; musKey = key;
+  for (const b of [...MUS.keys()]) if (!bases.includes(b)) musDrop(b);
+  for (const b of bases) if (!MUS.has(b)) {
+    const pill = document.createElement('button'); pill.className = 'mus'; tapOrDouble(pill, () => musPlay(b), () => musNext(b));
+    MUS.set(b, { name: ARTISTS[b].name, url: ARTISTS[b].song, pill, playing: false, song: '' }); musShow(b);
+  }
+  for (const b of bases) box.appendChild(MUS.get(b).pill);   // keep them in a steady order
+  box.hidden = !bases.length;
+}
+function stopMusic() { for (const b of [...MUS.keys()]) musDrop(b); musKey = ''; if ($('music')) $('music').hidden = true; }
+
 function drawHud() {
   const p = meP();
+  drawMusic();
   $('h-wave').textContent = `${G.wave}/${G.maxWaves}`;
   $('h-lives').textContent = Math.max(0, Math.ceil(G.lives));
   $('h-cash').textContent = '$' + Math.floor(p.cash);
@@ -1291,7 +1351,11 @@ $('exit').onclick = async () => {
   leave();
 };
 addEventListener('beforeunload', e => { if (G && RUN && !RUN.paid) e.preventDefault(); });
+// Closing the tab in a duo game: say so straight away (keepalive survives the page closing), so the other player
+// carries on solo at once instead of waiting.
+addEventListener('pagehide', e => { if (NET && G && !e.persisted && G.phase !== 'won' && G.phase !== 'lost') NET.leave(true); });
 function leave() {
+  stopMusic();
   G = null; NET = null; RUN = null; endShown = false; goneTold = false;
   if (LOBBY) { const L = LOBBY; LOBBY = null; L.lobby.close(); }
   $('game').hidden = true; $('setup').hidden = false; $('netwait').hidden = true;
@@ -1414,8 +1478,22 @@ addEventListener('keydown', e => {
 // ---------- frame loop ----------
 let hudTick = 0, looping = false;
 // Local testing only (?testloop): run the loop on a timer, so a game keeps going in a background tab.
+// Duo: browsers stop animation frames in a hidden tab, which used to freeze the game for both players whenever one of
+// you switched tabs. A Web Worker's timer keeps running in the background, so a hidden tab keeps stepping the game on it.
+let bgQ = null, bgWorker = null;
+function bgTick() {
+  if (!bgWorker) {
+    bgWorker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 40)'], { type: 'text/javascript' })));
+    bgWorker.onmessage = () => { if (bgQ && (document.hidden || performance.now() - bgQ.at > 120)) { const q = bgQ; bgQ = null; q.go(performance.now()); } };
+  }
+}
 const raf = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('testloop')
-  ? cb => setTimeout(() => cb(performance.now()), 33) : cb => requestAnimationFrame(cb);
+  ? cb => setTimeout(() => cb(performance.now()), 33)
+  : cb => {
+    let done = false; const go = t => { if (!done) { done = true; cb(t); } };
+    requestAnimationFrame(go);
+    if (NET) { bgTick(); bgQ = { go, at: performance.now() }; }
+  };
 function frame(now) {
   if (!G) { looping = false; return; }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -1529,7 +1607,7 @@ function frame(now) {
   // screen shake from big abilities
   let sx = 0, sy = 0;
   if (shake > 0.002) { sx = (Math.random() - 0.5) * shake; sy = (Math.random() - 0.5) * shake; camera.position.x += sx; camera.position.y += sy; shake *= Math.pow(0.02, dt); } else shake = 0;
-  renderer.render(scene, camera);
+  if (!document.hidden) renderer.render(scene, camera);   // a hidden duo tab keeps playing, but skips drawing
   camera.position.x -= sx; camera.position.y -= sy;
   raf(frame);
 }

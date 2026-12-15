@@ -745,7 +745,12 @@ function wireMusic(root, autoplay = false) {
     m.innerHTML = `<button class="mpill">▶ ${esc(m.dataset.name)}</button><iframe class="schide" allow="autoplay; encrypted-media" src="${src}" title="SoundCloud player"></iframe>`;
     const pill = $('.mpill', m); let playing = false;
     const show = (on, song = '') => { playing = on; pill.innerHTML = `${on ? '⏸' : '▶'} ${esc(m.dataset.name)}${song ? ` <span>· ${esc(song)}</span>` : ''}`; pill.title = song; pill.classList.toggle('on', on); };
-    kickPlayer($('iframe', m), show).then(w => { pill.onclick = () => w ? (playing ? w.pause() : w.play()) : window.open(m.dataset.song, '_blank', 'noopener'); });
+    // tap = play/pause, double-tap = next song (back to the first after the last)
+    kickPlayer($('iframe', m), show).then(w => {
+      const one = () => w ? (playing ? w.pause() : w.play()) : window.open(m.dataset.song, '_blank', 'noopener');
+      const two = () => w ? w.getSounds(list => w.getCurrentSoundIndex(i => { const n = (list || []).length || 1; w.skip(((i ?? 0) + 1) % n); w.play(); })) : one();
+      let t = null; pill.onclick = () => { if (t) { clearTimeout(t); t = null; two(); } else t = setTimeout(() => { t = null; one(); }, 260); };
+    });
   };
   if (autoplay) play(); else $('.playbtn', m).onclick = play;
 }

@@ -246,3 +246,20 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .hrw img { width: 34px; height: 34px; object-fit: contain; }
 .hrw .bad { color: var(--loss); } .hrw small { color: var(--muted); }
 .hmore { width: 100%; margin-top: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; color: var(--muted); }
+
+/* artist music: one pill per artist on the board, stacked down the left edge between the top bar and the hotbar */
+.music { position: absolute; left: 10px; top: calc(66px + env(safe-area-inset-top)); bottom: calc(112px + env(safe-area-inset-bottom)); width: 168px;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto; pointer-events: none !important; scrollbar-width: none; }
+.music::-webkit-scrollbar { display: none; }
+.mus { pointer-events: auto; touch-action: manipulation; user-select: none; flex: none; display: grid; grid-template-columns: 18px 1fr; align-items: center; column-gap: 6px; text-align: left; width: 100%;
+  background: rgba(20, 16, 42, .85); border: 1px solid rgba(255, 85, 0, .45); border-radius: 12px; padding: 5px 9px; color: var(--text, #fff); }
+.mus i { font-style: normal; font-size: 13px; grid-row: span 2; text-align: center; color: #ff8a2e; }
+.mus b { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus small { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus.on { background: linear-gradient(90deg, rgba(255, 85, 0, .9), rgba(255, 138, 46, .85)); border-color: #ff8a2e; }
+.mus.on i, .mus.on small { color: #fff; }
+.schide { position: fixed; left: -9999px; top: 0; width: 300px; height: 120px; border: 0; }
+@media (max-width: 560px) {
+  .music { width: 112px; top: calc(160px + env(safe-area-inset-top)); bottom: calc(96px + env(safe-area-inset-bottom)); gap: 4px; }
+  .mus { padding: 4px 7px; column-gap: 4px; grid-template-columns: 14px 1fr; } .mus b { font-size: 11px; } .mus small { font-size: 9px; }
+}

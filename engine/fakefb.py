@@ -166,8 +166,8 @@ class H(BaseHTTPRequestHandler):
     def do_PATCH(self):
         self.write('patch')
 
-    def do_POST(self):
-        self.write('post')
+    def do_POST(self):   # like Firebase: ?x-http-method-override=PATCH turns a POST (e.g. sendBeacon) into a PATCH
+        self.write('patch' if 'x-http-method-override=patch' in self.path.lower() else 'post')
 
     def do_DELETE(self):
         self.write('delete')

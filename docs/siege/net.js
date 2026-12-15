@@ -139,8 +139,11 @@ export class Lockstep {
   // Stop waiting for the other player: they're out from their last beat on.
   dropOther() { this.gone = this.otherThrough; return this.lobby.put(`left/${this.other}`, this.otherThrough).catch(() => {}); }
   // Leaving: my last commands, beat and "left" go in one write, so the other player knows exactly where I stopped.
-  leave() {
+  leave(closing = false) {
     const body = { ...this.pending, [`beat/${this.me}`]: this.through, [`left/${this.me}`]: this.through }; this.pending = {};
+    // A closing page: sendBeacon is a plain POST (no CORS preflight), so browsers always send it; Firebase reads
+    // x-http-method-override=PATCH and treats it as a PATCH.
+    if (closing) { if (navigator.sendBeacon?.(this.lobby.path() + '?x-http-method-override=PATCH', JSON.stringify(body))) return Promise.resolve(); return fetch(this.lobby.path(), { method: 'PATCH', body: JSON.stringify(body), keepalive: true }).catch(() => {}); }
     return this.lobby.patch(body).catch(() => {});
   }
   // fingerprints: every 90 ticks
