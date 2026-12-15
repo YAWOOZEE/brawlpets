@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=54';
+import * as S from './sim.js?v=55';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
@@ -12,6 +12,7 @@ import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const thumb = id => `art/pets/sm/${encodeURIComponent(id)}.png`;
+const LOADOUT_N = 6;   // pets in a loadout
 let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says who you are ('Y' in practice without it)
 
 // ---------- data ----------
@@ -184,7 +185,7 @@ function pickOver(key) {
 }
 
 function defaultLoadout() {
-  const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin'];
+  const want = ['Damage Dealer', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
   return want.map(role => {
     const p = PETS.find(x => MODELS.has(x.id) && roleOf(x) === role) || PETS.find(x => roleOf(x) === role);
     return p ? { pet: p.id, finish: '', size: '' } : null;
@@ -194,8 +195,8 @@ function defaultLoadout() {
 function defaultMine() {
   const score = x => (x.tier || 0) + (x.pet.finish ? 2 : 0) + (x.pet.size ? 2 : 0) + (MODELS.has(x.pet.id) ? 1 : 0);
   const list = MYPETS.filter(x => BYID[x.pet.id]).sort((a, b) => score(b) - score(a)), out = [], roles = new Set();
-  for (const x of list) { const r = roleOf(BYID[x.pet.id]); if (out.length < 5 && !roles.has(r)) { roles.add(r); out.push(x.uid); } }
-  for (const x of list) if (out.length < 5 && !out.includes(x.uid)) out.push(x.uid);
+  for (const x of list) { const r = roleOf(BYID[x.pet.id]); if (out.length < LOADOUT_N && !roles.has(r)) { roles.add(r); out.push(x.uid); } }
+  for (const x of list) if (out.length < LOADOUT_N && !out.includes(x.uid)) out.push(x.uid);
   return out;
 }
 
@@ -221,7 +222,7 @@ function renderSetup() {
   $('rwline').innerHTML = R ? `Clear ${S.MODES[setup.mode].name}: <b>${rewardText(setup.mode)}</b> each. Lose: 🪙 ${ECON[setup.mode].perWave} back for every wave you got through.` : '';
   $('rwline').hidden = !R;
   const ready = !!(LOBBY && LOBBY.lobby.data?.ready?.[ME]);
-  $('loadout').innerHTML = [0, 1, 2, 3, 4].map(i => {
+  $('loadout').innerHTML = [...Array(LOADOUT_N).keys()].map(i => {
     const s = specOf(slots()[i]), p = s && BYID[s.pet];
     if (!p) return `<button class="slot empty" data-slot="${i}" ${ready ? 'disabled' : ''}>+</button>`;
     const role = roleOf(p), st = S.towerStats({ role, size: s.size, finish: s.finish });

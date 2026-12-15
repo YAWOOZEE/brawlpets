@@ -22,7 +22,7 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .choice b { display: block; font-family: "Lilita One"; font-weight: 400; font-size: 17px; }
 .choice span { font-size: 12px; color: var(--muted); }
 .choice.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 201, 60, .15); }
-.loadout { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.loadout { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .slot { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 8px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 150px; }
 .slot img { width: 64px; height: 64px; object-fit: contain; }
 .slot .nm { font-size: 12px; text-align: center; line-height: 1.15; }
@@ -114,11 +114,13 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); font-family: "Lilita One"; font-size: 24px; z-index: 20; }
 
 @media (max-width: 560px) {
-  .hs { width: 60px; } .hs img { width: 38px; height: 38px; }
-  .hstat { padding: 2px 7px; } .hstat b { font-size: 15px; } .hb { min-width: 34px; height: 34px; padding: 0 7px; font-size: 13px; }
-  .hbar { gap: 5px; }
+  .hotbar { gap: 5px; }
+  .hs { width: min(60px, calc((100vw - 50px) / 6)); } .hs img { width: 36px; height: 36px; } .hs .c { font-size: 13px; }
+  .hstat { padding: 2px 6px; } .hstat b { font-size: 14px; } .hstat span { font-size: 9px; }
+  .hb { min-width: 32px; height: 34px; padding: 0 6px; font-size: 13px; }
+  .hbar { gap: 4px; padding-left: 6px; padding-right: 6px; }
   .tpanel { left: 10px; right: 10px; width: auto; bottom: calc(92px + env(safe-area-inset-bottom)); }
-  .loadout { gap: 5px; } .slot img { width: 48px; height: 48px; } .slot { min-height: 128px; }
+  .loadout { gap: 5px; grid-template-columns: repeat(3, 1fr); } .slot img { width: 48px; height: 48px; } .slot { min-height: 128px; }
 }
 
 /* pet info card in the picker */

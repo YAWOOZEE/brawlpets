@@ -111,7 +111,7 @@ export const ROLES = {
   Controller:      { cost: 325, range: 3.4, dmg: 7, rate: 1, kind: 'single', slow: [0.3, 1.4], icon: '🌀' },
   Assassin:        { cost: 275, range: 2.4, dmg: 6.5, rate: 2.4, kind: 'single', icon: '🗡️' },
   Support:         { cost: 350, range: 6, dmg: 4, rate: 1, kind: 'single', aura: { dmg: 0.2, range: 0.1 }, icon: '💚' },
-  Artist:          { cost: 450, range: 5, dmg: 1.75, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
+  Artist:          { cost: 450, range: 5, dmg: 1.575, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
   // Candy lobs a syrup bottle every 6 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
   // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
   Candy:           { cost: 425, range: 4.0, dmg: 30, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 2.5, slow: 0.15, dps: 0.1 }, icon: '🍬' },
@@ -120,7 +120,7 @@ export const ROLES = {
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
-  Farm:            { cost: 400, range: 1.5, dmg: 22, rate: 0.5, kind: 'farm', icon: '🌾' },
+  Farm:            { cost: 400, range: 1.5, dmg: 20, rate: 0.5, kind: 'farm', icon: '🌾' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -224,7 +224,7 @@ export const DUO_HP = 2;
 // (two loadouts, two Kaiju, more boosts and coverage), and solo felt harder in play.
 export const SOLO_HP = 0.8;
 
-// players: [{ id, name, loadout: [spec x5] }]
+// players: [{ id, name, loadout: [spec x6] }]
 export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
   const m = MAPS[map], md = MODES[mode];
   return {
