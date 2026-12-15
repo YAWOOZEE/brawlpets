@@ -772,6 +772,110 @@ function standee(petId, height) {
   const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a3366 }));
   g.add(card, stand); g.userData.billboard = true; return g;
 }
+// Finish looks on 3D pets, the same as in Brawl Pets (app.js styleModel): the model's own texture is gradient-mapped
+// into the finish's colours, its shine changes, and it glows in time (Electric flickers; Glitch flashes a corrupted
+// copy of its texture; Rainbow cycles its glow through the hues). Materials are made once per pet + finish and shared
+// by every copy of that pet; the glow is driven for all of them at once in finishTick().
+const V3D = {
+  Frost: { map: ['#ffffff', '#dff7ff', '#8fd4ff', '#3f86cc'], amt: .75, wash: .15, lift: .3, rough: .15, metal: .1, glow: [.3, .55, .75], pulse: 3.2 },
+  Aqua: { map: ['#e6ffff', '#6ff0ff', '#1aa8d8', '#0a5a9a'], amt: .65, wash: .15, lift: .15, rough: .1, metal: .05, glow: [.1, .45, .55], pulse: 2.4 },
+  Cosmic: { map: ['#fff0ff', '#d79bff', '#7a3cff', '#1a0a4a'], amt: .5, wash: .12, rough: .3, metal: .35, glow: [.45, .2, .8], pulse: 2.6 },
+  Electric: { map: ['#ffffff', '#9fe8ff', '#3f8cff', '#2a1a8a'], amt: .58, wash: .15, rough: .3, metal: .3, glow: [.55, .85, 1], flicker: true },
+  Meteor: { map: ['#fff3b0', '#ffb030', '#e8401a', '#4a0800'], amt: .65, wash: .2, rough: .45, metal: .2, glow: [1, .4, .08], pulse: 1.6 },
+  Toxic: { map: ['#f4ffb0', '#a8ff3a', '#22c93a', '#063a18'], amt: .65, wash: .2, rough: .25, metal: .1, glow: [.45, 1, .15], pulse: 1.8 },
+  Shadow: { map: ['#cdb4ff', '#6a3cf0', '#22094f', '#030008'], amt: .62, wash: .18, dark: .35, rough: .6, metal: .15, glow: [.5, .25, 1], pulse: 2.6, low: true },
+  Rainbow: { rough: .25, metal: .15, rainbow: true },
+  Glitch: { glitch: true },
+};
+const FIN_ROUGH = .8, FIN_EASE = .4, FIN_TEX = 512;
+const finCache = new Map(), finMats = new Map();   // pet|finish -> Map(original material -> finished one); finish -> [materials]
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function texCanvas(img) {
+  const w0 = img.width || img.videoWidth, h0 = img.height || img.videoHeight, k = Math.min(1, FIN_TEX / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+  c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, c.width, c.height); return c;
+}
+function finGradMap(x, w, h, stops) {
+  const cols = stops.map(hexRGB), d = x.getImageData(0, 0, w, h), p = d.data, n = cols.length - 1;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = 1 - (p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114) / 255, f = Math.min(n - 1e-6, l * n), k = Math.floor(f), t = f - k;
+    for (let c = 0; c < 3; c++) p[i + c] = cols[k][c] + (cols[k + 1][c] - cols[k][c]) * t;
+  }
+  return d;
+}
+function finRecolor(c, v) {
+  const x = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
+  if (v.dark) { x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgba(40,20,80,${v.dark})`; x.fillRect(0, 0, w, h); }
+  const m = document.createElement('canvas'); m.width = w; m.height = h; const mx = m.getContext('2d', { willReadFrequently: true });
+  mx.drawImage(c, 0, 0); mx.putImageData(finGradMap(mx, w, h, v.map), 0, 0);
+  x.globalCompositeOperation = 'color'; x.globalAlpha = v.amt; x.drawImage(m, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = v.wash; x.drawImage(m, 0, 0);
+  if (v.lift) { x.globalCompositeOperation = 'screen'; x.globalAlpha = v.lift; x.drawImage(m, 0, 0); }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  return c;
+}
+function finGlitch(c) {
+  const x = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
+  const sI = x.getImageData(0, 0, w, h), d = x.createImageData(w, h), a = sI.data, b = d.data, sh = Math.round(w * .02);
+  for (let y = 0; y < h; y++) {
+    const off = (y >> 4) % 3 === 0 ? Math.round(w * .04 * Math.sin(y * 7.1)) : 0;
+    for (let xx = 0; xx < w; xx++) {
+      const o = (y * w + xx) * 4, at = dx => (y * w + Math.min(w - 1, Math.max(0, xx + off + dx))) * 4;
+      b[o] = a[at(sh)] >> 5 << 5; b[o + 1] = a[at(0) + 1] >> 5 << 5; b[o + 2] = a[at(-sh) + 2] >> 5 << 5; b[o + 3] = 255;
+    }
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+function texLike(orig, canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.flipY = orig.flipY; t.wrapS = orig.wrapS; t.wrapT = orig.wrapT; t.colorSpace = orig.colorSpace || THREE.SRGBColorSpace;
+  t.offset.copy(orig.offset); t.repeat.copy(orig.repeat); t.rotation = orig.rotation; t.center.copy(orig.center); t.channel = orig.channel;
+  t.needsUpdate = true; return t;
+}
+function finishMaterial(orig, finish) {
+  const v = V3D[finish]; if (!v || !orig?.isMeshStandardMaterial) return orig;
+  const m = orig.clone(), img = orig.map?.image;
+  if (v.rough != null) m.roughness = v.rough + (FIN_ROUGH - v.rough) * FIN_EASE;
+  if (v.metal != null) m.metalness = v.metal * (1 - FIN_EASE);
+  try {
+    if (img && v.map) { m.map = texLike(orig.map, finRecolor(texCanvas(img), v)); }
+    if (img && v.glitch) { m.userData.clean = orig.map; m.userData.bad = texLike(orig.map, finGlitch(texCanvas(img))); m.userData.next = performance.now() + 600 + Math.random() * 1800; }
+  } catch (e) { console.warn('finish texture', e); }
+  if (v.glow || v.rainbow) { m.emissiveMap = m.map || null; m.emissive = new THREE.Color(0, 0, 0); m.emissiveIntensity = 1; }
+  m.userData.fin = finish; m.userData.ph = Math.random() * 6.28;
+  (finMats.get(finish) || finMats.set(finish, []).get(finish)).push(m);
+  return m;
+}
+// Give a freshly fitted model its finish look (shared materials per pet + finish).
+function applyFinish(model, petId, finish) {
+  if (!finish || !V3D[finish]) return;
+  const key = petId + '|' + finish; let map = finCache.get(key);
+  if (!map) finCache.set(key, map = new Map());
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const one = mt => { if (!map.has(mt)) map.set(mt, finishMaterial(mt, finish)); return map.get(mt); };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}
+// Every frame: glows breathe (or flicker), Rainbow cycles hues, Glitch flashes its corrupted texture now and then.
+const _fc = new THREE.Color();
+function finishTick(time) {
+  const now = performance.now();
+  for (const [finish, mats] of finMats) {
+    const v = V3D[finish];
+    for (const m of mats) {
+      if (v.glow) {
+        const k = (v.flicker ? (Math.random() < .05 ? .9 : .2 + .06 * Math.sin(time * 9)) : .28 + .16 * Math.sin(time / v.pulse * Math.PI * 2 + m.userData.ph)) * (v.low ? .7 : 1);
+        m.emissive.setRGB(v.glow[0] * k, v.glow[1] * k, v.glow[2] * k);
+      } else if (v.rainbow) { _fc.setHSL((time * 0.25 + m.userData.ph / 6.28) % 1, 1, 0.5); m.emissive.copy(_fc).multiplyScalar(0.35); }
+      else if (v.glitch && m.userData.bad && now > m.userData.next) {
+        const on = m.map !== m.userData.bad;
+        m.map = on ? m.userData.bad : m.userData.clean; m.needsUpdate = true;
+        m.userData.next = now + (on ? 70 + Math.random() * 90 : 700 + Math.random() * 1800);
+      }
+    }
+  }
+}
 function makeTowerVisual(spec, forGhost = false) {
   const pet = BYID[spec.pet];
   const root = new THREE.Group();
@@ -793,6 +897,7 @@ function makeTowerVisual(spec, forGhost = false) {
   if (MODELS.has(spec.pet)) {
     loadModel(spec.pet).then(src => {
       const v = src ? fitModel(src, h, 1.15 * (h / 1.0)) : standee(spec.pet, h);
+      if (src && !forGhost) applyFinish(v, spec.pet, spec.finish);
       if (forGhost) v.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; } });
       body.add(v); if (v.userData.billboard) root.userData.billboard = v;
     });
@@ -1668,6 +1773,7 @@ function frame(now) {
     if (u.billboard) u.billboard.rotation.y = Math.atan2(camera.position.x - o.position.x - board.position.x, camera.position.z - o.position.z - board.position.z) - u.body.rotation.y;
     if (u.glow) u.glow.material.color.setHSL(...hslPulse(u.t.spec.finish, time));
   }
+  finishTick(time);
   if (ghost?.userData.billboard) ghost.userData.billboard.rotation.y = Math.atan2(camera.position.x - ghost.position.x - board.position.x, camera.position.z - ghost.position.z - board.position.z);
   if (ambientUpd) ambientUpd(dt, time);
   if (curTheme?._water) curTheme._water.map.offset.set(time * 0.02, Math.sin(time * 0.4) * 0.05);
