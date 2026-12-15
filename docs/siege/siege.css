@@ -231,3 +231,18 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
 .dsbar { height: 10px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
 .dsbar i { display: block; height: 100%; background: #b48bff; border-radius: 999px; }
 .dsbar i.me { background: #ffd166; }
+
+/* past games */
+.htabs { display: flex; gap: 6px; margin: 0 0 8px; }
+.htabs button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+.htabs button.on { border-color: var(--gold); color: var(--gold); }
+.hrow { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 14px; padding: 9px 10px; margin-bottom: 7px; }
+.hrow.won { border-left-color: var(--win); } .hrow.lost { border-left-color: var(--loss); } .hrow.left { opacity: .7; }
+.hres { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.hmain b { font-family: "Lilita One"; font-weight: 400; font-size: 16px; }
+.hmain .hmeta, .hmain .hst { color: var(--muted); font-size: 12px; }
+.hrw { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; font-size: 13px; }
+.hrw img { width: 34px; height: 34px; object-fit: contain; }
+.hrw .bad { color: var(--loss); } .hrw small { color: var(--muted); }
+.hmore { width: 100%; margin-top: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; color: var(--muted); }

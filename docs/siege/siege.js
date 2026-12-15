@@ -212,6 +212,75 @@ function renderAcct() {
   }
 }
 
+// ---------- past games ----------
+// Coin games come from the database (/siege/<player>/<run>: map, mode, fee, t, duo, end, stats), so both players can
+// see each other's. Practice games are kept on this device only (localStorage siege.log, newest 60).
+const PLOG = 'siege.log';
+const practiceLog = () => { try { return JSON.parse(localStorage.getItem(PLOG)) || []; } catch { return []; } };
+let histWho = 'me', histN = 8, gameT0 = null;
+// What the end screen knows that's worth keeping: your pops, damage, lives left, best pet, and your share in a duo.
+function gameStats() {
+  const p = meP(), by = {};
+  for (const t of G.towers.concat(G.soldTowers || [])) if (t.p === p.id) by[t.spec.pet] = (by[t.spec.pet] || 0) + (t.dmg || 0);
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0], total = G.players.reduce((a, x) => a + x.dmg, 0) || 1;
+  const st = { kills: p.kills, dmg: Math.round(p.dmg), lives: Math.max(0, G.lives) };
+  if (top) { st.best = top[0]; st.bestDmg = Math.round(top[1]); }
+  if (G.players.length > 1) st.share = Math.round(100 * p.dmg / total);
+  return st;
+}
+function logGame(won, survived) {
+  const st = gameStats();
+  if (RUN) {   // saved next to the run, on its own: a missing database rule can't get in the way of the reward
+    fetch(`${BP.dbUrl()}/siege/${ME}/${RUN.id}/stats.json`, { method: 'PUT', body: JSON.stringify(st) })
+      .then(r => { if (r.ok) BP.sync().then(() => !$('setup').hidden && renderHistory(), () => {}); }, () => {});
+    return;
+  }
+  const l = practiceLog();
+  l.unshift({ t: gameT0, map: G.map, mode: G.mode, practice: true, duo: NET ? 'duo' : undefined, partner: NET ? G.players.find(x => x.id !== ME)?.name : undefined,
+    end: { won, waves: survived, coins: 0, t: new Date().toISOString() }, stats: st });
+  localStorage.setItem(PLOG, JSON.stringify(l.slice(0, 60)));
+}
+function historyRows() {
+  const mine = online() ? BP.siegeRuns(BP.ME) : {}, theirs = online() && BP.PARTNER ? BP.siegeRuns(BP.PARTNER) : {};
+  const duoName = (run, other, name) => run.duo && Object.values(other).some(x => x?.duo === run.duo) ? name : run.duo ? 'your partner' : '';
+  if (histWho === 'practice') return practiceLog().map(r => ({ ...r, with: r.partner || '' }));
+  const [runs, other, name] = histWho === 'them' ? [theirs, mine, 'you'] : [mine, theirs, BP?.PARTNER ? BP.player(BP.PARTNER).name : ''];
+  return Object.entries(runs).filter(([, r]) => r && r.t).map(([id, r]) => ({ ...r, id, with: duoName(r, other, name) }));
+}
+const histDate = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+function histRow(r) {
+  const e = r.end, m = S.MAPS[r.map], md = S.MODES[r.mode], max = md?.waves || '?';
+  const res = !e ? ['left', '⏸', 'Unfinished'] : e.won ? ['won', '🏆', `Won · all ${max} waves`] : ['lost', '💀', `Lost · got through ${e.waves} of ${max}`];
+  const mins = e && r.t ? Math.round((new Date(e.t) - new Date(r.t)) / 60000) : null;
+  const who = r.duo ? `🤝 ${r.with ? 'With ' + esc(r.with) : 'Duo'}` : '👤 Solo';
+  const st = r.stats, best = st?.best && BYID[st.best];
+  const eggs = Object.values(e?.eggs || {});
+  return `<div class="hrow ${res[0]}"><div class="hres">${res[1]}</div>
+    <div class="hmain"><b>${esc(m?.name || r.map)} · ${esc(md?.name || r.mode)}</b>
+      <span>${res[2]}</span>
+      <span class="hmeta">${who} · ${histDate(r.t)}${mins != null && mins >= 0 && mins < 600 ? ` · ${mins} min` : ''}</span>
+      ${st ? `<span class="hst">💥 ${fmtC(st.kills)} pops · ${fmtC(st.dmg)} dmg${st.share != null ? ` (${st.share}%)` : ''} · ❤️ ${st.lives}${best ? ` · ⭐ ${esc(best.name)}` : ''}</span>` : ''}</div>
+    <div class="hrw">${r.practice ? '<small>Practice</small>' : `${e ? `<span>🪙 +${fmtC(e.coins)}</span>` : `<span class="bad">🪙 −${fmtC(r.fee || 0)}</span>`}`}
+      ${eggs.map(x => { const p = BYID[x.pet?.id]; return p ? `<img src="${thumb(p.id)}" alt="" title="${esc(p.name)}${x.pet.finish ? ' · ' + esc(x.pet.finish) : ''}">` : '🥚'; }).join('')}</div></div>`;
+}
+function renderHistory() {
+  const box = $('hist'); if (!box) return;
+  const hasP = online() && !!BP.PARTNER, hasPr = practiceLog().length > 0;
+  if (!online() && histWho !== 'practice') histWho = 'practice';
+  const tabs = [online() && ['me', 'You'], hasP && ['them', BP.player(BP.PARTNER).name], hasPr && ['practice', 'Practice']].filter(Boolean);
+  const rows = historyRows().sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  const done = rows.filter(r => r.end), wins = done.filter(r => r.end.won).length;
+  const net = rows.reduce((a, r) => a + (r.end?.coins || 0) - (r.fee || 0), 0);
+  $('histsum').textContent = rows.length ? `${rows.length} game${rows.length === 1 ? '' : 's'} · ${wins} won${done.length ? ` (${Math.round(100 * wins / done.length)}%)` : ''}${histWho !== 'practice' ? ` · 🪙 ${net >= 0 ? '+' : '−'}${fmtC(Math.abs(net))} net` : ''}` : '';
+  box.innerHTML = (tabs.length > 1 ? `<div class="htabs">${tabs.map(([k, n]) => `<button class="${histWho === k ? 'on' : ''}" data-hist="${k}">${esc(n)}</button>`).join('')}</div>` : '')
+    + (rows.length ? rows.slice(0, histN).map(histRow).join('') : `<p class="note">${histWho === 'practice' ? 'No practice games on this device yet.' : 'No games yet. Your games show up here once you play one.'}</p>`)
+    + (rows.length > histN ? `<button class="alt hmore" id="hmore">Show more (${rows.length - histN} older)</button>` : '');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-hist]'); if (t) { histWho = t.dataset.hist; histN = 8; renderHistory(); return; }
+  if (e.target.closest('#hmore')) { histN += 20; renderHistory(); }
+});
+
 function renderSetup() {
   renderAcct();
   const lock = !!LOBBY, R = real();
@@ -241,7 +310,7 @@ function renderSetup() {
   $('practice').checked = !!setup.practice;
   $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : noPetsText() + ' Or play practice.')
     : 'Practice: any pet, with any finish and size you like. Free, and no rewards.';
-  renderLobby();
+  renderLobby(); renderHistory();
 }
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-map]'), md = e.target.closest('[data-mode]'), sl = e.target.closest('[data-slot]');
@@ -928,7 +997,7 @@ async function startDuo(d) {
   netUpdate(LOBBY.lobby.data);
 }
 function startGame({ map, mode, seed, players, run }) {
-  G = S.newGame({ map, mode, seed, players });
+  G = S.newGame({ map, mode, seed, players }); gameT0 = new Date().toISOString();
   BOSSES = pickBosses(seed, Math.floor(G.maxWaves / 10));
   RUN = run ? { id: run, mode, paid: null } : null;
   specsUI = meP().loadout;
@@ -1279,6 +1348,7 @@ function showEnd(kind, why = '') {
     <div class="row">${!NET && !RUN ? '<button class="go small" id="again">Play again</button>' : ''}</div>
     <button class="alt" id="toSetup">${NET ? 'Back' : 'Change loadout'}</button></div>`;
   $('endbox').hidden = false;
+  logGame(won, survived);
   if ($('again')) $('again').onclick = playSolo;
   $('toSetup').onclick = leave;
   if (NET) { NET.flush(G.tick, speed, true); LOBBY?.lobby.close(); }

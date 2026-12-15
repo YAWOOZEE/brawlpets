@@ -7,7 +7,7 @@
 <title>Pet Siege · Brawl Pets</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
-<link rel="stylesheet" href="siege/siege.css?v=16">
+<link rel="stylesheet" href="siege/siege.css?v=17">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -37,6 +37,9 @@
     <p class="note" id="lnote"></p>
     <div class="playrow"><button class="go" id="play">Play</button><button class="go duo" id="duo" hidden>Play with…</button></div>
     <label class="prac" id="prac" hidden><input type="checkbox" id="practice"> Practice: any pet, free, no rewards</label>
+    <h2>Past games</h2>
+    <p class="note" id="histsum" style="margin-top:-6px"></p>
+    <div class="hist" id="hist"></div>
   </div>
 </section>
 
@@ -81,6 +84,6 @@
   <div class="loading" id="loading">Loading pets…</div>
 </section>
 
-<script type="module" src="siege/siege.js?v=106"></script>
+<script type="module" src="siege/siege.js?v=107"></script>
 </body>
 </html>
