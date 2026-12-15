@@ -138,7 +138,7 @@ ARTISTS = {
    "black wraparound sport sunglasses and a shiny silver grill",
    "white tank top under an oversized black leather jacket, a heavy iced-out silver Cuban link chain",
    "a small glowing orange-pink fire orb floating next to it", "hot pink, black, silver"),
- "ninevicious": ("Nine Vicious", "https://soundcloud.com/nine-vicious", ["wolf pup", "bat"],
+ "ninevicious": ("Nine Vicious", "https://soundcloud.com/ninevicious-projects", ["wolf pup", "bat"],
    "long thin black braids hanging past its shoulders",
    "a small silver nose ring and a black-and-gold grill",
    "black leather jacket over a white graphic tank top, layered silver chains",
