@@ -188,3 +188,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Candy base damage 30 -> 25 (residue damage scales with it).
 - Pet card 'How it works': every number for the pet's attack (per hit, per second, range, splash, armor), slow/residue/aura, its finish worked out from its own hit, size, upgrades, and Kaiju ability damage, at level 1 -> fully upgraded. Finish/size dropdowns no longer overflow on phones.
 - Chopper (Rampage Kaiju) no longer gets 2% stronger every wave; Rampage itself is unchanged.
+- Candy base damage 25 -> 20.
