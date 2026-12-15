@@ -7,6 +7,7 @@ import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
 import * as S from './sim.js?v=52';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
 import { THEMES } from './themes.js?v=5';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1006,8 +1007,41 @@ function netStatus() {
   el.hidden = false;
 }
 
+// Which sound each game event makes (sounds live in sfx.js). Panned left/right by where it happens on the board.
+const SHOT_SFX = { 'Damage Dealer': 'dd', Marksman: 'marks', Controller: 'ctrl', Assassin: 'assn', Support: 'supp', Kaiju: 'kaiju' };
+const AB_SFX = { bolts: 'bolt', emp: 'bolt', pound: 'kaiju', dive: 'kaiju', missiles: 'artyBoom', beam: 'kaiju' };
+function eventSfx(ev) {
+  const t = ev.id != null && ev.e !== 'pop' && ev.e !== 'crit' ? G.towers.find(x => x.id === ev.id) : null, role = t?.spec.role;
+  const eo = (ev.e === 'pop' || ev.e === 'crit') && enemyObjs.get(ev.id);
+  const x = t ? t.x : eo ? eo.position.x : ev.x ?? G.w / 2, pan = (x / G.w) * 2 - 1;
+  switch (ev.e) {
+    case 'shot': return sfx(ev.lob ? (role === 'Candy' ? 'candyLob' : 'artyFire') : SHOT_SFX[role] || 'dd', pan);
+    case 'boom': return sfx(role === 'Candy' ? 'candyPop' : 'artyBoom', pan);
+    case 'stomp': return sfx('stomp', pan);
+    case 'pulse': return sfx('frost', pan);
+    case 'music': return sfx('note', pan);
+    case 'beam': return sfx('beam', pan);
+    case 'ab': sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
+    case 'zap': return sfx('zap', pan);
+    case 'burst': return sfx('burst', pan);
+    case 'crit': return sfx('crit', pan);
+    case 'pop': return sfx(ev.type === 'boss' ? 'bossPop' : 'pop', pan);
+    case 'leak': return sfx('leak');
+    case 'farm': return t?.p === ME && sfx(ev.lucky ? 'lucky' : 'farm', pan);
+    case 'summon': return sfx('summon', pan);
+    case 'place': return sfx('place', pan);
+    case 'upgrade': return sfx('upgrade', pan);
+    case 'sell': return sfx('sell', pan);
+    case 'wave': return sfx(G.spawns.some(s => s.type === 'boss' && (s.w ?? ev.wave) === ev.wave) ? 'bossWave' : 'wave');
+    case 'cleared': return sfx('cleared');
+    case 'won': case 'lost': return sfx(ev.e);
+  }
+}
+
 function handleEvents() {
+  setSfxSpeed(speed);
   for (const ev of G.events) {
+    eventSfx(ev);
     if (ev.e === 'place') {
       const t = G.towers.find(x => x.id === ev.id); if (!t) continue;
       const o = makeTowerVisual(t.spec); o.position.set(t.x, 0, t.z); o.userData.t = t; o.userData.hop = 0;
@@ -1173,6 +1207,8 @@ function updateSelRing() {
 }
 
 $('startwave').onclick = () => { if (G.phase === 'ready' || G.phase === 'between' || S.canSkipEarly(G)) cmd({ t: G.phase === 'ready' ? 'start' : 'skip' }); };
+const sfxIcon = () => { $('sound').textContent = sfxLevel() === 1 ? '🔊' : sfxLevel() ? '🔉' : '🔇'; $('sound').title = sfxLevel() === 1 ? 'Sound: on' : sfxLevel() ? 'Sound: low' : 'Sound: off'; };
+$('sound').onclick = () => { cycleSfx(); sfxIcon(); }; sfxIcon();
 $('speed').onclick = () => { const v = speed === 1 ? 2 : speed === 2 ? 3 : 1; if (NET) cmd({ t: 'speed', v }); else { speed = v; drawHud(); } };
 $('pause').onclick = () => { paused = !paused; drawHud(); };
 $('auto').onclick = () => cmd({ t: 'auto', on: !G.autoSkip });

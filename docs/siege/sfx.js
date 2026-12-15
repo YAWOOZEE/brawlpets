@@ -1,0 +1,199 @@
+// Pet Siege sound effects: every sound is synthesized live with Web Audio (no files to download).
+// Sound is local to each player's device and never touches the game state, so it can't split a duo.
+// Crowd control: each sound has a minimum gap (longer at 2x/3x speed), a little random pitch so repeats
+// don't sound robotic, and a cap on voices playing at once; big rare sounds are louder and always get through.
+
+const KEY = 'siege.sfx';          // localStorage: '1' full, '0.4' low, '0' muted
+const LEVELS = [1, 0.4, 0];
+let ctx = null, master = null, noiseBuf = null, voices = 0, speed = 1;
+let level = (() => { const v = parseFloat(localStorage.getItem(KEY)); return LEVELS.includes(v) ? v : 1; })();
+const lastAt = new Map();
+
+export const sfxLevel = () => level;
+export function cycleSfx() {
+  level = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
+  localStorage.setItem(KEY, String(level));
+  if (master) master.gain.value = level * 0.9;
+  if (level) play('ui');
+  return level;
+}
+export const setSfxSpeed = v => { speed = v || 1; };
+
+// Browsers only allow sound after the player touches the page, so the audio starts on the first tap or key.
+export function unlockSfx() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+    master = ctx.createGain(); master.gain.value = level * 0.9;
+    master.connect(comp).connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+addEventListener('pointerdown', unlockSfx, { passive: true });
+addEventListener('keydown', unlockSfx);
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+
+// ---- building blocks -------------------------------------------------------------------------------------------
+const R = (a, b) => a + Math.random() * (b - a);
+function out(pan, dur) {   // a voice's output: its own pan, counted toward the voice cap until it ends
+  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+  if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan));
+  p.connect(master); voices++;
+  setTimeout(() => { voices--; p.disconnect(); }, (dur + 0.1) * 1000);
+  return p;
+}
+function env(g, t, peak, a, d) {   // quick attack, exponential-ish decay
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+// A pitched tone that slides from f0 to f1. vib: [rate Hz, depth Hz] wobble.
+function tone(dst, { type = 'sine', f0, f1 = f0, t = 0, a = 0.005, d = 0.15, v = 0.2, vib = null, lp = 0 }) {
+  const now = ctx.currentTime + t, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + a + d);
+  if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg).connect(o.frequency); l.start(now); l.stop(now + a + d + 0.05); }
+  env(g, now, v, a, d);
+  let n = o; if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n = o.connect(f); }
+  n.connect(g).connect(dst); o.start(now); o.stop(now + a + d + 0.05);
+}
+// Filtered noise: hisses, cracks, booms and splats. ff0 -> ff1 sweeps the filter.
+function noise(dst, { kind = 'lowpass', ff0, ff1 = ff0, q = 1, t = 0, a = 0.003, d = 0.2, v = 0.2 }) {
+  const now = ctx.currentTime + t, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  f.type = kind; f.Q.value = q; f.frequency.setValueAtTime(ff0, now); f.frequency.exponentialRampToValueAtTime(Math.max(30, ff1), now + a + d);
+  env(g, now, v, a, d);
+  s.connect(f).connect(g).connect(dst); s.start(now, Math.random() * 0.8); s.stop(now + a + d + 0.05);
+}
+
+// ---- the sounds ------------------------------------------------------------------------------------------------
+// gap: minimum ms between two of this sound (x speed), big: always plays even when many voices are busy.
+const SOUNDS = {
+  // Damage Dealer: a bright laser "pew"
+  dd: { gap: 70, len: 0.14, fn: (o, p) => { tone(o, { type: 'square', f0: 1100 * p, f1: 380 * p, d: 0.11, v: 0.07, lp: 3200 }); } },
+  // Marksman: a sharp rifle crack with a ringing tail
+  marks: { gap: 90, len: 0.4, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 2200, ff1: 900, d: 0.07, v: 0.32 });
+    noise(o, { kind: 'lowpass', ff0: 1400, ff1: 200, t: 0.01, d: 0.3, v: 0.14 });
+    tone(o, { type: 'triangle', f0: 2400 * p, f1: 1600 * p, d: 0.22, v: 0.04 });
+  } },
+  // Artillery: a deep mortar thump going up...
+  artyFire: { gap: 120, len: 0.3, fn: (o, p) => {
+    tone(o, { f0: 150 * p, f1: 55, d: 0.2, v: 0.32 });
+    noise(o, { ff0: 700, ff1: 150, d: 0.18, v: 0.16 });
+  } },
+  // ...and the boom when it lands
+  artyBoom: { gap: 110, len: 0.7, big: true, fn: (o, p) => {
+    noise(o, { ff0: 1600, ff1: 120, a: 0.004, d: 0.55, v: 0.42 });
+    tone(o, { f0: 95 * p, f1: 32, d: 0.45, v: 0.4 });
+    noise(o, { kind: 'bandpass', ff0: 300, ff1: 80, q: 0.8, t: 0.05, d: 0.5, v: 0.14 });
+  } },
+  // Controller: a wobbly "bwoing" (the slow)
+  ctrl: { gap: 90, len: 0.3, fn: (o, p) => { tone(o, { type: 'sine', f0: 620 * p, f1: 210 * p, d: 0.24, v: 0.14, vib: [26, 60] }); } },
+  // Assassin: a fast blade swish
+  assn: { gap: 55, len: 0.12, fn: (o, p) => { noise(o, { kind: 'bandpass', ff0: 2500 * p, ff1: 7000 * p, q: 3, a: 0.02, d: 0.07, v: 0.22 }); } },
+  // Support: a soft healing chime
+  supp: { gap: 140, len: 0.5, fn: (o, p) => {
+    tone(o, { type: 'triangle', f0: 1320 * p, d: 0.35, v: 0.05 });
+    tone(o, { type: 'sine', f0: 1980 * p, t: 0.04, d: 0.3, v: 0.035 });
+  } },
+  // Tank: a heavy ground stomp
+  stomp: { gap: 120, len: 0.4, fn: (o, p) => {
+    tone(o, { f0: 110 * p, f1: 38, d: 0.3, v: 0.42 });
+    noise(o, { ff0: 500, ff1: 90, d: 0.25, v: 0.2 });
+  } },
+  // Festive: an icy shimmer as the freeze ring goes out
+  frost: { gap: 160, len: 0.8, big: true, fn: (o, p) => {
+    for (let i = 0; i < 5; i++) tone(o, { f0: R(2200, 4200) * p, t: i * 0.04, d: R(0.3, 0.55), v: 0.035 });
+    noise(o, { kind: 'highpass', ff0: 5000, ff1: 9000, a: 0.02, d: 0.5, v: 0.07 });
+    tone(o, { type: 'triangle', f0: 880 * p, f1: 1320 * p, d: 0.25, v: 0.05 });
+  } },
+  // Artist: a soft note from a pentatonic scale, so overlapping beats still sound musical
+  note: { gap: 220, len: 0.5, fn: (o) => {
+    const f = [523, 587, 659, 784, 880, 1047][Math.floor(Math.random() * 6)];
+    tone(o, { type: 'triangle', f0: f, d: 0.4, v: 0.06 }); tone(o, { f0: f * 2, t: 0.01, d: 0.2, v: 0.015 });
+  } },
+  // Candy: a gentle "fwoop" as the bottle is tossed, with a liquid slosh
+  candyLob: { gap: 160, len: 0.45, fn: (o, p) => {
+    tone(o, { f0: 260 * p, f1: 720 * p, a: 0.02, d: 0.28, v: 0.1 });
+    tone(o, { f0: 420 * p, f1: 300 * p, t: 0.08, d: 0.15, v: 0.04, vib: [18, 50] });
+  } },
+  // Candy landing: the glass shatters, then a thick gloopy splat and a few bubbles
+  candyPop: { gap: 140, len: 1.1, big: true, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 3500, ff1: 6000, d: 0.12, v: 0.22 });
+    for (let i = 0; i < 6; i++) tone(o, { f0: R(3000, 6500), t: R(0, 0.09), d: R(0.08, 0.2), v: 0.03 });
+    noise(o, { ff0: 900, ff1: 120, q: 4, t: 0.02, d: 0.35, v: 0.3 });
+    tone(o, { f0: 240 * p, f1: 55, t: 0.02, d: 0.28, v: 0.3 });
+    for (let i = 0; i < 4; i++) { const f = R(280, 520); tone(o, { f0: f, f1: f * 1.9, t: 0.2 + i * R(0.08, 0.14), d: 0.06, v: 0.06 }); }
+  } },
+  // Kaiju: a huge low blast
+  kaiju: { gap: 150, len: 0.8, big: true, fn: (o, p) => {
+    tone(o, { type: 'sawtooth', f0: 110 * p, f1: 40, d: 0.5, v: 0.22, lp: 900 });
+    noise(o, { ff0: 2200, ff1: 150, d: 0.6, v: 0.36 });
+    tone(o, { f0: 70, f1: 28, d: 0.6, v: 0.35 });
+  } },
+  // Atomic Breath: a charging hum that builds into a roaring beam
+  beam: { gap: 400, len: 2.2, big: true, fn: (o) => {
+    tone(o, { type: 'sawtooth', f0: 70, f1: 220, a: 0.5, d: 1.4, v: 0.18, lp: 2400 });
+    tone(o, { type: 'square', f0: 140, f1: 440, a: 0.5, d: 1.3, v: 0.05, lp: 3000 });
+    noise(o, { kind: 'bandpass', ff0: 400, ff1: 3200, q: 0.7, a: 0.6, d: 1.4, v: 0.25 });
+  } },
+  // Kaiju abilities without their own sound: a whoosh with a low rumble
+  ability: { gap: 300, len: 1.2, big: true, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 300, ff1: 2600, q: 0.8, a: 0.15, d: 0.8, v: 0.3 });
+    tone(o, { type: 'sawtooth', f0: 90 * p, f1: 45, a: 0.05, d: 0.9, v: 0.14, lp: 700 });
+  } },
+  // Electric chains and Triple Bolt: a crackling zap
+  zap: { gap: 70, len: 0.2, fn: (o, p) => {
+    tone(o, { type: 'sawtooth', f0: R(1200, 1800) * p, f1: 300, d: 0.1, v: 0.06, vib: [90, 400] });
+    noise(o, { kind: 'highpass', ff0: 3000, d: 0.06, v: 0.08 });
+  } },
+  bolt: { gap: 120, len: 0.6, big: true, fn: (o) => {
+    noise(o, { kind: 'highpass', ff0: 1800, ff1: 500, d: 0.25, v: 0.35 });
+    tone(o, { type: 'sawtooth', f0: 2200, f1: 120, d: 0.35, v: 0.12, vib: [70, 600] });
+    tone(o, { f0: 80, f1: 35, t: 0.03, d: 0.4, v: 0.3 });
+  } },
+  // Finish bursts (Meteor fire, Toxic clouds): a small pop of flame
+  burst: { gap: 110, len: 0.35, fn: (o, p) => { noise(o, { ff0: 1800 * p, ff1: 250, d: 0.22, v: 0.14 }); } },
+  crit: { gap: 90, len: 0.2, fn: (o) => { tone(o, { type: 'square', f0: 1760, f1: 2640, d: 0.08, v: 0.04, lp: 5000 }); } },
+  // A pest popping: a tiny bubbly plink
+  pop: { gap: 40, len: 0.12, fn: (o, p) => { tone(o, { f0: 600 * p, f1: 1250 * p, d: 0.06, v: 0.09 }); } },
+  bossPop: { gap: 300, len: 1.6, big: true, fn: (o) => {
+    noise(o, { ff0: 2500, ff1: 100, d: 1.0, v: 0.45 }); tone(o, { f0: 120, f1: 30, d: 0.9, v: 0.45 });
+    [523, 659, 784, 1047].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: 0.25 + i * 0.09, d: 0.4, v: 0.08 }));
+  } },
+  leak: { gap: 350, len: 0.35, big: true, fn: (o) => { tone(o, { type: 'square', f0: 150, f1: 95, d: 0.26, v: 0.08, lp: 1200 }); } },
+  farm: { gap: 160, len: 0.3, fn: (o, p) => { tone(o, { type: 'square', f0: 1320 * p, d: 0.05, v: 0.03, lp: 4000 }); tone(o, { type: 'square', f0: 1760 * p, t: 0.06, d: 0.14, v: 0.03, lp: 4000 }); } },
+  lucky: { gap: 160, len: 0.45, big: true, fn: (o) => { [1320, 1760, 2093, 2637].forEach((f, i) => tone(o, { type: 'square', f0: f, t: i * 0.05, d: 0.12, v: 0.03, lp: 5000 })); } },
+  summon: { gap: 250, len: 0.5, fn: (o, p) => { tone(o, { type: 'triangle', f0: 180 * p, f1: 120 * p, a: 0.05, d: 0.35, v: 0.1, vib: [7, 12] }); } },
+  place: { gap: 80, len: 0.25, big: true, fn: (o) => { tone(o, { f0: 220, f1: 90, d: 0.12, v: 0.25 }); tone(o, { f0: 700, f1: 1100, t: 0.03, d: 0.08, v: 0.06 }); } },
+  upgrade: { gap: 80, len: 0.4, big: true, fn: (o) => { [660, 880, 1320].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.06, d: 0.16, v: 0.09 })); } },
+  sell: { gap: 80, len: 0.3, big: true, fn: (o) => { tone(o, { type: 'square', f0: 988, d: 0.06, v: 0.05, lp: 4000 }); tone(o, { type: 'square', f0: 1319, t: 0.07, d: 0.2, v: 0.05, lp: 4000 }); } },
+  wave: { gap: 500, len: 0.7, big: true, fn: (o) => { tone(o, { type: 'triangle', f0: 440, d: 0.16, v: 0.12 }); tone(o, { type: 'triangle', f0: 660, t: 0.16, d: 0.35, v: 0.12 }); } },
+  bossWave: { gap: 500, len: 2.0, big: true, fn: (o) => {
+    tone(o, { type: 'sawtooth', f0: 73, f1: 55, a: 0.3, d: 1.5, v: 0.2, lp: 600, vib: [5, 3] });
+    tone(o, { type: 'sawtooth', f0: 110, f1: 82, a: 0.3, d: 1.5, v: 0.1, lp: 800 });
+    noise(o, { ff0: 300, ff1: 80, a: 0.4, d: 1.4, v: 0.18 });
+  } },
+  cleared: { gap: 500, len: 0.8, big: true, fn: (o) => { [523, 659, 784, 1047].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.08, d: 0.3, v: 0.08 })); } },
+  won: { gap: 1000, len: 2.0, big: true, fn: (o) => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.13, d: 0.45, v: 0.11 })); } },
+  lost: { gap: 1000, len: 2.0, big: true, fn: (o) => { [392, 349, 311, 233].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.28, d: 0.5, v: 0.11 })); } },
+  ui: { gap: 50, len: 0.15, big: true, fn: (o) => { tone(o, { type: 'triangle', f0: 880, d: 0.08, v: 0.08 }); } },
+};
+
+export const sfxPlayed = {};   // how many times each sound played (for testing)
+export const sfxState = () => ctx?.state || 'none';
+// Plays a sound by name. pan: -1 (left) .. 1 (right).
+export function play(name, pan = 0) {
+  if (!level || !ctx || ctx.state !== 'running') return;
+  const s = SOUNDS[name]; if (!s) return;
+  const now = performance.now(), gap = s.gap * Math.max(1, speed);
+  if (now - (lastAt.get(name) || -1e9) < gap) return;
+  if (!s.big && voices > 22) return;
+  lastAt.set(name, now);
+  sfxPlayed[name] = (sfxPlayed[name] || 0) + 1;
+  s.fn(out(pan * 0.6, s.len), R(0.94, 1.06));
+}
