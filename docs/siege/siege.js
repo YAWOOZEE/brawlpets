@@ -103,6 +103,81 @@ function effectsList(spec, st) {
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
 }
 
+// "How it works" on the pet card: every number the game uses for this pet's attack, finish, size, boosts and ability,
+// at level 1 and fully upgraded (→). Kept next to effectsList so the wording matches the sim.
+function howItWorks(spec, st, mx) {
+  const R = S.ROLES[spec.role], k = R.kind, f = spec.finish, L = [], two = (a, b, u = '') => a === b ? `${a}${u}` : `${a} → ${b}${u}`;
+  const d0 = st.dmg, d1 = mx.dmg, dps0 = d0 * st.rate, dps1 = d1 * mx.rate, armor = st.pierce ? 'ignores armor' : 'armor blocks some of each hit (never more than 75%)';
+  const hit = (a, b) => two(fmt(a), fmt(b));
+  if (k === 'farm' || k === 'summon') {
+    if (k === 'farm') L.push(`Each wave: ${farmLine(spec, 0)} → ${farmLine(spec, S.MAX_LEVEL)} (drops come one by one once the wave starts)`, 'Support pets near it add cash per drop, Artists near it add more drops');
+    else L.push(`Walkers: ${summonLine(spec, 0)} → ${summonLine(spec, S.MAX_LEVEL)}`, "A walker hits the first pest it meets for all its health, loses that pest's health, and keeps going if it survives", "Walkers ignore flyers but hit hidden pests");
+  } else if (k === 'music') {
+    L.push(`Plays nonstop: ${hit(dps0, dps1)} damage per second to every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')}`);
+    L.push(`70% of it is steady damage every moment; the other 30% lands once a beat (every ${(1 / st.rate).toFixed(1)}s) as a hit on each pest, and that's what triggers the finish`);
+  } else {
+    const how = {
+      single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
+      stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
+      pulse: `Freezing ring every ${(1 / st.rate).toFixed(1)}s: ${hit(d0, d1)} to every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')}, and freezes them for ${st.freeze}s (not bosses)`,
+      splash: R.beam ? `Breath beam for ${R.beam}s, ${hit(d0, d1)} in all: the target takes 100%, pests within ${st.splash} tiles of it 70%, pests along the beam 50%`
+        : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
+    }[k];
+    if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
+    if (k !== 'single' && k !== 'music') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
+    if (R.ground) L.push("Can't hit flying pests");
+  }
+  if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
+  if (st.residue) { const r = st.residue; L.push(`Leaves syrup over the whole splash for ${r.dur}s: pests walking on it (not flyers) are slowed ${Math.round(r.slow * 100)}% and take ${Math.round(r.dps * 100)}% of the hit every second (${hit(d0 * r.dps, d1 * r.dps)}/s), ignoring armor`); }
+  if (st.aura) {
+    const a = st.aura, pct = (v, lv) => Math.round(v * (1 + 0.25 * lv) * 100);
+    const parts = [a.dmg && `+${pct(a.dmg, 0)}% → +${pct(a.dmg, S.MAX_LEVEL)}% damage`, a.rate && `+${pct(a.rate, 0)}% → +${pct(a.rate, S.MAX_LEVEL)}% attack speed`, a.range && `+${pct(a.range, 0)}% → +${pct(a.range, S.MAX_LEVEL)}% range`].filter(Boolean);
+    L.push(`Boosts every other pet within its range: ${parts.join(', ')} (grows with its level; boosts of the same kind don't stack, the biggest one counts)`);
+  }
+  // the finish, with its numbers worked out from this pet's hit
+  if (f && k !== 'farm' && k !== 'summon') {
+    const h0 = k === 'music' ? dps0 * 0.3 : d0, h1 = k === 'music' ? dps1 * 0.3 : d1, per = k === 'music' ? 'beat hit' : 'hit';
+    const F = {
+      Frost: st.slow ? `Frost: its slow gets 10% stronger and 0.4s longer` : `Frost: every hit slows the pest 25% for 0.8s`,
+      Rainbow: 'Rainbow: +$2 for every pest it pops itself',
+      Aqua: 'Aqua: each hit has a 20% chance to knock the pest 0.45 tiles back (not bosses)',
+      Cosmic: 'Cosmic: +0.5 range and sees hidden pests from level 1',
+      Shadow: 'Shadow: sees hidden pests from level 1',
+      Electric: `Electric: each ${per} zaps the nearest other pest within 1.6 tiles for 50% (${hit(h0 * 0.5, h1 * 0.5)})`,
+      Glitch: `Glitch: 15% of hits crit for triple damage (${hit(h0 * 3, h1 * 3)})`,
+      Meteor: `Meteor: each ${per} bursts into fire: every other pest within 0.9 tiles takes 35% (${hit(h0 * 0.35, h1 * 0.35)}), ignoring armor`,
+      Toxic: `Toxic: each ${per} poisons the pest for 3s: 30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all). Poison doesn't stack, the strongest counts`,
+    }[f];
+    if (F) L.push(F);
+  }
+  if (spec.size && S.SIZES[spec.size] && k !== 'farm' && k !== 'summon') L.push(`${spec.size}: ${S.SIZES[spec.size].note}`);
+  if (k !== 'farm') L.push(`Each upgrade: damage ×1.45, range +6%, speed ×1.1${R.detect || f === 'Shadow' || f === 'Cosmic' ? '' : '; level 2 and up sees hidden pests'}`);
+  return L;
+}
+// Kaiju ability numbers: D is half the Kaiju's hit (see castAbility in sim.js)
+function abilityNumbers(key, st, mx) {
+  const D0 = st.dmg * S.ABILITY_D, D1 = mx.dmg * S.ABILITY_D, x = m => `${fmt(D0 * m)} → ${fmt(D1 * m)}`;
+  return {
+    beam: `${x(8)} to every pest in a 9-tile line, then poison for 3s (${x(1)}/s). Ignores armor`,
+    pound: `${x(3)} to every pest within 3.2 tiles and stuns them 2.5s (bosses 0.8s)`,
+    bolts: `The 3 toughest pests take ${x(9)} each; each bolt chains to 2 more within 2 tiles for ${x(3)}`,
+    emp: `${x(2)} to every pest within 5 tiles, slows them 60% for 5s and reveals hidden pests for good`,
+    melt: `${x(2)} to every pest within 3.5 tiles; their armor is gone for good and they take +50% damage for 8s`,
+    missiles: `12 rockets, ${x(1.3)} each, exploding 0.85 tiles wide`,
+    dust: 'Pets within 4.5 tiles attack 80% faster, hit 30% harder and see hidden pests for 12s',
+    dive: `${x(20)} to a flying target (${x(10)} if not), and ${x(3)} to pests within 1.3 tiles (flyers ${x(6)})`,
+    saw: `Bounces through up to 7 pests (each within 2.2 tiles of the last): ${x(6)} to the first, 15% less each bounce`,
+    grab: `Pulls up to 6 pests 4 tiles back (bosses 1.6), stuns them 1s and hits for ${x(2)}`,
+    wave: `${x(3)} to every pest within 4.5 tiles, pushes them 2.2 tiles back (not bosses) and slows 50% for 3s`,
+    rampage: 'For 10s it attacks twice as fast and hits 30% harder',
+    swallow: `Eats the 7 toughest non-boss pests nearby outright; bosses take ${x(16)}`,
+    ice: `${x(3)} to every pest in a 5.5-tile cone and freezes them 3s (bosses 1s)`,
+    roar: `${x(3)} to every pest within 5 tiles; bosses take ${x(12)} and are slowed 35% for 2.5s`,
+    gear5: `${x(5)} around the biggest crowd (5 tiles), ${x(0.4)} to every pest on the map with a 1s stun, and all pets hit 30% harder and 25% faster for 10s`,
+  }[key] || '';
+}
+
 // ---------- setup screen ----------
 const LS = 'siege.v1';
 // loadout: practice picks (any pet, finish and size by hand); mine: uids of pets you own (real games)
@@ -421,7 +496,8 @@ function showInfo(key) {
     <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'summon' ? row('Walkers', summonLine(spec, 0), summonLine(spec, S.MAX_LEVEL)) : R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.MAX_LEVEL)) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
-    ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown</small><span>${esc(A.desc)}</span></div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
+    ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown (first one ready after half that)</small><span>${esc(A.desc)}</span>${(n => n ? `<span class="pikn">${esc(n)}</span>` : '')(abilityNumbers(S.abilityOf(spec), st, mx))}</div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
+    <details class="pihow" open><summary>How it works <small>level 1 → fully upgraded</small></summary><ul>${howItWorks(spec, st, mx).map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>
     ${over ? `<p class="pione">${R.icon} You already have ${CLASS_MAX} ${esc(over)} pets in this loadout (max ${CLASS_MAX} of each class). Swap one of those instead.</p>` : ''}
     ${!real() ? '' : (j => j >= 0 ? `<p class="pione">Already in slot ${j + 1}: this swaps it with slot ${pickSlot + 1}.</p>` : '')(setup.mine.findIndex((u, i) => u === key && i !== pickSlot))}
     <div class="piab"><button class="alt2" data-back>Back</button><button class="go small" data-use${over ? ' disabled' : ''}>Use in slot ${pickSlot + 1}</button></div></div>`;

@@ -43,7 +43,8 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
   display: flex; flex-direction: column; gap: 8px; }
 .shead { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
 .x { background: var(--panel); border: 1px solid var(--line); border-radius: 50%; width: 32px; height: 32px; }
-.pkvar { display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+.pkvar { display: flex; gap: 10px; font-size: 13px; color: var(--muted); min-width: 0; }
+.pkvar label { flex: 1 1 0; min-width: 0; } .pkvar select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
 .pkvar select, #pk-search { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font: inherit; }
 .pkgrid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; padding-bottom: 10px; }
 .pk { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; text-align: center; line-height: 1.15; }
@@ -263,3 +264,13 @@ h1, h2, .lil { font-family: "Lilita One", system-ui, sans-serif; font-weight: 40
   .music { width: 112px; top: calc(160px + env(safe-area-inset-top)); bottom: calc(96px + env(safe-area-inset-bottom)); gap: 4px; }
   .mus { padding: 4px 7px; column-gap: 4px; grid-template-columns: 14px 1fr; } .mus b { font-size: 11px; } .mus small { font-size: 9px; }
 }
+
+/* pet card: how it works */
+.pihow { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 8px; }
+.pihow summary { cursor: pointer; font-family: "Lilita One"; font-size: 15px; color: var(--gold); list-style: none; }
+.pihow summary::-webkit-details-marker { display: none; }
+.pihow summary::before { content: '▾ '; color: var(--muted); } .pihow:not([open]) summary::before { content: '▸ '; }
+.pihow summary small { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); margin-left: 6px; }
+.pihow ul { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.45; }
+.pihow li { margin: 2px 0; } .pihow li::marker { color: var(--gold); }
+.pikab .pikn { color: #ffe39a; font-size: 12px; margin-top: 4px; }
