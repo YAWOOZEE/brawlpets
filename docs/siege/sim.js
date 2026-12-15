@@ -147,8 +147,8 @@ export const FINISHES = {
   Shadow:   { color: 0x6a5a8a, note: 'Sees hidden pests' },
   Electric: { color: 0xffe14a, note: 'Hits chain to 1 more pest (half damage)' },
   Glitch:   { color: 0x3dff9a, note: '15% chance of a triple-damage crit' },
-  Meteor:   { color: 0xff7a2a, note: 'Hits burst into fire around the target' },
-  Toxic:    { color: 0x8cff3a, note: 'Hits poison pests over time' },
+  Meteor:   { color: 0xff7a2a, note: 'Hits burst into fire: pests right around the target take 35% of the hit' },
+  Toxic:    { color: 0x8cff3a, note: 'Hits poison: 30% of the hit every second for 3s (90% more in all)' },
 };
 export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
@@ -410,7 +410,7 @@ function onHit(g, t, st, e, dmg, walker = false) {
   if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
-    for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.45, false);
+    for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.35, false);
     g.events.push({ e: 'burst', x, z, color: FINISHES.Meteor.color });
   }
   if (f === 'Electric') {
