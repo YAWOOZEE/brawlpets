@@ -1006,7 +1006,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); fx = []; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -1551,9 +1551,12 @@ function frame(now) {
     const hb = o.userData.hb;
     hb.visible = e.hp < e.max || e.type === 'boss';
     if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
-    // Frozen pests turn icy; slowed ones tint blue.
-    const tint = e.frozeT > 0 ? 0x9fe3ff : null;
-    if (o.userData.tint !== tint) { o.userData.tint = tint; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); } }); }
+    // Frozen pests turn icy; poisoned ones glow a pulsing toxic green.
+    const tox = e.poisonT > 0 && e.hp > 0;
+    const tint = e.frozeT > 0 ? 0x9fe3ff : tox ? TOX.body : null;
+    if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
+    if (tint === TOX.body) { const k = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(time * 7 + o.userData.phase)); for (const m of o.userData.tintMats) m.emissiveIntensity = k; }
+    toxicLook(o, e, tox, time);
   }
   for (const [id, o] of enemyObjs) if (!alive.has(id)) { o.removeFromParent(); enemyObjs.delete(id); }
   // Summoner walkers: come out of the hut and waddle back up the path.
@@ -1846,6 +1849,61 @@ function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay =
       const d = (f - last) * this.dur; last = f; v.y -= 6 * d; m.position.addScaledVector(v, d);
       m.material.opacity = 1 - f; m.scale.setScalar(size * (1 - f * 0.6));
     }, delay);
+  }
+}
+// Toxic finish: a poisoned pest glows green (see the tint in the frame loop), its health bar turns toxic green,
+// a bubbling green haze swirls at its feet, a little skull bobs over it, and toxic bubbles rise off it and pop.
+const TOX = { body: 0x29c42a, bar: 0xa6ff3a, haze: 0x3cff6a, deep: 0x1f9e3a, bubble: 0xb8ff5a, skull: '#c9ff5a' };
+let skullTex = null, toxHazeTex = null, toxBubbles = 0;
+function toxTextures() {
+  if (skullTex) return;
+  let c = document.createElement('canvas'); c.width = c.height = 64; let k = c.getContext('2d');
+  k.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle';
+  k.shadowColor = '#7dff3a'; k.shadowBlur = 10; k.fillText('☠️', 32, 36);
+  skullTex = new THREE.CanvasTexture(c);
+  c = document.createElement('canvas'); c.width = c.height = 128; k = c.getContext('2d');
+  const g = k.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(160,255,90,.85)'); g.addColorStop(0.45, 'rgba(60,220,80,.45)'); g.addColorStop(1, 'rgba(20,120,40,0)');
+  k.fillStyle = g; k.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = 18 + Math.random() * 34; k.fillStyle = `rgba(200,255,120,${0.25 + Math.random() * 0.3})`; k.beginPath(); k.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 2 + Math.random() * 5, 0, 6.28); k.fill(); }
+  toxHazeTex = new THREE.CanvasTexture(c);
+}
+function toxicLook(o, e, on, time) {
+  const u = o.userData;
+  if (!on && !u.tox) return;
+  if (!u.tox) {
+    toxTextures();
+    const grp = new THREE.Group();
+    const haze = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toxHazeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+    haze.rotation.x = -Math.PI / 2; haze.position.y = 0.06;
+    const haze2 = haze.clone(); haze2.material = haze.material.clone(); haze2.position.y = 0.07;
+    const skull = new THREE.Sprite(new THREE.SpriteMaterial({ map: skullTex, transparent: true, depthWrite: false, depthTest: false })); skull.renderOrder = 7;
+    grp.add(haze, haze2, skull); o.add(grp);
+    u.tox = { grp, haze, haze2, skull, next: 0, size: e.type === 'boss' ? 2.2 : 1 };
+  }
+  const t = u.tox, sz = t.size;
+  t.grp.visible = on;
+  u.fg.material.color.set(on ? TOX.bar : (e.type === 'boss' ? 0xc49bff : 0x5fe39a));
+  if (!on) return;
+  // swirling haze: two layers turning opposite ways, breathing in and out
+  const br = 1 + 0.12 * Math.sin(time * 5 + u.phase);
+  t.haze.scale.setScalar(0.95 * sz * br); t.haze.rotation.z = time * 1.4;
+  t.haze2.scale.setScalar(0.7 * sz / br); t.haze2.rotation.z = -time * 2.1;
+  // skull: just over the health bar, bobbing and wobbling, fading as the poison runs out
+  const fade = Math.min(1, e.poisonT / 0.6);
+  t.skull.position.set(0, u.hb.position.y + 0.22 * sz + Math.sin(time * 4 + u.phase) * 0.04, 0);
+  t.skull.scale.setScalar(0.26 * sz * (1 + 0.08 * Math.sin(time * 9 + u.phase))); t.skull.material.rotation = Math.sin(time * 3 + u.phase) * 0.25;
+  t.skull.material.opacity = fade; t.haze.material.opacity = 0.75 * fade; t.haze2.material.opacity = 0.6 * fade;
+  // bubbles rise off the pest and pop (capped across the board so a big poisoned crowd stays smooth)
+  if (!paused && time > t.next && toxBubbles < 60) {
+    t.next = time + rr(0.08, 0.16) / Math.max(1, speed);
+    const b = new THREE.Mesh(sphGeo, glowMat(Math.random() < 0.7 ? TOX.bubble : TOX.haze, 0.8)), wp = o.position.clone();
+    const ox = rr(-0.22, 0.22) * sz, oz = rr(-0.22, 0.22) * sz, s0 = rr(0.035, 0.07) * sz, rise = rr(0.5, 0.9) * sz, y0 = rr(0.15, 0.45) * sz, wob = rr(0, 6.28);
+    toxBubbles++;
+    gfx(b, rr(0.45, 0.7), f => {
+      b.position.set(wp.x + ox + Math.sin(f * 9 + wob) * 0.04, wp.y + y0 + rise * f, wp.z + oz);
+      const pop = f > 0.85 ? 1 + (f - 0.85) * 8 : 1; b.scale.setScalar(s0 * (0.6 + f * 0.6) * pop); b.material.opacity = f > 0.85 ? 0.8 * (1 - (f - 0.85) / 0.15) : 0.8;
+      if (f >= 1) toxBubbles--;
+    });
   }
 }
 // Meteor finish: a little flaming rock streaks down onto the target and blows up in fire. Pets that hit a lot of pests
