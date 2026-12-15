@@ -54,6 +54,20 @@ export const MAPS = {
             [[-1, 10], [7, 10], [7, 6], [12, 6], [12, 2], [16, 2], [16, 10], [20, 10]]],
     water: [[9, 3], [10, 3], [9, 4], [10, 4], [9, 5], [10, 5], [13, 4], [14, 4], [15, 4], [13, 5], [14, 5], [15, 5]],
   },
+  haunted: {
+    name: 'Haunted Hollow', theme: 'haunted', blurb: 'Out of the crypt, round the bog, up to the manor. Only swimmers can stand in the bog', w: 20, h: 13, hp: 0.7,
+    lanes: [[[-1, 2], [6, 2], [6, 10], [13, 10], [13, 3], [17, 3], [17, 11], [20, 11]]],
+    // The bog in the middle of the loop, and a little pond by the crypt.
+    water: [[8, 5], [9, 5], [10, 5], [11, 5], [8, 6], [9, 6], [10, 6], [11, 6], [8, 7], [9, 7], [10, 7], [11, 7],
+            [2, 6], [3, 6], [2, 7], [3, 7]],
+  },
+  sky: {
+    name: 'Sky Citadel', theme: 'sky', blurb: 'Two rainbow bridges meet, then spiral up round the cloud castle', w: 21, h: 13, hp: 0.9,
+    // Mirror-image bridges from the left and right edges meet at the bottom, then share one spiral in to the castle.
+    lanes: [[[-1, 6], [3, 6], [3, 11], [10, 11], [10, 9], [6, 9], [6, 3], [14, 3], [14, 7], [10, 7], [10, 5]],
+            [[21, 6], [17, 6], [17, 11], [10, 11], [10, 9], [6, 9], [6, 3], [14, 3], [14, 7], [10, 7], [10, 5]]],
+    water: [[7, 4], [8, 4], [7, 5], [8, 5], [12, 4], [13, 4], [12, 5], [13, 5]],
+  },
 };
 
 export const MODES = {

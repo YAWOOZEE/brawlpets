@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=56';
+import * as S from './sim.js?v=57';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=2';
-import { THEMES } from './themes.js?v=5';
+import { THEMES } from './themes.js?v=9';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
 
 const $ = id => document.getElementById(id);
