@@ -457,8 +457,10 @@ export const FARM_NOTE = {
   Toxic: '+10% cash; each drop poisons the nearest pest', Shadow: '+10% cash; each drop makes the nearest pest take +50% damage for 2s',
 };
 export const FARM_FINISH = f => f === 'Rainbow' ? FARM_FIN.rainbow : f && f !== 'Glitch' && f !== 'Cosmic' ? FARM_FIN.other : 1;
-export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * a.dmg * FARM_FINISH(spec.finish));
-export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats(spec, level).rate * a.rate * 10) + (spec.finish === 'Cosmic' ? 1 : 0);
+// A Farm's size boosts its cash per drop by the same share it boosts other pets (damage x attack speed: Huge +25%,
+// Tiny +30%, Titanic +45%, Mini +50%); the number of drops is the same for every size.
+export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * (SIZES[spec.size]?.rate || 1) * a.dmg * FARM_FINISH(spec.finish));
+export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats({ ...spec, size: undefined }, level).rate * a.rate * 10) + (spec.finish === 'Cosmic' ? 1 : 0);
 // Summoners: walkers come out of the hut (the end of the path) and walk back toward the pests. When a walker touches a pest
 // they trade health: the pest takes the walker's health as damage (finishes apply), the walker loses the pest's health.
 // Whoever has health left keeps going. Walkers can't touch flyers. More walkers per wave at levels 2 and 4.

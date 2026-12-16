@@ -196,3 +196,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Mini: now +50% attack speed at normal cost (was 1.7x rate, 0.7x cost). Festive nerf: dmg 12 -> 9, rate 0.25 -> 0.1875 (both 0.75x).
 - Tiny: +35% -> +30% attack speed. Titanic: +50% -> +45% damage (so Titanic Farms +45% cash per drop).
 - Titanic cost 1.5x -> 1.4x.
+- Farm sizes: drops per wave are the same for every size; the size boost goes into cash per drop (dmg x rate multiplier: Huge +25%, Tiny +30%, Titanic +45%, Mini +50%). Costs as for other pets.
