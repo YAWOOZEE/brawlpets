@@ -1115,6 +1115,70 @@ function zapFx(a, b, color = 0xffe14a) {
   const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
   addFx({ mesh: m, t: 0, dur: 0.12, upd() {} });
 }
+// Electric finish: a crackling chain-lightning arc from the hit pest to the next one. A white-hot core in an electric-blue
+// glow re-strikes a few times (three jagged shapes flicker in turn), with a thin fork, a flash and pale-gold sparks where
+// it lands, and a little static crackle around the zapped pest. Crowd budget (an Artist zaps every beat): full looks for
+// the first few at once, then a single quick arc, then just a thin flicker line.
+const ELEC = { core: 0xffffff, glow: 0x5aa8ff, deep: 0x3a4cff, spark: 0xfff2a8 };
+let elecRecent = [];
+function arcMesh(curve, r, color, op, seg = 16) {   // drawn over the pests, so the arc never hides inside a body
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, seg, r, 5), glowMat(color, op)); m.material.depthTest = false; m.renderOrder = 5; return m;
+}
+// a jagged arc that leaps up over the pests between a and b
+function arcCurve(a, b, n, amp) {
+  const lift = 0.12 + Math.min(0.3, a.distanceTo(b) * 0.25), pts = jagged(a, b, n, amp).points;
+  pts.forEach((p, i) => { p.y += Math.sin(i / (pts.length - 1) * Math.PI) * lift; });
+  return new THREE.CatmullRomCurve3(pts);
+}
+// a small hot flash (flashLight is sized for big blasts)
+function zapFlash(p, size, dur = 0.16) {
+  const m = new THREE.Mesh(sphGeo, glowMat(ELEC.glow, 0.7)); m.material.depthTest = false; m.renderOrder = 5; m.position.copy(p);
+  const w = new THREE.Mesh(sphGeo, glowMat(ELEC.core, 0.9)); w.material.depthTest = false; w.renderOrder = 6; w.position.copy(p);
+  const g = new THREE.Group(); g.add(m, w);
+  gfx(g, dur, f => { m.scale.setScalar(size * (0.7 + 0.6 * f)); m.material.opacity = 0.7 * (1 - f); w.scale.setScalar(size * 0.4 * (1 - f)); w.material.opacity = 0.9 * (1 - f); });
+}
+function electricFx(a, b) {
+  const now = performance.now(); elecRecent = elecRecent.filter(t => now - t < 350); elecRecent.push(now);
+  const busy = elecRecent.length, full = busy <= 4, light = busy > 10;
+  const d = a.distanceTo(b), amp = Math.min(0.22, 0.08 + d * 0.08), n = Math.max(4, Math.round(d * 5));
+  if (light) {   // a crowd: one thin flickering line, nothing else
+    const geo = new THREE.BufferGeometry().setFromPoints(arcCurve(a, b, n, amp).getPoints(n * 2));
+    const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: ELEC.glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })); m.renderOrder = 5;
+    gfx(m, 0.14, f => { m.material.opacity = (1 - f) * (0.5 + 0.5 * Math.random()); });
+    return;
+  }
+  // the arc: a few jagged shapes that take turns, so it crackles and re-strikes instead of sitting still
+  const shapes = full ? 3 : 1, g = new THREE.Group(), forms = [];
+  for (let i = 0; i < shapes; i++) {
+    const c = arcCurve(a, b, n, amp), form = new THREE.Group();
+    form.add(arcMesh(c, 0.014, ELEC.core, 1), arcMesh(c, 0.05, ELEC.glow, 0.5));
+    if (full) form.add(arcMesh(c, 0.11, ELEC.deep, 0.18, 10));
+    if (full && i === 0) {   // a short fork off the middle of the arc
+      const p = c.getPoint(rr(0.35, 0.65)), q = p.clone().add(V(rr(-0.35, 0.35), rr(0.05, 0.3), rr(-0.35, 0.35)));
+      form.add(arcMesh(jagged(p, q, 3, 0.08), 0.01, ELEC.core, 0.9, 6), arcMesh(jagged(p, q, 3, 0.08), 0.035, ELEC.glow, 0.4, 6));
+    }
+    forms.push(form); g.add(form);
+  }
+  const dur = full ? 0.26 : 0.16;
+  gfx(g, dur, f => {
+    const k = Math.min(shapes - 1, Math.floor(f * shapes * 1.6) % shapes);
+    forms.forEach((form, i) => { form.visible = i === k; });
+    const fade = (1 - f) * (0.55 + 0.45 * Math.random());
+    g.traverse(o => { if (o.isMesh) { o.material.opacity = (o.userData.op ??= o.material.opacity) * fade; } });
+  });
+  // where it lands: a bright flash and sparks; where it leaves: a little spark too
+  zapFlash(b, full ? 0.16 : 0.1);
+  sparks(b.x, b.y, b.z, ELEC.spark, full ? 7 : 3, 2.4, 0.35, 0.03);
+  if (!full) return;
+  sparks(a.x, a.y, a.z, ELEC.glow, 3, 1.6, 0.25, 0.025);
+  // static crackle around the zapped pest: tiny arcs that snap on and off for a moment
+  for (let i = 0; i < 3; i++) {
+    const ang = rr(0, Math.PI * 2), r0 = rr(0.12, 0.2), p = V(b.x + Math.cos(ang) * r0, b.y + rr(-0.12, 0.18), b.z + Math.sin(ang) * r0);
+    const q = V(b.x + Math.cos(ang + rr(0.9, 1.6)) * r0, b.y + rr(-0.12, 0.18), b.z + Math.sin(ang + rr(0.9, 1.6)) * r0);
+    const c = jagged(p, q, 3, 0.06), arc = new THREE.Group(); arc.add(arcMesh(c, 0.008, ELEC.core, 1, 6), arcMesh(c, 0.028, ELEC.glow, 0.5, 6));
+    gfx(arc, 0.32, f => { arc.visible = Math.random() < 0.6; arc.children.forEach((m, j) => { m.material.opacity = (j ? 0.5 : 1) * (1 - f); }); }, 0.04 + i * 0.05);
+  }
+}
 function popFx(x, z, big) {
   for (let i = 0; i < (big ? 60 : 14); i++) {
     const m = new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: CONF[i % CONF.length], side: THREE.DoubleSide }));
@@ -1332,11 +1396,11 @@ function handleEvents() {
       o.userData.hop = 1; floatTxt((ev.lucky ? '2× +$' : '+$') + ev.n, o.position.x, o.position.z, ev.lucky ? '#3dff9a' : '#7dff6a');
     } else if (ev.e === 'ping') {   // a Farm drop pinging a pest with its finish
       const a = towerObjs.get(ev.id), b = enemyObjs.get(ev.to);
-      if (a && b) zapFx(a.position.clone().setY(0.5), b.position.clone().setY(0.3), ev.color);
+      if (a && b) { if (ev.color === S.FINISHES.Electric.color) electricFx(a.position.clone().setY(0.5), b.position.clone().setY(0.3)); else zapFx(a.position.clone().setY(0.5), b.position.clone().setY(0.3), ev.color); }
     } else if (ev.e === 'burst') { if (ev.r) ringFx(ev.x, ev.z, ev.r, ev.color, 0.5); else meteorFx(ev.x, ev.z); }
     else if (ev.e === 'zap') {
       const a = enemyObjs.get(ev.from), b = enemyObjs.get(ev.to);
-      if (a && b) zapFx(a.position.clone().setY(0.3), b.position.clone().setY(0.3));
+      if (a && b) electricFx(a.position.clone().setY(0.4), b.position.clone().setY(0.38));
     } else if (ev.e === 'crit') {
       const o = enemyObjs.get(ev.id); if (o) floatTxt('CRIT', o.position.x, o.position.z, '#3dff9a');
     } else if (ev.e === 'pop') {

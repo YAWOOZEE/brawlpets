@@ -190,3 +190,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Chopper (Rampage Kaiju) no longer gets 2% stronger every wave; Rampage itself is unchanged.
 - Candy base damage 25 -> 20.
 - 3D pets in Siege now wear their finish, like in Brawl Pets: texture gradient-mapped to the finish colours, finish shine, and a pulsing glow (Electric flickers, Rainbow cycles hues, Glitch flashes a corrupted texture). Materials are cached per pet+finish (512px textures) and one finishTick drives all glows.
+- Electric chain redesigned (electricFx): a white-hot core in electric-blue glow that arches over the pests and re-strikes (3 jagged shapes flicker), a fork, a small flash and pale-gold sparks on landing, static crackle on the zapped pest; drawn on top of bodies. Budget: full for <=4 zaps in 350 ms, single arc up to 10, then a thin line. Electric Farm pings use it too.
