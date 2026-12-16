@@ -4,10 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=74';
+import * as S from './sim.js?v=75';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=9';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', event: 'Festive', kaiju: 'Kaiju' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
@@ -75,6 +75,7 @@ const ROLE_DESC = {
   Support: 'Boosts the damage and range of pets near it. Barely attacks itself.',
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Lobs a bottle of magic syrup that bursts into a huge splash, leaving a purple residue that slows and hurts every pest walking on it.',
+  Olympian: 'Shoots big peas that hit one pest hard. Every few seconds it calls a bolt of lightning down from the sky onto the biggest crowd in its long reach, hitting every pest under it, flyers too.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -99,7 +100,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '',
+  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -130,6 +131,7 @@ function howItWorks(spec, st, mx) {
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
+  if (st.bolt) { const b = st.bolt, b1 = mx.bolt; L.push(`⚡ Lightning every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}: strikes the biggest group of pests within ${two(b.range.toFixed(1), b1.range.toFixed(1), ' tiles')} and hits every pest within ${b.r} tile of where it lands for ${hit(b.dmg, b1.dmg)} (flyers too; finishes apply)`); }
   if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
   if (st.residue) { const r = st.residue; L.push(`Leaves syrup over the whole splash for ${r.dur}s: pests walking on it (not flyers) are slowed ${Math.round(r.slow * 100)}% and take ${Math.round(r.dps * 100)}% of the hit every second (${hit(d0 * r.dps, d1 * r.dps)}/s), ignoring armor`); }
   if (st.aura) {
@@ -965,6 +967,7 @@ function projMesh(role) {
 function aim(wrap, from, to) { const d = to.clone().sub(from); wrap.rotation.y = Math.atan2(d.x, d.z); wrap.rotation.x = -Math.atan2(d.y, Math.hypot(d.x, d.z)); }
 // a shot with the class's projectile model; false if this class has none (or it hasn't loaded)
 function projectileFx(role, from, to, color) {
+  if (role === 'Olympian') { peaFx(from, to, color); return true; }
   const p = projMesh(role); if (!p) return false;
   const { wrap, spin, kind } = p, dur = Math.min(0.3, Math.max(0.1, from.distanceTo(to) / 18));
   aim(wrap, from, to);
@@ -1327,7 +1330,7 @@ function netStatus() {
 }
 
 // Which sound each game event makes (sounds live in sfx.js). Panned left/right by where it happens on the board.
-const SHOT_SFX = { 'Damage Dealer': 'dd', Marksman: 'marks', Controller: 'ctrl', Assassin: 'assn', Support: 'supp', Kaiju: 'kaiju' };
+const SHOT_SFX = { Olympian: 'pea', 'Damage Dealer': 'dd', Marksman: 'marks', Controller: 'ctrl', Assassin: 'assn', Support: 'supp', Kaiju: 'kaiju' };
 const AB_SFX = { bolts: 'bolt', emp: 'bolt', pound: 'kaiju', dive: 'kaiju', missiles: 'artyBoom', beam: 'kaiju' };
 function eventSfx(ev) {
   const t = ev.id != null && ev.e !== 'pop' && ev.e !== 'crit' ? G.towers.find(x => x.id === ev.id) : null, role = t?.spec.role;
@@ -1340,6 +1343,8 @@ function eventSfx(ev) {
     case 'pulse': return sfx('frost', pan);
     case 'music': return sfx('note', pan);
     case 'beam': return sfx('beam', pan);
+    case 'bolt': return sfx('charge', pan);
+    case 'strike': return sfx('thunder', pan);
     case 'ab': sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
     case 'zap': return sfx('zap', pan);
     case 'burst': return sfx('burst', pan);
@@ -1374,6 +1379,8 @@ function handleEvents() {
     else if (ev.e === 'summon') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; }
     else if (ev.e === 'bump') ringFx(ev.x, ev.z, 0.35, KIND_COLOR.plush, 0.25);
     else if (ev.e === 'beam') atomicBeam(ev);
+    else if (ev.e === 'bolt') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; boltCall(o, ev); }
+    else if (ev.e === 'strike') lightningStrike(ev);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -2249,6 +2256,119 @@ function jagged(a, b, n = 8, amp = 0.35) {
   const pts = [];
   for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); if (i && i < n) p.add(V(rr(-amp, amp), rr(-amp, amp) * 0.5, rr(-amp, amp))); pts.push(p); }
   return new THREE.CatmullRomCurve3(pts);
+}
+// Olympian pea: a big glossy green pea (the projectile art is a plain shaded ball, so it's made here, no model needed)
+// with a soft green glow and a trail, and a juicy green splat where it hits.
+const PEA = { body: 0x7fe01c, glow: 0xb6ff5a, splat: 0x5cc414 };
+const peaMat = new THREE.MeshStandardMaterial({ color: PEA.body, emissive: 0x2e7a00, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0 });
+function peaFx(from, to, color) {
+  const m = new THREE.Group(), pea = new THREE.Mesh(sphGeo, peaMat), halo = new THREE.Mesh(sphGeo, glowMat(PEA.glow, 0.25));
+  const R = 0.22; pea.scale.setScalar(R); halo.scale.setScalar(R * 1.35); m.add(pea, halo);
+  const trail = color === KIND_COLOR.olympian ? PEA.glow : color, dur = Math.min(0.3, Math.max(0.1, from.distanceTo(to) / 16));
+  gfx(m, dur, f => {
+    m.position.lerpVectors(from, to, f); m.position.y += Math.sin(f * Math.PI) * 0.12;
+    pea.scale.set(R * (1 + 0.1 * Math.sin(f * 20)), R, R);   // a little wobble
+    if (Math.random() < 0.6) {
+      const t = new THREE.Mesh(sphGeo, glowMat(trail, 0.45)); t.position.copy(m.position);
+      gfx(t, 0.2, g2 => { t.scale.setScalar(0.12 * (1 - g2)); t.material.opacity = 0.45 * (1 - g2); });
+    }
+    if (f >= 1) {   // splat
+      sparks(to.x, to.y, to.z, PEA.body, 7, 2.4, 0.3, 0.06);
+      const s = new THREE.Mesh(sphGeo, glowMat(PEA.glow, 0.6)); s.position.copy(to);
+      gfx(s, 0.18, g2 => { s.scale.setScalar(0.18 + 0.25 * ease.out(g2)); s.material.opacity = 0.6 * (1 - g2); });
+    }
+  });
+}
+// Olympian lightning, in two parts. The call (sim 'bolt', bolt.delay s before it lands): a golden spark shoots up out of
+// the pet, a dark storm cloud gathers over the spot and a golden target circle with a spinning Greek-key ring closes in on
+// the ground. The strike (sim 'strike'): a huge white-gold bolt from the sky that re-strikes and forks, a blinding flash,
+// a golden shockwave the size of the strike, little ground arcs racing out, sparks, a scorched mark, and a camera shake.
+const ZEUS = { core: 0xffffff, gold: 0xffd75a, glow: 0xfff2a8, sky: 0x8fc4ff, cloud: 0x2a2d3c, scorch: 0x1a1410 };
+let keyTex = null;
+function greekKeyTex() {   // a golden Greek-key (meander) band around a ring, drawn once
+  if (keyTex) return keyTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const k = c.getContext('2d'), R = 118, w = 18;
+  k.strokeStyle = '#ffd75a'; k.lineWidth = 3; k.lineCap = 'square';
+  k.beginPath(); k.arc(128, 128, R, 0, 7); k.stroke(); k.beginPath(); k.arc(128, 128, R - w, 0, 7); k.stroke();
+  const n = 24;
+  for (let i = 0; i < n; i++) {   // one meander hook per step, in polar coordinates
+    const a0 = i / n * Math.PI * 2, da = Math.PI * 2 / n, P = (a, r) => [128 + Math.cos(a) * r, 128 + Math.sin(a) * r];
+    const pts = [[a0, R - w + 3], [a0, R - 3], [a0 + da * 0.7, R - 3], [a0 + da * 0.7, R - w + 8], [a0 + da * 0.35, R - w + 8], [a0 + da * 0.35, R - 9]];
+    k.beginPath(); pts.forEach(([a, r], j) => { const [x, y] = P(a, r); j ? k.lineTo(x, y) : k.moveTo(x, y); }); k.stroke();
+  }
+  keyTex = new THREE.CanvasTexture(c); return keyTex;
+}
+function boltCall(o, ev) {
+  const { x, z, r, delay } = ev, d = delay;
+  if (o) {   // the pet calls it: a golden spark streaks up into the sky
+    const p = new THREE.Mesh(sphGeo, glowMat(ZEUS.gold, 0.9)), y0 = 1.1;
+    gfx(p, 0.3, f => { p.position.set(o.position.x, y0 + ease.in(f) * 5, o.position.z); p.scale.setScalar(0.09 * (1 - f * 0.5)); p.material.opacity = 0.9 * (1 - f * 0.6); });
+    flashLight(o.position.x, 1.1, o.position.z, ZEUS.gold, 14, 0.25);
+  }
+  // the storm cloud: dark puffs gathering high over the spot, with gold flickers inside
+  // flat, wide puffs (squashed spheres) in two rings round a middle one, lit from inside by gold flickers
+  const cloud = new THREE.Group(), puffs = [];
+  for (let i = 0; i < 11; i++) {
+    const c = new THREE.Mesh(sphGeo, new THREE.MeshLambertMaterial({ color: i % 3 ? ZEUS.cloud : 0x40445a, transparent: true, opacity: 0, depthWrite: false }));
+    const ring = i === 0 ? 0 : i < 5 ? 0.42 : 0.85, a = i / (i < 5 ? 4 : 6) * Math.PI * 2 + rr(-0.3, 0.3);
+    c.position.set(Math.cos(a) * ring * r, rr(-0.06, 0.1) + (ring ? 0 : 0.08), Math.sin(a) * ring * r); c.userData.s = rr(0.38, 0.55) * (ring > 0.5 ? 0.85 : 1.1);
+    puffs.push(c); cloud.add(c);
+  }
+  const glowIn = new THREE.Mesh(sphGeo, glowMat(ZEUS.gold, 0)); glowIn.scale.set(0.9 * r, 0.12, 0.9 * r); glowIn.position.y = -0.12; cloud.add(glowIn);
+  cloud.position.set(x, 4.3, z);
+  gfx(cloud, d + 0.7, f => {
+    const t = f * (d + 0.7), inT = Math.min(1, t / d), out = t > d ? (t - d) / 0.7 : 0;
+    cloud.rotation.y = t * 0.8;
+    for (const c of puffs) { const k = c.userData.s * (0.4 + 0.6 * ease.out(inT)) * (1 + out * 0.3); c.scale.set(k, k * 0.42, k); c.material.opacity = 0.85 * ease.out(inT) * (1 - out); }
+    glowIn.material.opacity = t < d ? (Math.random() < 0.3 ? 0.5 * inT : 0) : 0.7 * (1 - out);
+  });
+  // the target on the ground: a golden circle that closes in, with a Greek-key ring spinning the other way
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glowMat(ZEUS.gold, 0)); disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.11, z);
+  gfx(disc, d, f => { disc.scale.setScalar(Math.max(0.01, r * ease.out(f))); disc.material.opacity = 0.22 * f; });
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), glowMat(ZEUS.glow, 0)); edge.material.side = THREE.DoubleSide; edge.rotation.x = -Math.PI / 2; edge.position.set(x, 0.12, z);
+  gfx(edge, d, f => { edge.scale.setScalar(r * (1.6 - 0.6 * ease.out(f))); edge.material.opacity = 0.9 * Math.min(1, f * 3); });
+  const key = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: greekKeyTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+  key.rotation.x = -Math.PI / 2; key.position.set(x, 0.13, z);
+  gfx(key, d + 0.25, f => { const t = f * (d + 0.25); key.scale.setScalar(r * 1.02); key.rotation.z = -t * 3; key.material.opacity = t < d ? 0.9 * Math.min(1, t / d * 2) : 0.9 * (1 - (t - d) / 0.25); });
+}
+function lightningStrike(ev) {
+  const { x, z, r } = ev, top = V(x + rr(-0.3, 0.3), 4.2, z + rr(-0.3, 0.3)), hit = V(x, 0.05, z);
+  // the bolt: three jagged shapes that take turns (it re-strikes), each with a white core, a gold glow and a pale-blue haze
+  const g = new THREE.Group(), forms = [];
+  for (let i = 0; i < 3; i++) {
+    const c = jagged(top, hit, 12, 0.42), form = new THREE.Group();
+    form.add(arcMesh(c, 0.045, ZEUS.core, 1, 40), arcMesh(c, 0.13, ZEUS.gold, 0.55, 40), arcMesh(c, 0.3, ZEUS.sky, 0.16, 24));
+    for (let j = 0; j < 2 + (i === 0); j++) {   // forks branching down and out
+      const p = c.getPoint(rr(0.2, 0.7)), q = p.clone().add(V(rr(-1, 1), -rr(0.6, 1.4), rr(-1, 1)));
+      const fc = jagged(p, q, 5, 0.14); form.add(arcMesh(fc, 0.02, ZEUS.core, 0.9, 12), arcMesh(fc, 0.07, ZEUS.gold, 0.4, 12));
+    }
+    forms.push(form); g.add(form);
+  }
+  gfx(g, 0.45, f => {
+    const k = Math.min(2, Math.floor(f * 7) % 3); forms.forEach((form, i) => { form.visible = i === k; });
+    const fade = f < 0.15 ? 1 : (1 - f) * (0.6 + 0.4 * Math.random());
+    g.traverse(o => { if (o.isMesh) o.material.opacity = (o.userData.op ??= o.material.opacity) * fade; });
+  });
+  // the flash and blast where it lands
+  flashLight(x, 0.5, z, ZEUS.glow, 30, 0.25);
+  const fb = new THREE.Mesh(sphGeo, glowMat(ZEUS.core, 0.95)); fb.position.set(x, 0.2, z);
+  gfx(fb, 0.3, f => { fb.scale.setScalar(0.15 + ease.out(f) * r * 0.7); fb.material.opacity = 0.95 * (1 - f); });
+  const col = new THREE.Mesh(cylGeo, glowMat(ZEUS.glow, 0.3)); col.position.set(x, 2.2, z);   // a column of light that narrows away
+  gfx(col, 0.3, f => { col.scale.set(0.16 * (1 - f), 4.4, 0.16 * (1 - f)); col.material.opacity = 0.3 * (1 - f); });
+  shockRing(x, z, r, ZEUS.gold, 0.4, 0, 0.12, 2); shockRing(x, z, r * 1.25, ZEUS.sky, 0.55, 0.05); shockRing(x, z, r * 0.6, ZEUS.core, 0.3);
+  sparks(x, 0.15, z, ZEUS.gold, 18, 3.6, 0.6, 0.05); sparks(x, 0.15, z, ZEUS.core, 8, 2.4, 0.4, 0.035);
+  for (let i = 0; i < 6; i++) {   // little arcs racing out along the ground to the edge of the strike
+    const a = i / 6 * Math.PI * 2 + rr(-0.3, 0.3), p = V(x, 0.08, z), q = V(x + Math.cos(a) * r, 0.08, z + Math.sin(a) * r);
+    const c = jagged(p, q, 5, 0.12), arc = new THREE.Group(); arc.add(arcMesh(c, 0.012, ZEUS.core, 1, 10), arcMesh(c, 0.04, ZEUS.gold, 0.5, 10));
+    gfx(arc, 0.3, f => { arc.visible = Math.random() < 0.75; arc.children.forEach((m, j) => { m.material.opacity = (j ? 0.5 : 1) * (1 - f); }); }, 0.02);
+  }
+  // the pests it hit crackle
+  for (const e of G.enemies) { const o = enemyObjs.get(e.id); if (o && Math.hypot(o.position.x - x, o.position.z - z) <= r) zapFlash(V(o.position.x, o.position.y + 0.3, o.position.z), 0.14, 0.2); }
+  // a scorch mark that fades away
+  const sc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: ZEUS.scorch, transparent: true, opacity: 0.5, depthWrite: false }));
+  sc.rotation.x = -Math.PI / 2; sc.position.set(x, 0.1, z);
+  gfx(sc, 1.6, f => { sc.scale.setScalar(r * 0.75); sc.material.opacity = 0.5 * (1 - ease.in(f)); });
+  shake = Math.max(shake, 0.12);
 }
 function bolt(a, b, color, dur = 0.35, delay = 0, r = 0.05) {
   const g = new THREE.Group(), curve = jagged(a, b);

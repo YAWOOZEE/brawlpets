@@ -135,6 +135,9 @@ export const ROLES = {
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
   Summoner:        { cost: 400, range: 1.2, dmg: 36, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
+  // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
+  // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
+  Olympian:        { cost: 800, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 8, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -179,6 +182,9 @@ export function towerStats(spec, level = 0) {
     dmg: r.dmg * (sz.dmg || 1) * up,
     rate: r.rate * (sz.rate || 1) * powi(1.1, level),
     splash: r.splash || 0, slow: r.slow || null, residue: r.residue || null, freeze: r.freeze || 0, aura: r.aura || null,
+    // the lightning strike grows like the attack: damage with damage, how often with attack speed, reach with range
+    bolt: r.bolt ? { dmg: r.bolt.dmg * (sz.dmg || 1) * up, cd: r.bolt.cd / ((sz.rate || 1) * powi(1.1, level)), r: r.bolt.r, delay: r.bolt.delay,
+      range: (r.bolt.range + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level) } : null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -585,7 +591,7 @@ export function step(g) {
   // Delayed ability hits (missiles) and timed buffs.
   if (g.pending.length) {
     const now = g.pending.filter(h => h.at <= g.tick); g.pending = g.pending.filter(h => h.at > g.tick);
-    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
+    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else if (h.bolt) boltHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
   }
   if (g.buffs.length) g.buffs = g.buffs.filter(b => b.until > g.tick);
   if (g.puddles?.length) {   // Candy residue: pests on it are slowed and take damage every tick (ignores armor, like poison)
@@ -605,6 +611,7 @@ export function step(g) {
     if (st.kind === 'farm') { farm(g, t, st, a); continue; }
     if (st.kind === 'summon') { summon(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
+    if (st.bolt) boltTick(g, t, st, a);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -686,7 +693,7 @@ export function stateHash(g) {
   mix(g.tick); mix(g.lives); mix(g.wave); mix(g.nextId); mix(g.enemies.length); mix(g.towers.length);
   for (const p of g.players) { mix(Math.round(p.cash * 100)); mix(p.kills); }
   for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
-  for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); }
+  for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); mix(Math.round((t.bcd || 0) * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }
@@ -734,6 +741,35 @@ function shellHit(g, t, h) {
   const R = st.residue;
   if (R) (g.puddles ||= []).push({ t: t.id, p: t.p, x: h.x, z: h.z, r: h.r, f: R.slow, dps: h.dmg * R.dps, until: g.tick + Math.round(R.dur * TPS) });   // ground only: flyers float over it
   g.events.push({ e: 'boom', id: t.id, x: h.x, z: h.z, r: h.r });
+}
+// Olympian lightning: on its own timer (starts half charged), waits until a pest is in reach, then calls a strike on the
+// pest with the most others within the strike's radius (ties: the one furthest along), aimed where it will be when it lands.
+function boltTick(g, t, st, a) {
+  const B = st.bolt;
+  if (t.bcd === undefined) t.bcd = B.cd * 0.5;
+  if (t.bcd > 0) { t.bcd -= DT * a.rate; return; }
+  const reach = B.range * a.range, det = st.detect || a.detect, cand = [];
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || (e.hidden && !det)) continue;
+    const [x, z] = epos(g, e); if (hyp(x - t.x, z - t.z) <= reach) cand.push([e, x, z]);
+  }
+  if (!cand.length) return;
+  let best = null, bn = -1;
+  for (const [e, x, z] of cand) {
+    let n = 0; for (const [, ox, oz] of cand) if (hyp(ox - x, oz - z) <= B.r) n++;
+    if (n > bn || (n === bn && left(g, e) < left(g, best))) { best = e; bn = n; }
+  }
+  const sp = best.frozeT > 0 ? 0 : best.speed * (best.slowT > 0 ? 1 - best.slowF : 1), path = g.paths[best.lane || 0];
+  const [x, z] = best.flying ? epos(g, best) : posAt(path, Math.min(path.total, best.d + sp * B.delay));
+  g.pending.push({ at: g.tick + Math.round(B.delay * TPS), t: t.id, p: t.p, x, z, r: B.r, dmg: B.dmg * a.dmg, bolt: true });
+  g.events.push({ e: 'bolt', id: t.id, x, z, r: B.r, delay: B.delay });
+  t.bcd = B.cd;
+}
+function boltHit(g, t, h) {
+  const st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+  const hit = pestsNear(g, h.x, h.z, h.r, true);
+  for (const e of hit) if (e.hp > 0) onHit(g, t, st, e, h.dmg);
+  g.events.push({ e: 'strike', id: t.id, x: h.x, z: h.z, r: h.r, n: hit.length });
 }
 function blast(g, t, x, z, r, dmg, flyers = true) {
   const hit = pestsNear(g, x, z, r, flyers); for (const e of hit) hurt(g, t, e, dmg, true); return hit;
