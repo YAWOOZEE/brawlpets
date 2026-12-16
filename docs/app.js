@@ -1441,6 +1441,8 @@ async function headless() {
     siegeRuns: tag => SIEGE[syncKey(tag)] || {},
     // ids of every hatched pet anyone on the team owns (Siege bosses are corrupted versions of these)
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
+    // every distinct pet anyone on the team owns, with its finish and size: { id, finish, size } (Siege bosses)
+    teamPetSpecs: () => { const seen = new Map(); for (const p of CFG.players) for (const x of petsOf(p.tag)) if (!x.mystery && x.uid) { const q = x.egg.pet, k = [q.id, q.finish || '', q.size || ''].join('|'); if (!seen.has(k)) seen.set(k, { id: q.id, finish: q.finish || null, size: q.size || null }); } return [...seen.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(e => e[1]); },
     rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id] && !soldEgg(ME, e.id)).length,
   };
 }

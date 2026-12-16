@@ -44,15 +44,17 @@ async function loadData() {
   // Rivals who beat us most: their brawler pets become bosses.
   RIVALS = (game?.bosses || []).filter(b => b.type === 'rival').sort((a, b) => (b.facts?.beatUs || 0) - (a.facts?.beatUs || 0)).map(b => b.key);
 }
-// Every boss wave is a different corrupted pet: one the team owns that has a 3D model, shuffled by the game seed
-// so both co-op players see the same bosses. Looks only, the boss's stats don't depend on it.
+// Every boss wave is a different pet the team owns (with a 3D model), wearing that pet's own finish and size,
+// shuffled by the game seed so both co-op players see the same bosses. Looks only, the boss's stats don't depend on it.
 function pickBosses(seed, count) {
-  const pool = (BP?.teamPets ? BP.teamPets() : []).filter(id => MODELS.has(id)).sort();
-  if (!pool.length) { const one = pickBossPet(); return one ? [one] : []; }
+  const pool = (BP?.teamPetSpecs ? BP.teamPetSpecs() : (BP?.teamPets ? BP.teamPets() : []).map(id => ({ id }))).filter(p => MODELS.has(p.id));
+  if (!pool.length) { const one = pickBossPet(); return one ? [{ id: one }] : []; }
   const rnd = S.makeRng(seed ^ 0x5eed), deck = pool.slice();
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   return Array.from({ length: Math.max(1, count) }, (_, i) => deck[i % deck.length]);
 }
+const BOSS_SIZE = { Huge: 1.2, Tiny: 0.75, Titanic: 1.45, Mini: 0.6 };
+const bossName = bp => bp && BYID[bp.id] ? [bp.finish, bp.size, BYID[bp.id].name].filter(Boolean).join(' ') : 'Pest King';
 const bossPetFor = wave => BOSSES.length ? BOSSES[Math.max(0, Math.floor(wave / 10) - 1) % BOSSES.length] : null;
 function pickBossPet() {
   for (const key of RIVALS) {
@@ -214,7 +216,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=51');
+    await import('../app.js?v=52');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -1058,20 +1060,22 @@ function makePest(e) {
   }
   if (e.type === 'boss') {
     g.userData.bossCode = body;
-    const bossPetId = bossPetFor(G.wave);
-    if (bossPetId) loadModel(bossPetId).then(src => {
+    const bp = bossPetFor(G.wave);
+    if (bp && MODELS.has(bp.id)) loadModel(bp.id).then(src => {
       if (!src || !g.parent) return;
-      const v = fitModel(src, 2.2, 2.4);
-      v.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(0x9a70ff)); o.material.emissive = new THREE.Color(0x3a0a6a); o.material.emissiveIntensity = .6; } });
+      const k = BOSS_SIZE[bp.size] || 1, v = fitModel(src, 2.2 * k, 2.4 * k);
+      if (bp.finish) applyFinish(v, 'boss:' + bp.id, bp.finish);   // its own materials, so pest tints don't touch the placed pets
+      else v.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
       body.clear(); body.add(v);
     });
-    const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0x9b5cff, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false }));
+    const ac = bp?.finish && S.FINISHES[bp.finish] ? S.FINISHES[bp.finish].color : 0xffc93c;
+    const aura = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: ac, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false }));
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05; g.add(aura); g.userData.aura = aura;
   }
   // Health bar (billboard).
   const hb = new THREE.Group();
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.08), new THREE.MeshBasicMaterial({ color: 0x1b1530, depthTest: false }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.06), new THREE.MeshBasicMaterial({ color: e.type === 'boss' ? 0xc49bff : 0x5fe39a, depthTest: false }));
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.06), new THREE.MeshBasicMaterial({ color: e.type === 'boss' ? 0xff5d6c : 0x5fe39a, depthTest: false }));
   fg.position.z = 0.001; bg.renderOrder = 5; fg.renderOrder = 6; hb.add(bg, fg);
   hb.position.y = (e.type === 'boss' ? 2.6 : ry * 2 + 0.35); hb.scale.setScalar(e.type === 'boss' ? 2.2 : 1); hb.visible = false;
   g.add(hb); g.userData.hb = hb; g.userData.fg = fg;
@@ -1410,7 +1414,7 @@ function handleEvents() {
       flashLives();
     } else if (ev.e === 'wave') {
       const boss = G.spawns.some(s => s.type === 'boss' && (s.w ?? ev.wave) === ev.wave);
-      toast(early ? `Wave ${ev.wave}, sent early` : `Wave ${ev.wave}`, boss ? `Boss: Corrupted ${BYID[bossPetFor(ev.wave)]?.name || 'Pest King'}` : early ? `+$${early}` : '', boss);
+      toast(early ? `Wave ${ev.wave}, sent early` : `Wave ${ev.wave}`, boss ? `Boss: ${bossName(bossPetFor(ev.wave))}` : early ? `+$${early}` : '', boss);
       early = 0;
     } else if (ev.e === 'cleared') {
       toast(`Wave ${ev.wave} cleared`, `+$${ev.bonus}`);
@@ -1799,7 +1803,7 @@ function frame(now) {
     // Frozen pests turn icy; poisoned ones glow a pulsing toxic green.
     const tox = e.poisonT > 0 && e.hp > 0;
     const tint = e.frozeT > 0 ? 0x9fe3ff : tox ? TOX.body : null;
-    if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
+    if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (m.material.userData.fin) { if (tint != null) { m.material.emissive.set(tint); m.material.emissiveIntensity = .8; o.userData.tintMats.push(m.material); } else m.material.emissiveIntensity = 1; return; } if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
     if (tint === TOX.body) { const k = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(time * 7 + o.userData.phase)); for (const m of o.userData.tintMats) m.emissiveIntensity = k; }
     toxicLook(o, e, tox, time);
   }

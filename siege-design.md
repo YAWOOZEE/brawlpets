@@ -204,3 +204,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Reverted: boss leaks cost a flat 60 lives again.
 - Bosses after wave 20 (waves 30, 40, 50) get 1.5x health (BOSS_LATE).
 - Tank dmg 7.2 -> 6.48 (0.9x), rate 0.6375 -> 0.541875 (0.85x). Candy dmg 20 -> 24 (1.2x); syrup residue 2.5 -> 3 s.
+- Bosses are no longer purple 'corrupted' pets: each boss is a pet the team owns (3D model only), with that copy's own finish and size (BP.teamPetSpecs; distinct pet+finish+size, seed-shuffled). Aura ring takes the finish colour (gold without one), boss health bar red, banner says e.g. 'Boss: Meteor Huge Captain Underpants Ice Cream Sandwich'.
