@@ -199,3 +199,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Farm sizes: drops per wave are the same for every size; the size boost goes into cash per drop (dmg x rate multiplier: Huge +25%, Tiny +30%, Titanic +45%, Mini +50%). Costs as for other pets.
 - Titanic: +50% damage, cost 1.4x, no range bonus. Tiny: +25% attack speed. Farms follow (Titanic +50%, Tiny +25% cash per drop).
 - Festive range 2.8 -> 2.1 (0.75x).
+- Festive freeze 0.9 -> 0.675 s (0.75x).

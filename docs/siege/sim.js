@@ -129,7 +129,7 @@ export const ROLES = {
   // Candy lobs a syrup bottle every 6 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
   // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
   Candy:           { cost: 425, range: 4.0, dmg: 20, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 2.5, slow: 0.15, dps: 0.1 }, icon: '🍬' },
-  Festive:         { cost: 400, range: 2.1, dmg: 9, rate: 0.1875, kind: 'pulse', freeze: 0.9, icon: '❄️' },
+  Festive:         { cost: 400, range: 2.1, dmg: 9, rate: 0.1875, kind: 'pulse', freeze: 0.675, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
