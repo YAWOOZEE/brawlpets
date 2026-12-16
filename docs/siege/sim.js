@@ -118,7 +118,7 @@ export function posAt(path, d) {
 // kind: single | splash | stomp (everything in range) | pulse (freeze ring) | music (constant damage to everything in range) | aura (buffs only)
 export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
-  Tank:            { cost: 350, range: 1.615, dmg: 7.2, rate: 0.6375, kind: 'stomp', ground: true, icon: '🛡️' },
+  Tank:            { cost: 350, range: 1.615, dmg: 6.48, rate: 0.541875, kind: 'stomp', ground: true, icon: '🛡️' },
   Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.425, kind: 'single', detect: true, pierce: true, icon: '🔭' },
   // Artillery lobs a shell: it lands `lob` seconds later where the pest will be, and explodes (full damage near the middle).
   Artillery:       { cost: 400, range: 5.5, dmg: 10.8, rate: 0.432, kind: 'splash', splash: 1.6, lob: 0.6, ground: true, icon: '💣' },
@@ -128,7 +128,7 @@ export const ROLES = {
   Artist:          { cost: 450, range: 5, dmg: 1.575, rate: 1, kind: 'music', aura: { rate: 0.25 }, icon: '🎤' },
   // Candy lobs a syrup bottle every 6 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
   // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
-  Candy:           { cost: 425, range: 4.0, dmg: 20, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 2.5, slow: 0.15, dps: 0.1 }, icon: '🍬' },
+  Candy:           { cost: 425, range: 4.0, dmg: 24, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 3, slow: 0.15, dps: 0.1 }, icon: '🍬' },
   Festive:         { cost: 400, range: 2.1, dmg: 9, rate: 0.1875, kind: 'pulse', freeze: 0.675, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
