@@ -202,3 +202,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Festive freeze 0.9 -> 0.675 s (0.75x).
 - Boss leaks cost lives in proportion to the health left: ceil(60 x hp/max), at least 1 (was a flat 60).
 - Reverted: boss leaks cost a flat 60 lives again.
+- Bosses after wave 20 (waves 30, 40, 50) get 1.5x health (BOSS_LATE).
