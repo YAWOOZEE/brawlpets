@@ -209,3 +209,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Olympians get their own Siege role (Olympian, ⚡, $800): big green peas, 10 dmg once a second, range 3.7 (single target). Every 8 s they call lightning on the biggest crowd within 5.8 tiles: 40 dmg to every pest (flyers too) within 1 tile, landing 0.35 s after a storm cloud and a golden Greek-key target ring appear. The strike grows with damage/size (dmg), attack speed (how often) and level (reach).
 - Olympian sounds: pea = peashooter-style hollow cork pop (air puff + dropping pop + low thump); lightning call = crackles + rising two-note shimmer; strike = crack, sizzle, deep boom, two rolling thunder echoes and a golden chime.
 - Olympian base cost 800 -> 1200.
+- Tank cost 350 -> 525 (1.5x).
