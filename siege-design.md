@@ -195,3 +195,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Tank nerf: range 1.9 -> 1.615 (0.85x), dmg 8 -> 7.2 (0.9x), rate now 0.6375/s (0.85x of the original 0.75, replacing the 0.9x nerf).
 - Mini: now +50% attack speed at normal cost (was 1.7x rate, 0.7x cost). Festive nerf: dmg 12 -> 9, rate 0.25 -> 0.1875 (both 0.75x).
 - Tiny: +35% -> +30% attack speed. Titanic: +50% -> +45% damage (so Titanic Farms +45% cash per drop).
+- Titanic cost 1.5x -> 1.4x.
