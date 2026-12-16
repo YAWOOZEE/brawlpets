@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=61';
+import * as S from './sim.js?v=62';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=9';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
@@ -146,7 +146,7 @@ function howItWorks(spec, st, mx) {
       Shadow: 'Shadow: sees hidden pests from level 1',
       Electric: `Electric: each ${per} zaps the nearest other pest within 1.6 tiles for 50% (${hit(h0 * 0.5, h1 * 0.5)})`,
       Glitch: `Glitch: 15% of hits crit for triple damage (${hit(h0 * 3, h1 * 3)})`,
-      Meteor: `Meteor: each ${per} bursts into fire: every other pest within 0.9 tiles takes 35% (${hit(h0 * 0.35, h1 * 0.35)}), ignoring armor`,
+      Meteor: `Meteor: each ${per} bursts into fire: every other pest within 0.7 tiles takes 35% (${hit(h0 * 0.35, h1 * 0.35)}), ignoring armor`,
       Toxic: `Toxic: each ${per} poisons the pest for 3s: 30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all). Poison doesn't stack, the strongest counts`,
     }[f];
     if (F) L.push(F);
@@ -2186,7 +2186,7 @@ function meteorFx(x, z) {
   gfx(core, 0.16, f => { core.scale.setScalar(0.08 + 0.16 * ease.out(f)); core.material.opacity = 0.7 * (1 - f); }, fall);
   gfx(ball, 0.38, f => { const k = ease.out(f); ball.scale.set(0.12 + 0.33 * k, 0.1 + 0.26 * k, 0.12 + 0.33 * k); ball.position.y = 0.2 + 0.25 * f; ball.material.opacity = 0.75 * (1 - f * f); ball.material.color.lerp(new THREE.Color(METEOR_C.red), 0.05); }, fall);
   gfx(outer, 0.45, f => { const k = ease.out(f); outer.scale.set(0.15 + 0.45 * k, 0.12 + 0.3 * k, 0.15 + 0.45 * k); outer.position.y = 0.2 + 0.35 * f; outer.material.opacity = 0.4 * (1 - f); }, fall);
-  shockRing(x, z, 0.9, METEOR_C.orange, 0.35, fall, 0.1, 1.2);
+  shockRing(x, z, 0.7, METEOR_C.orange, 0.35, fall, 0.1, 1.2);
   sparks(x, 0.2, z, METEOR_C.yellow, full ? 10 : 5, 3.2, 0.55, 0.045, fall);
   if (!full) return;
   sparks(x, 0.2, z, METEOR_C.orange, 6, 2.2, 0.7, 0.035, fall, 1.6);

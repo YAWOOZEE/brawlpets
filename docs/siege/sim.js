@@ -118,7 +118,7 @@ export function posAt(path, d) {
 // kind: single | splash | stomp (everything in range) | pulse (freeze ring) | music (constant damage to everything in range) | aura (buffs only)
 export const ROLES = {
   'Damage Dealer': { cost: 300, range: 3.3, dmg: 7, rate: 1.3, kind: 'single', icon: '🎯' },
-  Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.75, kind: 'stomp', ground: true, icon: '🛡️' },
+  Tank:            { cost: 350, range: 1.9, dmg: 8, rate: 0.675, kind: 'stomp', ground: true, icon: '🛡️' },
   Marksman:        { cost: 400, range: 8, dmg: 25, rate: 0.425, kind: 'single', detect: true, pierce: true, icon: '🔭' },
   // Artillery lobs a shell: it lands `lob` seconds later where the pest will be, and explodes (full damage near the middle).
   Artillery:       { cost: 400, range: 5.5, dmg: 10.8, rate: 0.432, kind: 'splash', splash: 1.6, lob: 0.6, ground: true, icon: '💣' },
@@ -410,7 +410,7 @@ function onHit(g, t, st, e, dmg, walker = false) {
   if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
-    for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.9) hurt(g, t, o, dmg * 0.35, false);
+    for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.7) hurt(g, t, o, dmg * 0.35, false);
     g.events.push({ e: 'burst', x, z, color: FINISHES.Meteor.color });
   }
   if (f === 'Electric') {
