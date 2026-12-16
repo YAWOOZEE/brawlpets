@@ -576,10 +576,8 @@ export function step(g) {
       { for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal); }
     }
     if (e.hp > 0 && e.d >= g.paths[e.lane || 0].total) {
-      // a boss costs lives in proportion to the health it has left (60 at full health, 6 at 10%); others cost their leak
-      const n = P.boss ? Math.max(1, Math.ceil(P.leak * Math.min(1, e.hp / e.max))) : P.leak;
-      g.lives -= n; e.hp = 0; e.leaked = true;
-      g.events.push({ e: 'leak', id: e.id, n });
+      g.lives -= P.leak; e.hp = 0; e.leaked = true;
+      g.events.push({ e: 'leak', id: e.id, n: P.leak });
     }
   }
   // Delayed ability hits (missiles) and timed buffs.
