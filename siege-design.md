@@ -194,3 +194,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Nerfs: Tank attack rate 0.75 -> 0.675/s (0.9x); Meteor burst radius 0.9 -> 0.7 tiles (ring visual and card text match).
 - Tank nerf: range 1.9 -> 1.615 (0.85x), dmg 8 -> 7.2 (0.9x), rate now 0.6375/s (0.85x of the original 0.75, replacing the 0.9x nerf).
 - Mini: now +50% attack speed at normal cost (was 1.7x rate, 0.7x cost). Festive nerf: dmg 12 -> 9, rate 0.25 -> 0.1875 (both 0.75x).
+- Tiny: +35% -> +30% attack speed. Titanic: +50% -> +45% damage (so Titanic Farms +45% cash per drop).
