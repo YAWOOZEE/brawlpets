@@ -152,8 +152,8 @@ export const FINISHES = {
 };
 export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
-  Tiny:    { rate: 1.3, note: '+30% attack speed' },
-  Titanic: { dmg: 1.45, range: 0.3, cost: 1.4, note: '+45% damage, +0.3 range, costs 40% more' },
+  Tiny:    { rate: 1.25, note: '+25% attack speed' },
+  Titanic: { dmg: 1.5, cost: 1.4, note: '+50% damage, costs 40% more' },
   Mini:    { rate: 1.5, note: '+50% attack speed' },
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
@@ -458,7 +458,7 @@ export const FARM_NOTE = {
 };
 export const FARM_FINISH = f => f === 'Rainbow' ? FARM_FIN.rainbow : f && f !== 'Glitch' && f !== 'Cosmic' ? FARM_FIN.other : 1;
 // A Farm's size boosts its cash per drop by the same share it boosts other pets (damage x attack speed: Huge +25%,
-// Tiny +30%, Titanic +45%, Mini +50%); the number of drops is the same for every size.
+// Tiny +25%, Titanic +50%, Mini +50%); the number of drops is the same for every size.
 export const farmCash = (spec, level, a = { dmg: 1 }) => Math.round(towerStats(spec, level).dmg * (SIZES[spec.size]?.rate || 1) * a.dmg * FARM_FINISH(spec.finish));
 export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats({ ...spec, size: undefined }, level).rate * a.rate * 10) + (spec.finish === 'Cosmic' ? 1 : 0);
 // Summoners: walkers come out of the hut (the end of the path) and walk back toward the pests. When a walker touches a pest
