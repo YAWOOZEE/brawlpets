@@ -156,22 +156,30 @@ const SOUNDS = {
     tone(o, { type: 'sawtooth', f0: 2200, f1: 120, d: 0.35, v: 0.12, vib: [70, 600] });
     tone(o, { f0: 80, f1: 35, t: 0.03, d: 0.4, v: 0.3 });
   } },
-  // Olympian: a round, juicy pea pop
-  pea: { gap: 70, len: 0.18, fn: (o, p) => {
-    tone(o, { f0: 330 * p, f1: 150 * p, d: 0.09, v: 0.2 });
-    noise(o, { kind: 'bandpass', ff0: 1600 * p, ff1: 600, q: 2, d: 0.05, v: 0.08 });
+  // Olympian pea: a peashooter-style hollow cork "thwomp": a puff of air out of the stem, a round hollow pop
+  // that drops in pitch, and a soft low body thump under it
+  pea: { gap: 70, len: 0.2, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 900 * p, ff1: 380 * p, q: 1.6, a: 0.004, d: 0.06, v: 0.22 });
+    tone(o, { type: 'triangle', f0: 560 * p, f1: 230 * p, a: 0.004, d: 0.075, v: 0.2 });
+    tone(o, { f0: 170 * p, f1: 85 * p, t: 0.005, d: 0.08, v: 0.22 });
   } },
-  // Olympian lightning call: a rising electric hum
-  charge: { gap: 200, len: 0.4, fn: (o) => {
-    tone(o, { type: 'sawtooth', f0: 220, f1: 880, a: 0.2, d: 0.35, v: 0.05, lp: 2500, vib: [30, 40] });
-    noise(o, { kind: 'highpass', ff0: 2500, ff1: 5000, a: 0.25, d: 0.35, v: 0.05 });
+  // Olympian lightning call: static crackles building up under a rising heavenly shimmer (two notes a fifth apart)
+  charge: { gap: 200, len: 0.45, fn: (o) => {
+    noise(o, { kind: 'highpass', ff0: 2500, ff1: 6000, a: 0.3, d: 0.1, v: 0.06 });
+    for (let i = 0; i < 5; i++) noise(o, { kind: 'bandpass', ff0: R(3000, 7000), q: 6, t: R(0.03, 0.32), d: 0.02, v: 0.12 });
+    tone(o, { type: 'triangle', f0: 523, f1: 1046, a: 0.3, d: 0.1, v: 0.035 });
+    tone(o, { type: 'triangle', f0: 784, f1: 1568, a: 0.3, d: 0.1, v: 0.025 });
   } },
-  // Olympian lightning strike: a sharp crack and a rolling thunder rumble
-  thunder: { gap: 200, len: 1.6, big: true, fn: (o) => {
-    noise(o, { kind: 'highpass', ff0: 2500, ff1: 700, d: 0.18, v: 0.45 });
-    tone(o, { type: 'sawtooth', f0: 2600, f1: 140, d: 0.25, v: 0.12, vib: [90, 700] });
-    noise(o, { ff0: 600, ff1: 80, t: 0.05, a: 0.1, d: 1.3, v: 0.4 });
-    tone(o, { f0: 70, f1: 30, t: 0.04, d: 1.0, v: 0.35 });
+  // Olympian lightning strike: a white-hot crack, an electric sizzle, a deep boom, thunder rolling away in two echoes,
+  // and a little golden chime on top (it's a god's bolt)
+  thunder: { gap: 200, len: 2.0, big: true, fn: (o) => {
+    noise(o, { kind: 'highpass', ff0: 3000, ff1: 900, a: 0.001, d: 0.12, v: 0.5 });
+    tone(o, { type: 'sawtooth', f0: 2800, f1: 160, d: 0.22, v: 0.1, vib: [110, 800] });
+    noise(o, { ff0: 900, ff1: 90, t: 0.03, a: 0.02, d: 0.9, v: 0.45 });
+    tone(o, { f0: 75, f1: 32, t: 0.03, d: 0.9, v: 0.38 });
+    noise(o, { ff0: 420, ff1: 70, t: 0.32, a: 0.12, d: 0.7, v: 0.2 });
+    noise(o, { ff0: 300, ff1: 60, t: 0.7, a: 0.15, d: 0.9, v: 0.12 });
+    [1568, 2093, 2637].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: 0.05 + i * 0.04, d: 0.5, v: 0.03 }));
   } },
   // Finish bursts (Meteor fire, Toxic clouds): a small pop of flame
   burst: { gap: 110, len: 0.35, fn: (o, p) => { noise(o, { ff0: 1800 * p, ff1: 250, d: 0.22, v: 0.14 }); } },

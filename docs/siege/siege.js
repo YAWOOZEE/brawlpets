@@ -7,7 +7,7 @@ import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
 import * as S from './sim.js?v=75';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=9';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=2';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=3';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
