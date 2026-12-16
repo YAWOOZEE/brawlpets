@@ -2449,6 +2449,246 @@
    "baseName": "Zombie",
    "animal": "Plush",
    "name": "Zombie Plush"
+  },
+  {
+   "id": "blooming-heart-aphrodite",
+   "kind": "olympian",
+   "base": "Aphrodite",
+   "baseName": "Aphrodite",
+   "animal": "Blooming Heart",
+   "name": "Blooming Heart Aphrodite"
+  },
+  {
+   "id": "boom-balloon-flower-selene",
+   "kind": "olympian",
+   "base": "Selene",
+   "baseName": "Selene",
+   "animal": "Boom Balloon Flower",
+   "name": "Boom Balloon Flower Selene"
+  },
+  {
+   "id": "cabbage-pult-demeter",
+   "kind": "olympian",
+   "base": "Demeter",
+   "baseName": "Demeter",
+   "animal": "Cabbage-pult",
+   "name": "Cabbage-pult Demeter"
+  },
+  {
+   "id": "caulipower-circe",
+   "kind": "olympian",
+   "base": "Circe",
+   "baseName": "Circe",
+   "animal": "Caulipower",
+   "name": "Caulipower Circe"
+  },
+  {
+   "id": "dandelion-artemis",
+   "kind": "olympian",
+   "base": "Artemis",
+   "baseName": "Artemis",
+   "animal": "Dandelion",
+   "name": "Dandelion Artemis"
+  },
+  {
+   "id": "doom-shroom-thanatos",
+   "kind": "olympian",
+   "base": "Thanatos",
+   "baseName": "Thanatos",
+   "animal": "Doom-shroom",
+   "name": "Doom-shroom Thanatos"
+  },
+  {
+   "id": "gold-bloom-nike",
+   "kind": "olympian",
+   "base": "Nike",
+   "baseName": "Nike",
+   "animal": "Gold Bloom",
+   "name": "Gold Bloom Nike"
+  },
+  {
+   "id": "gold-leaf-midas",
+   "kind": "olympian",
+   "base": "Midas",
+   "baseName": "Midas",
+   "animal": "Gold Leaf",
+   "name": "Gold Leaf Midas"
+  },
+  {
+   "id": "grapeshot-dionysus",
+   "kind": "olympian",
+   "base": "Dionysus",
+   "baseName": "Dionysus",
+   "animal": "Grapeshot",
+   "name": "Grapeshot Dionysus"
+  },
+  {
+   "id": "grimrose-hades",
+   "kind": "olympian",
+   "base": "Hades",
+   "baseName": "Hades",
+   "animal": "Grimrose",
+   "name": "Grimrose Hades"
+  },
+  {
+   "id": "solar-tomato-helios",
+   "kind": "olympian",
+   "base": "Helios",
+   "baseName": "Helios",
+   "animal": "Solar Tomato",
+   "name": "Solar Tomato Helios"
+  },
+  {
+   "id": "hocus-crocus-hecate",
+   "kind": "olympian",
+   "base": "Hecate",
+   "baseName": "Hecate",
+   "animal": "Hocus Crocus",
+   "name": "Hocus Crocus Hecate"
+  },
+  {
+   "id": "hot-date-eros",
+   "kind": "olympian",
+   "base": "Eros",
+   "baseName": "Eros",
+   "animal": "Hot Date",
+   "name": "Hot Date Eros"
+  },
+  {
+   "id": "hypno-shroom-hypnos",
+   "kind": "olympian",
+   "base": "Hypnos",
+   "baseName": "Hypnos",
+   "animal": "Hypno-shroom",
+   "name": "Hypno-shroom Hypnos"
+  },
+  {
+   "id": "iceberg-lettuce-poseidon",
+   "kind": "olympian",
+   "base": "Poseidon",
+   "baseName": "Poseidon",
+   "animal": "Iceberg Lettuce",
+   "name": "Iceberg Lettuce Poseidon"
+  },
+  {
+   "id": "kiwibeast-ares",
+   "kind": "olympian",
+   "base": "Ares",
+   "baseName": "Ares",
+   "animal": "Kiwibeast",
+   "name": "Kiwibeast Ares"
+  },
+  {
+   "id": "lightning-reed-zeus",
+   "kind": "olympian",
+   "base": "Zeus",
+   "baseName": "Zeus",
+   "animal": "Lightning Reed",
+   "name": "Lightning Reed Zeus"
+  },
+  {
+   "id": "magnet-shroom-athena",
+   "kind": "olympian",
+   "base": "Athena",
+   "baseName": "Athena",
+   "animal": "Magnet-shroom",
+   "name": "Magnet-shroom Athena"
+  },
+  {
+   "id": "magnifying-grass-iris",
+   "kind": "olympian",
+   "base": "Iris",
+   "baseName": "Iris",
+   "animal": "Magnifying Grass",
+   "name": "Magnifying Grass Iris"
+  },
+  {
+   "id": "moonflower-hera",
+   "kind": "olympian",
+   "base": "Hera",
+   "baseName": "Hera",
+   "animal": "Moonflower",
+   "name": "Moonflower Hera"
+  },
+  {
+   "id": "nightshade-nyx",
+   "kind": "olympian",
+   "base": "Nyx",
+   "baseName": "Nyx",
+   "animal": "Nightshade",
+   "name": "Nightshade Nyx"
+  },
+  {
+   "id": "power-lily-gaia",
+   "kind": "olympian",
+   "base": "Gaia",
+   "baseName": "Gaia",
+   "animal": "Power Lily",
+   "name": "Power Lily Gaia"
+  },
+  {
+   "id": "primal-sunflower-pan",
+   "kind": "olympian",
+   "base": "Pan",
+   "baseName": "Pan",
+   "animal": "Primal Sunflower",
+   "name": "Primal Sunflower Pan"
+  },
+  {
+   "id": "rotobaga-icarus",
+   "kind": "olympian",
+   "base": "Icarus",
+   "baseName": "Icarus",
+   "animal": "Rotobaga",
+   "name": "Rotobaga Icarus"
+  },
+  {
+   "id": "solar-sage-hestia",
+   "kind": "olympian",
+   "base": "Hestia",
+   "baseName": "Hestia",
+   "animal": "Solar Sage",
+   "name": "Solar Sage Hestia"
+  },
+  {
+   "id": "stallia-persephone",
+   "kind": "olympian",
+   "base": "Persephone",
+   "baseName": "Persephone",
+   "animal": "Stallia",
+   "name": "Stallia Persephone"
+  },
+  {
+   "id": "sun-shroom-apollo",
+   "kind": "olympian",
+   "base": "Apollo",
+   "baseName": "Apollo",
+   "animal": "Sun-shroom",
+   "name": "Sun-shroom Apollo"
+  },
+  {
+   "id": "threepeater-cerberus",
+   "kind": "olympian",
+   "base": "Cerberus",
+   "baseName": "Cerberus",
+   "animal": "Threepeater",
+   "name": "Threepeater Cerberus"
+  },
+  {
+   "id": "torchwood-hephaestus",
+   "kind": "olympian",
+   "base": "Hephaestus",
+   "baseName": "Hephaestus",
+   "animal": "Torchwood",
+   "name": "Torchwood Hephaestus"
+  },
+  {
+   "id": "tumbleweed-hermes",
+   "kind": "olympian",
+   "base": "Hermes",
+   "baseName": "Hermes",
+   "animal": "Tumbleweed",
+   "name": "Tumbleweed Hermes"
   }
  ]
 }

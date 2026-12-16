@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-289 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 10 limited-time event pets) + 5 eggs.
+319 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -92,6 +92,12 @@ Kaiju egg (egg shop): dark jungle-green shell with rough monster scales and a sw
 
 ```
 Candy egg (egg shop): glossy bubblegum-pink shell with a swirling candy-cane stripe of pink, white and mint green, and rainbow sprinkle spots. A swirly lollipop stuck in the top like a topper, a wrapped hard candy and a few gumdrops stuck to the sides, and a drizzle of melted chocolate dripping down from the top. Sweet pink glow.
+```
+
+### `olympian.png`
+
+```
+Olympian egg (egg shop): glossy white marble shell with a swirling stripe of polished gold Greek key pattern and soft gold-flecked spots. A golden laurel wreath crowning the top like a topper, a tiny white Greek temple column on one side wrapped in a flowering green vine with small leaves and a little sunflower, and a small golden lightning bolt charm hanging on the front. A heavenly warm gold-and-violet glow.
 ```
 
 ### `christmas.png`
@@ -520,3 +526,40 @@ Art made by hand (horror character x plush toy).
 | `vampire-plush.png` | Vampire |
 | `werewolf-plush.png` | Werewolf |
 | `zombie-plush.png` | Zombie |
+
+## Olympians (30)
+
+Art made by hand (Greek god x Plants vs. Zombies 2 style plant).
+
+| File | Plant | God |
+|---|---|---|
+| `blooming-heart-aphrodite.png` | Blooming Heart | Aphrodite |
+| `boom-balloon-flower-selene.png` | Boom Balloon Flower | Selene |
+| `cabbage-pult-demeter.png` | Cabbage-pult | Demeter |
+| `caulipower-circe.png` | Caulipower | Circe |
+| `dandelion-artemis.png` | Dandelion | Artemis |
+| `doom-shroom-thanatos.png` | Doom-shroom | Thanatos |
+| `gold-bloom-nike.png` | Gold Bloom | Nike |
+| `gold-leaf-midas.png` | Gold Leaf | Midas |
+| `grapeshot-dionysus.png` | Grapeshot | Dionysus |
+| `grimrose-hades.png` | Grimrose | Hades |
+| `solar-tomato-helios.png` | Solar Tomato | Helios |
+| `hocus-crocus-hecate.png` | Hocus Crocus | Hecate |
+| `hot-date-eros.png` | Hot Date | Eros |
+| `hypno-shroom-hypnos.png` | Hypno-shroom | Hypnos |
+| `iceberg-lettuce-poseidon.png` | Iceberg Lettuce | Poseidon |
+| `kiwibeast-ares.png` | Kiwibeast | Ares |
+| `lightning-reed-zeus.png` | Lightning Reed | Zeus |
+| `magnet-shroom-athena.png` | Magnet-shroom | Athena |
+| `magnifying-grass-iris.png` | Magnifying Grass | Iris |
+| `moonflower-hera.png` | Moonflower | Hera |
+| `nightshade-nyx.png` | Nightshade | Nyx |
+| `power-lily-gaia.png` | Power Lily | Gaia |
+| `primal-sunflower-pan.png` | Primal Sunflower | Pan |
+| `rotobaga-icarus.png` | Rotobaga | Icarus |
+| `solar-sage-hestia.png` | Solar Sage | Hestia |
+| `stallia-persephone.png` | Stallia | Persephone |
+| `sun-shroom-apollo.png` | Sun-shroom | Apollo |
+| `threepeater-cerberus.png` | Threepeater | Cerberus |
+| `torchwood-hephaestus.png` | Torchwood | Hephaestus |
+| `tumbleweed-hermes.png` | Tumbleweed | Hermes |

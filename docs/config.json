@@ -84,14 +84,16 @@
   },
   "eggs": {
     "artistChanceByTier": [0.10, 0.14, 0.18, 0.22, 0.26],
-    "candyChanceByTier": [0.04, 0.06, 0.08, 0.10, 0.12],
-    "fruitChanceByTier": [0.04, 0.06, 0.08, 0.10, 0.12],
-    "plushChanceByTier": [0.04, 0.06, 0.08, 0.10, 0.12],
+    "candyChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
+    "fruitChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
+    "plushChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
+    "olympianChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
+    "_olympianHelp": "Chance a pet is an Olympian (Greek god x Plants vs. Zombies 2 style plant), by egg tier: the same as candy, fruit and plush. Rolled after plush and before artist. All Olympians are equally likely; only ones with art can drop.",
     "_plushHelp": "Chance a pet is a horror plushie (horror character x plush toy), by egg tier: the same as candy and fruit hybrids. Rolled after fruit and before artist. All plushies are equally likely; only ones with art can drop.",
     "_fruitHelp": "Chance a pet is a fruit hybrid (video game character x fruit), by egg tier: the same as candy hybrids. Rolled after candy and before artist. All fruit hybrids are equally likely; only ones with art can drop.",
-    "_candyHelp": "Chance a pet is a candy hybrid (cartoon character x candy), by egg tier. Rolled after kaiju, then fruit and plush (same odds), then artist, so Common = 3% kaiju, 4% candy, 4% fruit, 4% plush, 10% artist, 75% brawler; Legendary = 10% kaiju, 12% each candy/fruit/plush, 26% artist, 28% brawler (less during events). All candy hybrids are equally likely; only ones with art can drop.",
+    "_candyHelp": "Chance a pet is a candy hybrid (cartoon character x candy), by egg tier. Rolled after kaiju, then fruit, plush and olympian (same odds), then artist, so Common = 3% kaiju, 3% each candy/fruit/plush/olympian, 10% artist, 75% brawler; Legendary = 10% kaiju, 9% each candy/fruit/plush/olympian, 26% artist, 28% brawler (less during events). All candy hybrids are equally likely; only ones with art can drop.",
     "kaijuChanceByTier": [0.03, 0.045, 0.06, 0.08, 0.10],
-    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled first, then candy, fruit, plush, then artist (see _candyHelp). All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
+    "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled first, then candy, fruit, plush, olympian, then artist (see _candyHelp). All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
       "christmas": { "name": "Christmas", "from": "2026-12-06T08:00:00Z", "to": "2027-02-01T08:00:00Z", "chanceByTier": [0.06, 0.08, 0.10, 0.125, 0.15], "missingWeight": 5,
@@ -133,6 +135,7 @@
       "candy": 35,
       "fruit": 35,
       "plush": 35,
+      "olympian": 35,
       "kaiju": 60,
       "ultra": 100
     },
@@ -153,7 +156,7 @@
       "Titanic": 6,
       "Mini": 10
     },
-    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
+    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/olympian/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
     "shop": {
       "common": 200,
       "rare": 300,
@@ -165,6 +168,7 @@
       "candy": 2000,
       "fruit": 2000,
       "plush": 2000,
+      "olympian": 2000,
       "kaiju": 3000
     },
     "specialVariantTier": 3,
