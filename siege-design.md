@@ -200,3 +200,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Titanic: +50% damage, cost 1.4x, no range bonus. Tiny: +25% attack speed. Farms follow (Titanic +50%, Tiny +25% cash per drop).
 - Festive range 2.8 -> 2.1 (0.75x).
 - Festive freeze 0.9 -> 0.675 s (0.75x).
+- Boss leaks cost lives in proportion to the health left: ceil(60 x hp/max), at least 1 (was a flat 60).
