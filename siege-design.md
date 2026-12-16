@@ -193,3 +193,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Electric chain redesigned (electricFx): a white-hot core in electric-blue glow that arches over the pests and re-strikes (3 jagged shapes flicker), a fork, a small flash and pale-gold sparks on landing, static crackle on the zapped pest; drawn on top of bodies. Budget: full for <=4 zaps in 350 ms, single arc up to 10, then a thin line. Electric Farm pings use it too.
 - Nerfs: Tank attack rate 0.75 -> 0.675/s (0.9x); Meteor burst radius 0.9 -> 0.7 tiles (ring visual and card text match).
 - Tank nerf: range 1.9 -> 1.615 (0.85x), dmg 8 -> 7.2 (0.9x), rate now 0.6375/s (0.85x of the original 0.75, replacing the 0.9x nerf).
+- Mini: now +50% attack speed at normal cost (was 1.7x rate, 0.7x cost). Festive nerf: dmg 12 -> 9, rate 0.25 -> 0.1875 (both 0.75x).

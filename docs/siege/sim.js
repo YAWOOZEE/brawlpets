@@ -129,7 +129,7 @@ export const ROLES = {
   // Candy lobs a syrup bottle every 6 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
   // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
   Candy:           { cost: 425, range: 4.0, dmg: 20, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 2.5, slow: 0.15, dps: 0.1 }, icon: '🍬' },
-  Festive:         { cost: 400, range: 2.8, dmg: 12, rate: 0.25, kind: 'pulse', freeze: 0.9, icon: '❄️' },
+  Festive:         { cost: 400, range: 2.8, dmg: 9, rate: 0.1875, kind: 'pulse', freeze: 0.9, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
@@ -154,7 +154,7 @@ export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
   Tiny:    { rate: 1.35, note: '+35% attack speed' },
   Titanic: { dmg: 1.5, range: 0.3, cost: 1.5, note: '+50% damage, +0.3 range, costs 50% more' },
-  Mini:    { rate: 1.7, cost: 0.7, note: 'Cheap and very fast' },
+  Mini:    { rate: 1.5, note: '+50% attack speed' },
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;

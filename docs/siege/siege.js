@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=63';
+import * as S from './sim.js?v=64';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=9';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=1';
@@ -85,7 +85,7 @@ function loadModelViewer() {
   return mvLoading;
 }
 // Farms: what one makes each wave, and what finishes and sizes do for it (they don't attack, so the usual notes don't apply)
-const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Cheap: lots more drops' };
+const FARM_SIZE = { Huge: '+25% cash per drop', Tiny: 'More drops each wave', Titanic: '+50% cash per drop, costs more', Mini: 'Lots more drops' };
 // Summoners: how many walkers, how often, and how much health each has (= the damage it can deal)
 const finNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_NOTE[spec.finish]) || S.FINISHES[spec.finish].note;
 const sizeNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_SIZE[spec.size]) || S.SIZES[spec.size].note;
