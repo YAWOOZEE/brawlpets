@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Pet Valley pace check harness (see engine/valley_pace.js). Local testing only: copied to docs/_tmp, never committed. -->
+<html><head><meta charset="utf-8"><base href="../"><title>Valley pace</title></head>
+<body><pre id="out">running…</pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+if (q.get('me')) localStorage.setItem('bp_me', JSON.stringify(q.get('me')));
+window.BP_HEADLESS = true;
+await import('./app.js');
+const BP = await window.BP_HEAD;
+const S = await import('./valley/sim.js');
+const { run } = await import('./_tmp/valley_pace.js');
+const V = BP.CFG.valley, C = BP.CFG.coins, ROSTER = await fetch('roster.json').then(r => r.json());
+const ultra = new Set(ROSTER.pets.filter(p => p.ultra).map(p => p.id));
+const pets = BP.myPets().map(x => ({ uid: x.uid, pet: { ...x.pet, ultra: ultra.has(x.pet.id) } }));
+const res = {};
+for (const profile of ['afk', 'once', 'twice']) res[profile] = run(S, V, C, pets, { profile, days: +(q.get('days') || 60) });
+window.RES = res;
+const pick = r => [1, 2, 3, 5, 7, 14, 21, 30, 45, 60, 90, 120].map(d => r.daily[d - 1]).filter(Boolean)
+  .map(x => `day ${String(x.day).padStart(3)}: TH${x.hall} bld ${String(x.buildings).padStart(2)} slots ${String(x.slots).padStart(2)} workers ${String(x.workers).padStart(2)} bank full-rate ${x.coinRate.toFixed(0).padStart(4)} (${x.ratio.toFixed(2)}x) collected/day ${x.gotRate.toFixed(0).padStart(4)} (${x.gotRatio.toFixed(2)}x) mats/day ${x.matsPerDay.toFixed(0).padStart(5)} bank ${x.mats.toFixed(0).padStart(6)} spent ${x.coinsOut}  ${x.levels}`).join('\n');
+document.getElementById('out').textContent = `${BP.ME}: ${pets.length} pets, equips today ${res.once.equipRate.toFixed(0)}/day; full Coin Bank: day one ${res.once.dayOneRatio.toFixed(2)}x, at max ${res.once.maxRatio.toFixed(2)}x\n` +
+  ['afk', 'once', 'twice'].map(k => `--- ${k}: TH reached on day ${JSON.stringify(res[k].th)}\n${pick(res[k])}`).join('\n');
+</script></body></html>

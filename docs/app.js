@@ -1,6 +1,7 @@
 // Brawl Pets front end. No 3D engine: pets are AI-art PNGs on CSS pedestals with tilt, bob and variant effects.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+import * as VS from './valley/sim.js?v=1';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('bp_' + k)); return v ?? d; } catch { return d; } },
@@ -769,7 +770,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const when = egg.fused ? egg.t : opened(hatchedBy)[egg.id], uid = uidOf(hatchedBy, egg.id);
   const fg = ownerTag === ME && SYNC.url ? fuseGroups().find(l => l.some(x => x.uid === uid)) : null;
   const canTrade = SYNC.url && when && (ownerTag === ME || ownerTag === PARTNER);
-  const eqp = SYNC.url && CFG.coins && when && ownerTag === ME && ownership().own[uid] === ME ? equipPlan(uid) : null;
+  const eqp = SYNC.url && CFG.coins && when && ownerTag === ME && !valleyFounded(ME) && ownership().own[uid] === ME ? equipPlan(uid) : null;
   const has3d = MODELS.has(pet.id);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true, model: true })}</div>
     <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' || r.kind === 'candy' || r.kind === 'fruit' || r.kind === 'plush' || r.kind === 'olympian' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
@@ -781,7 +782,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
       <div><small>From</small>${egg.fused ? (src => `2 × ${src.size ? src.size + ' ' : ''}${esc(petName(src))}`)(eggByUid(egg.fused[0])?.egg.pet || { ...pet, size: null }) : egg.src ? esc(eggFrom(egg)) : `#${b?.id} ${esc(b ? bossName(b) : '?')}`}</div>
       <div><small>${egg.fused ? 'Fused' : when ? 'Hatched' : 'Dropped'}</small>${day(when || egg.t)}${hatchedBy !== ownerTag ? ` by ${esc(player(hatchedBy)?.name)}` : ''}</div>
     </div>
-    ${CFG.coins && when ? `<p class="earn">🪙 <b>${fmtC(petRate(pet))}</b> ${esc(COIN().name)}/day when equipped${petMult(pet) > 1 ? ` <small>(${+(COIN().perDay[isUltra(pet) ? 'ultra' : pet.kind])} × ${petMult(pet)})</small>` : ''}</p>` : ''}
+    ${CFG.coins && when ? `<p class="earn">🪙 <b>${fmtC(petRate(pet))}</b> ${esc(COIN().name)}/day ${valleyFounded(ownerTag) ? `at full rate (${Math.round((CFG.valley.buildings.bank.rate[0] || 1) * 100)}% in the Coin Bank)` : 'when equipped'}${petMult(pet) > 1 ? ` <small>(${+(COIN().perDay[isUltra(pet) ? 'ultra' : pet.kind])} × ${petMult(pet)})</small>` : ''}</p>` : ''}
     ${eqp ? `<p style="text-align:center;margin:12px 0 0"><button class="btn${eqp.off ? '' : ' eqbtn'}" id="vequip">${eqp.off ? 'Unequip' : `⚡ Equip${eqp.swap ? ` (swaps out ${esc(petName(eggByUid(eqp.swap).egg.pet))}, ${(d => (d >= 0 ? '+' : '−') + fmtC(Math.abs(d)))(petRate(pet) - petRate(eggByUid(eqp.swap).egg.pet))}/day)` : ` (+${fmtC(petRate(pet))}/day)`}`}</button></p>` : ''}
     ${fg ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vfuse">🧬 Fuse 2 into ${fuseTo(pet)}${fg.length > 2 ? ` (you have ${fg.length})` : ''}</button></p>` : ''}
     ${canTrade ? `<p style="text-align:center;margin:12px 0 0"><button class="btn" id="vtrade">🔁 ${ownerTag === ME ? 'Trade this pet' : 'Ask for this pet'}</button></p>` : ''}
@@ -996,7 +997,9 @@ function renderPets() {
 //     Pet Siege runs (siege.js): the entry fee is paid when the game starts, the reward when it ends. Eggs are only yours.
 //   /sells/<tag key>/<egg id> = { egg, coins, t }   an unopened egg sold for coins (CFG.coins.sellShare of its shop price).
 //     The rules stop an egg from being both sold and hatched.
-let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), SELLS = LS.get('sells', {}), HIST = {};
+//   /valley/<tag key>/<id> = Pet Valley events (valley/sim.js). Once your town is founded your equips stop earning;
+//     coins you collect from its Coin Bank are added and what you spend building is taken off.
+let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), SELLS = LS.get('sells', {}), VALLEY = LS.get('valley', {}), HIST = {};
 const soldEgg = (tag, id) => !!SELLS[syncKey(tag)]?.[id];
 // What an unopened egg sells for: sellShare (75%) of the shop price of that kind of egg (special eggs by their kind, the rest by tier).
 const TIER_KEYS = ['common', 'rare', 'epic', 'mythic', 'legendary'];
@@ -1016,8 +1019,9 @@ async function pullCoins() {
     // Pet Siege runs: read on their own, so coins still work before the database has the siege rules
     const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SIEGE, () => SIEGE) || {};
     const sl = await fetch(`${SYNC.url}/sells.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SELLS, () => SELLS) || {};
-    const changed = JSON.stringify([e, b, sg, sl]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS]);
-    EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); SYNC.coinOk = true;
+    const vl = await fetch(`${SYNC.url}/valley.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : VALLEY, () => VALLEY) || {};
+    const changed = JSON.stringify([e, b, sg, sl, vl]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS, VALLEY]);
+    EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; VALLEY = vl; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); LS.set('valley', vl); SYNC.coinOk = true; VCACHE.clear();
     applyBuys();
     return changed;
   } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
@@ -1053,14 +1057,45 @@ function equippedNow(tag) {   // pets that left (traded, fused) drop out on thei
   const l = equipsOf(tag), { own } = ownership();
   return (l.length ? l[l.length - 1].pets : []).filter(u => own[u] === tag && eggByUid(u));
 }
-const rateOf = tag => equippedNow(tag).reduce((n, u) => n + petRate(eggByUid(u).egg.pet), 0);
+const rateOf = tag => valleyFounded(tag) ? 0 : equippedNow(tag).reduce((n, u) => n + petRate(eggByUid(u).egg.pet), 0);
+// ---- Pet Valley: the town replayed from its events (valley/sim.js), cached until the events change
+const VCACHE = new Map();
+const valleyEvents = tag => VALLEY[syncKey(tag)] || {};
+function valleyCtx(tag) {
+  return { key: syncKey(tag), rate: petRate, petAt: (u, t) => { if (ownerAt(u, new Date(t).toISOString()) !== tag) return null; const x = eggByUid(u); return x ? x.egg.pet : null; } };
+}
+function valleyFounded(tag) {   // ms the town was founded (equips stop earning then), or null
+  if (!CFG.valley) return null;
+  const k = 'f' + tag, raw = JSON.stringify(valleyEvents(tag));
+  const c = VCACHE.get(k); if (c && c.raw === raw) return c.v;
+  const v = VS.foundedAt(valleyEvents(tag)); VCACHE.set(k, { raw, v }); return v;
+}
+function valleyTown(tag, now = Date.now()) {   // replayed town; the coin totals only change with new events
+  if (!CFG.valley || !valleyFounded(tag)) return null;
+  ownership();
+  return VS.replay(CFG.valley, valleyCtx(tag), valleyEvents(tag), now);
+}
+function valleyNet(tag, now) {
+  if (!CFG.valley || !valleyFounded(tag)) return 0;
+  const k = 'n' + tag, raw = JSON.stringify(valleyEvents(tag)) + JSON.stringify(HIST);
+  const c = VCACHE.get(k); if (c && c.raw === raw && c.upto >= now) return c.v;
+  const evs = VS.sortEvents(valleyEvents(tag)), upto = Math.max(Date.now(), ...evs.map(e => e.ms));
+  const v = VS.netCoins(VS.replay(CFG.valley, valleyCtx(tag), evs, Math.min(now, upto)));
+  if (now >= upto) VCACHE.set(k, { raw, v, upto }); return v;
+}
+// coins/day the Coin Bank makes when it's collected in time (for "you can afford it in ~N hours")
+function valleyRate(tag) {
+  const town = valleyTown(tag); if (!town) return 0;
+  return VS.ofType(town, 'bank').reduce((n, b) => n + VS.storage(CFG.valley, valleyCtx(tag), town, b).rate, 0);
+}
 // Balance: start + what equipped pets earned (only while you owned them) - what you spent.
 function coinsOf(tag, now = new Date().toISOString()) {
   ownership();
   const eq = equipsOf(tag);
   let earned = 0;
+  const fv = valleyFounded(tag), stop = fv && new Date(fv).toISOString() < now ? new Date(fv).toISOString() : now;   // equips stop when the town starts
   eq.forEach((e, i) => {
-    const a = e.t, b = i + 1 < eq.length ? eq[i + 1].t : now;
+    const a = e.t, b = i + 1 < eq.length ? (eq[i + 1].t < stop ? eq[i + 1].t : stop) : stop;
     if (a >= b) return;
     const cuts = [...new Set([a, b, ...e.pets.flatMap(u => (HIST[u] || []).map(h => h[0]).filter(t => t > a && t < b))])].sort();
     for (let k = 0; k + 1 < cuts.length; k++) {
@@ -1072,7 +1107,7 @@ function coinsOf(tag, now = new Date().toISOString()) {
   // hand-given coins (config coins.grants: { "#TAG": [{ coins, t, why }] }), e.g. a reward that went missing
   const granted = (COIN().grants?.[tag] || []).filter(g => g.t <= now).reduce((n, g) => n + (+g.coins || 0), 0);
   const o = opened(tag), sold = Object.entries(SELLS[syncKey(tag)] || {}).reduce((n, [id, s]) => n + (o[id] ? 0 : +s?.coins || 0), 0);
-  return COIN().start + earned - spent + siegeNet(tag) + granted + sold;
+  return COIN().start + earned - spent + siegeNet(tag) + granted + sold + valleyNet(tag, Date.parse(now));
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };
@@ -1106,6 +1141,12 @@ function bestThree() {
   return petsOf(ME).filter(x => !x.mystery).sort((a, b) => petRate(b.egg.pet) - petRate(a.egg.pet)).slice(0, COIN().slots).map(x => x.uid);
 }
 function equipPanel(tag) {
+  if (valleyFounded(tag)) {
+    const mine = tag === ME, town = valleyTown(tag), n = town ? Object.keys(town.jobs).length : 0;
+    return `<div class="equip"><div class="eqhead"><b>🏡 Pet Valley</b><span>${mine ? `<b data-coins>${fmtC(coinsNow())}</b> ${esc(COIN().name)}` : ''}</span>
+      <a class="btn" href="valley.html">Open ${mine ? 'your' : 'the'} valley</a></div>
+      <p class="note" style="margin:6px 0 0">${mine ? 'Your' : `${esc(player(tag)?.name)}'s`} pets work jobs in Pet Valley now (${n} in town, about 🪙 ${fmtC(valleyRate(tag))}/day from the Coin Bank when it's collected in time).</p></div>`;
+  }
   const eq = equippedNow(tag), mine = tag === ME, n = COIN().slots, rate = eq.reduce((s, u) => s + petRate(eggByUid(u).egg.pet), 0);
   const best = mine ? bestThree() : [], better = mine && best.reduce((s, u) => s + petRate(eggByUid(u).egg.pet), 0) > rate + .001;
   return `<div class="equip"><div class="eqhead"><b>⚡ Equipped</b><span>🪙 ${fmtC(rate)}/day${mine ? ` · <b data-coins>${fmtC(coinsNow())}</b> ${esc(COIN().name)}` : ''}</span>
@@ -1164,13 +1205,13 @@ function shopList() {
 const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', candy: 'a candy hybrid, every time', fruit: 'a fruit hybrid, every time', plush: 'a horror plushie, every time', olympian: 'an Olympian, every time', kaiju: 'a kaiju hybrid, every time' };
 function shopHTML() {
   if (!SYNC.url) return '';
-  const bal = coinsNow(), rate = COIN_BASE.rate;
+  const bal = coinsNow(), town = !!valleyFounded(ME), rate = town ? valleyRate(ME) : COIN_BASE.rate;
   return `<div class="row" style="margin-top:18px"><h2>🛒 Egg shop</h2><span class="coinbal">🪙 <b data-coins>${fmtC(bal)}</b></span></div>
-    <p class="note" style="margin-top:0">Every egg you buy is an egg for <b>both</b> of you. Your 3 equipped pets earn ${esc(COIN().name)}: <b>${fmtC(rate)}/day</b> right now (<a href="#pets" data-go="pets">equip pets</a>).</p>
+    <p class="note" style="margin-top:0">Every egg you buy is an egg for <b>both</b> of you. ${town ? `Your Coin Bank in <a href="valley.html">Pet Valley</a> makes about <b>${fmtC(rate)}/day</b> when you collect it in time.` : `Your 3 equipped pets earn ${esc(COIN().name)}: <b>${fmtC(rate)}/day</b> right now (<a href="#pets" data-go="pets">equip pets</a>).`}</p>
     <div class="shop">${shopList().map(x => { const short = x.price - bal, wait = rate > 0 ? short / rate * 24 : Infinity;
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
-        <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? 'equip pets to earn' : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
+        <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? (town ? 'put pets in the Coin Bank' : 'equip pets to earn') : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
     <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Olympian, Kaiju and Christmas eggs always give that kind of pet, with Mythic-egg variant odds.</p>`;
 }
 const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'fruit' || key === 'plush' || key === 'olympian' || key === 'kaiju' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
@@ -1445,6 +1486,10 @@ async function headless() {
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
     // every distinct pet anyone on the team owns, with its finish and size: { id, finish, size } (Siege bosses)
     teamPetSpecs: () => { const seen = new Map(); for (const p of CFG.players) for (const x of petsOf(p.tag)) if (!x.mystery && x.uid) { const q = x.egg.pet, k = [q.id, q.finish || '', q.size || ''].join('|'); if (!seen.has(k)) seen.set(k, { id: q.id, finish: q.finish || null, size: q.size || null }); } return [...seen.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(e => e[1]); },
+    // Pet Valley (valley.js)
+    valleyEvents, valleyCtx, valleyFounded, refreshCoins,
+    setValley: (tag, id, ev) => { const k = syncKey(tag); VALLEY = { ...VALLEY, [k]: { ...(VALLEY[k] || {}), [id]: ev } }; LS.set('valley', VALLEY); VCACHE.clear(); refreshCoins(); },
+    equippedNow: tag => equippedNow(tag), petRate, ownerAt: (u, t) => (ownership(), ownerAt(u, t)), eggByUid,
     rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id] && !soldEgg(ME, e.id)).length,
   };
 }

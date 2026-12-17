@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120f24">
+<title>Pet Valley · Brawl Pets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="valley/valley.css?v=1">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <div class="top">
+    <a class="hb back" href="./" aria-label="Back to Brawl Pets">‹</a>
+    <div class="res coins" title="Paw Coins">🪙 <b id="r-coins">…</b></div>
+    <div class="res mats" id="r-mats-box">🧱 <b id="r-mats">0</b></div>
+    <div class="res bld" id="r-bld" title="Builders">👷 <b>0/1</b></div>
+    <div class="sp"></div>
+    <button class="hb" id="b-menu" aria-label="Menu">☰</button>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="near" id="near" hidden></div>
+  <div class="modebar">
+    <button class="mode on" id="m-walk">🐾 Walk</button>
+    <button class="mode" id="m-build">🏗️ Build</button>
+  </div>
+  <div class="buildbar" id="buildbar" hidden></div>
+  <div class="joy" id="joy" hidden><div class="knob" id="knob"></div></div>
+  <div class="place" id="place" hidden></div>
+</div>
+<div class="sheet" id="sheet" hidden><div class="sheetbox" id="sheetbox"></div></div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="loading" id="loading">Loading the valley…</div>
+<script type="module" src="valley/valley.js?v=1"></script>
+</body>
+</html>

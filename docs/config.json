@@ -179,6 +179,28 @@
       "#QUJL8CLUC": [{ "coins": 60, "t": "2026-12-15T05:00:00Z", "why": "Given by hand on request (Dec 14)" }]
     }
   },
+  "valley": {
+    "_help": "Pet Valley (valley.html, rules in docs/valley/sim.js). Pets work jobs in your town instead of the 3 equip slots. cost[level] = [materials, coins, build minutes] to reach that level (cost[1] = building a new one). count/grid/builders are by Town Hall level. Tune with engine/valley_pace.js (see its top). Towns are replayed from their events with these numbers, so only change costs, rates and slots for levels nobody has reached yet (or both towns shift).",
+    "materials": { "name": "Bricks", "icon": "🧱", "_help": "Placeholder name for the building resource: rename here." },
+    "seed": "pet-valley-1",
+    "world": 16,
+    "startMaterials": 120,
+    "matRate": 1,
+    "_matRateHelp": "Workshop materials per day = the pet's coin rate (Brawl Pets perDay x multiplier) x matRate x the Workshop level's rate, +kindBonus when the pet's kind matches the Workshop's kind.",
+    "kindBonus": 0.5,
+    "gift": { "hour": 15, "chance": 0.6, "min": 10, "max": 40, "rareChance": 0.06, "rare": 150, "keepDays": 3 },
+    "buildings": {
+      "hall": { "name": "Town Hall", "icon": "🏛️", "size": 3, "max": 5, "grid": [8, 10, 12, 14, 16], "builders": [1, 1, 2, 2, 2],
+        "cost": [null, null, [80, 50, 10], [900, 150, 240], [5000, 400, 720], [16000, 800, 1440]] },
+      "bank": { "name": "Coin Bank", "icon": "🪙", "size": 2, "max": 5, "count": [1, 1, 1, 1, 1], "slots": [6, 8, 10, 12, 15], "rate": [0.6, 0.6, 0.6, 0.6, 0.6], "capHours": [12, 12, 12, 12, 12], "slowHours": [12, 12, 12, 12, 12], "slowRate": 0.5,
+        "_bankHelp": "A pet in the Coin Bank earns rate x its old equipped rate (0.5 = half). It fills at full speed for capHours, then at slowRate of that speed for slowHours more, then stops: twice a day gets everything, once a day about 3/4.",
+        "cost": [null, null, [250, 100, 60], [1000, 250, 240], [4500, 500, 600], [12000, 900, 1440]] },
+      "workshop": { "name": "Workshop", "icon": "🔨", "size": 2, "max": 5, "kind": "artist", "count": [2, 2, 3, 3, 4], "slots": [4, 5, 6, 7, 8], "rate": [1, 1.15, 1.3, 1.5, 1.75], "capHours": [12, 16, 20, 24, 24],
+        "cost": [null, [60, 20, 10], [180, 40, 60], [750, 100, 240], [3500, 250, 600], [10000, 500, 1200]] },
+      "house": { "name": "Pet House", "icon": "🏠", "size": 2, "max": 5, "count": [3, 4, 5, 6, 8], "beds": [4, 5, 6, 7, 8],
+        "cost": [null, [40, 10, 5], [140, 20, 30], [550, 60, 180], [2500, 150, 480], [7500, 300, 960]] }
+    }
+  },
   "sync": {
     "url": "https://brawlpets-default-rtdb.firebaseio.com/"
   },

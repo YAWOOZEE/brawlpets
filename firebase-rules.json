@@ -301,6 +301,29 @@
         }
       }
     },
+    "valley": {
+      ".read": true,
+      "$player": {
+        ".validate": "$player === 'QUJL8CLUC' || $player === '2QL9URJRV'",
+        "$ev": {
+          ".write": "!data.exists()",
+          ".validate": "$ev.matches(/^b[0-9]+-9$/) && $ev.length >= 16 && newData.hasChildren(['a', 't'])",
+          "a": { ".validate": "newData.val() === 'found' || newData.val() === 'build' || newData.val() === 'up' || newData.val() === 'move' || newData.val() === 'job' || newData.val() === 'collect' || newData.val() === 'avatar'" },
+          "t": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "pets": { ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^([A-Z0-9]+_b[0-9]+-[0-9]+)?(,[A-Z0-9]+_b[0-9]+-[0-9]+){0,2}$/)" },
+          "b": { ".validate": "newData.val() === 'workshop' || newData.val() === 'house'" },
+          "id": { ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9-]+$/)" },
+          "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31 && newData.val() % 1 === 0" },
+          "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31 && newData.val() % 1 === 0" },
+          "m": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+          "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000" },
+          "d": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20160" },
+          "u": { ".validate": "newData.isString() && newData.val().length <= 60 && newData.val().matches(/^[A-Z0-9]+_b[0-9]+-[0-9]+$/)" },
+          "to": { ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9-]*$/)" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "sells": {
       ".read": true,
       "$player": {
