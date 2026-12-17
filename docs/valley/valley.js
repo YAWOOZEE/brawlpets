@@ -607,10 +607,10 @@ function syncPets() {
   for (const u of keep) {
     if (!u || !BYUID[u]) continue;
     let p = pets.get(u);
-    if (!p) { p = makePet(u, BYUID[u].pet); pets.set(u, p); world.add(p.obj); const [x, z] = homeSpot(u, 0); p.obj.position.set(x, 0, z); }
+    if (!p) { p = makePet(u, BYUID[u].pet); pets.set(u, p); world.add(p.obj); const [hx, hz] = homeSpot(u), [x, z] = freeNear(hx, hz); p.obj.position.set(x, 0, z); }
     p.mode = u === av ? 'avatar' : town.jobs[u] === 'roam' ? 'roam' : 'work';
     p.home = town.jobs[u];
-    if (p.mode === 'work') { const [x, z] = homeSpot(u); p.tx = x; p.tz = z; }
+    p.state = 'idle'; p.wait = Math.random() * 1.5; p.atWork = p.mode === 'work';
   }
   const was = avatar?.uid;
   avatar = av ? { uid: av, p: pets.get(av), obj: pets.get(av).obj } : null;
@@ -618,17 +618,34 @@ function syncPets() {
     for (const p of pets.values()) if (p.ring) { p.ring.removeFromParent(); p.ring = null; }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42 * avatar.p.h, 0.52 * avatar.p.h, 28), new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: .9, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; avatar.obj.add(ring); avatar.p.ring = ring;
-    if (was) { const [hx, hz] = bCenter(town.b.hall); avatar.obj.position.set(hx, 0, hz + V.buildings.hall.size * CELL / 2 + 1.2); }
+    const [hx, hz] = bCenter(town.b.hall); const [ax, az] = freeNear(hx, hz + V.buildings.hall.size * CELL / 2 + 1.2); avatar.obj.position.set(ax, 0, az);
   }
 }
-// where a worker stands: around the front of its building
-function homeSpot(u, jitter = 1) {
+// where a worker stands: spread around the free sides of its building (front first), never inside anything
+const spotCache = new Map();
+function workSpots(b) {
+  const key = [b.id, b.x, b.y, areaSig, S.list(town).map(x => x.id + x.x + ',' + x.y).join('|')].join(';');
+  if (spotCache.has(key)) return spotCache.get(key);
+  const n = V.buildings[b.type].size * CELL, [x, z] = bCenter(b), r = n / 2 + 0.75, out = [];
+  // walk the outline: front edge, right, back, left, a point every 0.9 units
+  const per = Math.round(n / 0.9);
+  const edges = [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]];
+  for (const [[ax, az], [bx2, bz2]] of edges) for (let i = 0; i < per; i++) {
+    const f = (i + 0.5) / per, px = x + (ax + (bx2 - ax) * f) * r, pz = z + (az + (bz2 - az) * f) * r;
+    if (!blocked(px, pz, 0.3)) out.push([px, pz]);
+  }
+  // the front edge comes first: spread the first workers out from its middle
+  const front = out.filter(q => q[1] > z + n / 2), rest = out.filter(q => q[1] <= z + n / 2);
+  front.sort((p, q) => Math.abs(p[0] - x) - Math.abs(q[0] - x)); out.length = 0; out.push(...front, ...rest);
+  if (spotCache.size > 200) spotCache.clear();
+  spotCache.set(key, out); return out;
+}
+function homeSpot(u) {
   const bid = town.jobs[u], b = town.b[bid];
-  if (!b) { const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1); const r = S.makeRng(hash(u)); return [cx(x0 + r() * (x1 - x0)), cx(y0 + r() * (y1 - y0))]; }
-  const ws = S.jobsIn(town, bid), i = Math.max(0, ws.indexOf(u)), n = V.buildings[b.type].size * CELL, [x, z] = bCenter(b);
-  // two staggered rows in front of the building
-  const per = Math.max(3, Math.ceil(ws.length / 2)), row = i < per ? 0 : 1, k = row ? i - per : i, m = row ? Math.max(1, ws.length - per) : Math.min(per, ws.length);
-  return [x - n / 2 + (k + 0.5 + row * 0.5) * n / (m + row), z + n / 2 + 0.6 + row * 1.1];
+  if (!b) return randomSpot(S.makeRng(hash(u)));
+  const ws = S.jobsIn(town, bid), i = Math.max(0, ws.indexOf(u)), spots = workSpots(b);
+  if (!spots.length) { const [x, z] = bCenter(b); return freeNear(x, z); }
+  return spots[i % spots.length];
 }
 // blocked plots: building footprints and outside the unlocked area
 function blocked(x, z, pad = 0.35) {
@@ -801,7 +818,7 @@ function pick(e) {
 }
 function groundAt(e) { const r = pick(e), p = new THREE.Vector3(); return r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p) ? p : null; }
 async function tap(e) {
-  if (placing) { moveGhost(e); return; }
+  if (placing) { moveGhost(e); if (ghostCell?.ok) commitPlace(); else if (ghostCell) toast("It doesn't fit there: pick an empty spot inside the fence."); return; }
   const r = pick(e);
   const bub = r.intersectObjects([...bObjs.values()].map(o => o.bubble).filter(Boolean), false)[0];
   if (bub) { const id = bub.object.userData.collect; if (id === 'gift') { await save({ a: 'collect', id: 'gift' }); toast('🎁 Gifts collected!'); } else { const b = town.b[id], pre = b.type === 'bank' ? town.coinsIn : town.mats; if (await save({ a: 'collect', id })) toast(`+${fmt((b.type === 'bank' ? town.coinsIn : town.mats) - pre)} ${b.type === 'bank' ? '🪙' : MAT().icon}`); } return; }
@@ -831,19 +848,24 @@ function setGhost(x, y) {
 }
 function moveGhost(e) { const g = groundAt(e); if (!g) return; const n = V.buildings[placing.type].size; setGhost(Math.round(g.x / CELL + W() / 2 - n / 2), Math.round(g.z / CELL + W() / 2 - n / 2)); }
 function renderPlaceBar() {
-  const el = $('place'); if (!placing) { el.hidden = true; return; }
-  const d = V.buildings[placing.type], c = S.costOf(V, placing.type, 1);
-  el.hidden = false;
-  el.innerHTML = `<span>${placing.id ? `Move the ${esc(d.name)}` : `${d.icon} ${esc(d.name)} · ${costHTML(c)}`}<small>${TOUCH ? 'Tap the ground to choose a spot' : 'Point at a spot'}${ghostCell && !ghostCell.ok ? " · it doesn't fit there" : ''}</small></span>
-    <button class="btn" id="pl-x">✕</button><button class="btn gold" id="pl-ok" ${ghostCell?.ok ? '' : 'disabled'}>${placing.id ? 'Move here' : 'Build here'}</button>`;
-  $('pl-x').onclick = cancelPlace;
-  $('pl-ok').onclick = async () => {
-    const [x, y] = ghostCell, p = placing;
-    const ev = p.id ? { a: 'move', id: p.id, x, y } : S.costEvent(V, { a: 'build', b: p.type, x, y }, p.type, 1);
-    $('pl-ok').disabled = true;
-    if (await save(ev)) { cancelPlace(); toast(p.id ? 'Moved.' : `🏗️ Building a ${V.buildings[p.type].name}`); }
-    else if ($('pl-ok')) $('pl-ok').disabled = false;
-  };
+  const el = $('place'); if (!placing) { el.hidden = true; el.dataset.for = ''; return; }
+  const d = V.buildings[placing.type], c = S.costOf(V, placing.type, 1), key = placing.type + (placing.id || '');
+  if (el.dataset.for !== key) {   // built once per placement, so it never changes under your finger
+    el.dataset.for = key; el.hidden = false;
+    el.innerHTML = `<span>${placing.id ? `Move the ${esc(d.name)}` : `${d.icon} ${esc(d.name)} · ${costHTML(c)}`}<small id="pl-hint"></small></span><button class="btn" id="pl-x">✕ Cancel</button>`;
+    $('pl-x').onclick = cancelPlace;
+  }
+  $('pl-hint').textContent = `${TOUCH ? 'Tap' : 'Click'} an empty spot to ${placing.id ? 'move it there' : 'build it there'}${ghostCell && !ghostCell.ok ? " · it doesn't fit here" : ''}`;
+}
+let committing = false;
+async function commitPlace() {
+  if (committing || !placing || !ghostCell?.ok) return;
+  const [x, y] = ghostCell, p = placing;
+  const ev = p.id ? { a: 'move', id: p.id, x, y } : S.costEvent(V, { a: 'build', b: p.type, x, y }, p.type, 1);
+  committing = true;
+  const ok = await save(ev);
+  committing = false;
+  if (ok) { cancelPlace(); toast(p.id ? 'Moved.' : `🏗️ Building a ${V.buildings[p.type].name}`); }
 }
 function cancelPlace() {
   if (placing?.id) { const o = bObjs.get(placing.id); if (o) o.obj.visible = true; }
@@ -854,7 +876,7 @@ function cancelPlace() {
 let lastT = 0;
 const tmpV = new THREE.Vector3();
 function frame(tms) {
-  const t = tms / 1000, dt = Math.min(0.05, t - (lastT || t)); lastT = t;
+  const t = tms / 1000, dt = Math.min(0.1, t - (lastT || t)); lastT = t;
   if (town?.founded) {
     moveAvatar(dt, t);
     for (const [u, p] of pets) if (p.mode !== 'avatar') petAI(p, dt, t);
@@ -908,8 +930,9 @@ function moveAvatar(dt, t) {
     const k = Math.min(1, len), nx = mx / len, nz = mz / len, c = Math.cos(camYaw), s = Math.sin(camYaw);
     const wx = nx * c + nz * s, wz = -nx * s + nz * c;   // camera-relative
     const step = sp * k * dt;
-    if (!blocked(o.x + wx * step, o.z)) o.x += wx * step;
-    if (!blocked(o.x, o.z + wz * step)) o.z += wz * step;
+    const inside = blocked(o.x, o.z);   // never trapped: from inside a wall you can always walk out
+    if (inside || !blocked(o.x + wx * step, o.z)) o.x += wx * step;
+    if (inside || !blocked(o.x, o.z + wz * step)) o.z += wz * step;
     if (blocked(o.x + wx * step, o.z + wz * step) && walkTo) walkTo = null;
     turnTo(p, Math.atan2(wx, wz), dt);
     walkAnim(p, true, t, dt);
@@ -919,31 +942,66 @@ function moveAvatar(dt, t) {
   if (mode === 'walk') for (const b of S.list(town)) { const [bx, bz] = bCenter(b), n = V.buildings[b.type].size * CELL / 2; const d = Math.max(Math.abs(o.x - bx), Math.abs(o.z - bz)) - n; if (d < 1.4 && d < bd) { bd = d; best = b; } }
   if ((best?.id || null) !== nearB) { nearB = best?.id || null; const el = $('near'); el.hidden = !nearB; if (nearB) el.innerHTML = `${bicon(best.type)} Open ${esc(bname(best))}${TOUCH ? '' : ' <kbd>E</kbd>'}`; }
 }
+// a free spot near (x, z) (spiralling out), so no pet is ever parked inside a building or outside the fence
+function freeNear(x, z, r0 = 0) {
+  if (!blocked(x, z)) return [x, z];
+  for (let r = Math.max(0.5, r0); r < 12; r += 0.5) for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2 + r, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+    if (!blocked(nx, nz)) return [nx, nz];
+  }
+  return [x, z];
+}
+function randomSpot(R = Math.random) {
+  const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1);
+  for (let i = 0; i < 20; i++) { const x = cx(x0) + R() * (x1 - x0) * CELL, z = cx(y0) + R() * (y1 - y0) * CELL; if (!blocked(x, z)) return [x, z]; }
+  return freeNear(cx((x0 + x1) / 2), cx((y0 + y1) / 2));
+}
+// walk toward the target, sliding along walls; a pet that somehow starts inside something may always walk out
+function stepPet(p, dt, speed) {
+  const o = p.obj.position, dx = p.tx - o.x, dz = p.tz - o.z, d = Math.hypot(dx, dz);
+  if (d < 0.12) return 'there';
+  const s = Math.min(d, speed * dt), mx = dx / d * s, mz = dz / d * s, stuckIn = blocked(o.x, o.z);
+  let moved = false;
+  if (stuckIn || !blocked(o.x + mx, o.z + mz)) { o.x += mx; o.z += mz; moved = true; }
+  else if (Math.abs(mx) > s * 0.2 && !blocked(o.x + mx, o.z)) { o.x += mx; moved = true; }
+  else if (Math.abs(mz) > s * 0.2 && !blocked(o.x, o.z + mz)) { o.z += mz; moved = true; }
+  if (!moved) return 'blocked';
+  turnTo(p, Math.atan2(dx, dz), dt);
+  return 'moving';
+}
+// Pets live: workers bustle about in front of their building (a few steps, a hop of work, back again) and now and
+// then stroll to another building and back; roamers wander the whole valley, stopping to look around.
 function petAI(p, dt, t) {
-  const o = p.obj.position;
-  if (p.mode === 'work') {
-    const dx = p.tx - o.x, dz = p.tz - o.z, d = Math.hypot(dx, dz);
-    if (d > 0.1) { const s = Math.min(d, 3 * dt); o.x += dx / d * s; o.z += dz / d * s; turnTo(p, Math.atan2(dx, dz), dt); walkAnim(p, true, t, dt); return; }
-    // the job animation: face the building, a hop now and then
-    const b = town.b[p.home]; if (b) { const [bx, bz] = bCenter(b); turnTo(p, Math.atan2(bx - o.x, bz - o.z), dt); }
-    p.wait -= dt; if (p.wait <= 0) { p.hop = 1; p.wait = 1.2 + ((hash(p.obj.userData.uid) + Math.floor(t)) % 7) * 0.25; }
-    walkAnim(p, false, t, dt); return;
+  const o = p.obj.position, uid = p.obj.userData.uid;
+  if (p.state === 'go') {
+    const r = stepPet(p, dt, p.speed || 2.4);
+    if (r === 'moving') { p.stuckT = 0; walkAnim(p, true, t, dt); return; }
+    if (r === 'blocked' && (p.stuckT = (p.stuckT || 0) + dt) < 0.6) { walkAnim(p, false, t, dt); return; }
+    p.state = 'idle'; p.stuckT = 0;
+    p.wait = p.mode === 'work' ? 1.2 + Math.random() * 2.5 : 1 + Math.random() * 3.5;
+    p.hops = p.mode === 'work' && p.atWork ? 2 + Math.floor(Math.random() * 3) : Math.random() < 0.4 ? 1 : 0;
   }
-  // roaming: wander to random spots
-  if (p.tx == null || p.wait > 0) {
-    p.wait -= dt; walkAnim(p, false, t, dt);
-    if (p.wait <= 0 || p.tx == null) {
-      const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1);
-      for (let i = 0; i < 10; i++) { const x = cx(x0) + Math.random() * (x1 - x0) * CELL, z = cx(y0) + Math.random() * (y1 - y0) * CELL; if (!blocked(x, z)) { p.tx = x; p.tz = z; break; } }
-      p.wait = 0;
+  // idle: the job animation (hops facing the building) or a look around
+  p.wait -= dt;
+  const b = p.mode === 'work' ? town.b[p.home] : null;
+  if (b && p.atWork) { const [bx, bz] = bCenter(b); turnTo(p, Math.atan2(bx - o.x, bz - o.z), dt); }
+  else p.obj.rotation.y += Math.sin(t * 1.3 + p.phase) * dt * 0.8;
+  if (p.hops > 0 && p.hop <= 0) { p.hop = 1; p.hops--; }
+  walkAnim(p, false, t, dt);
+  if (p.wait > 0 || p.hop > 0) return;
+  // pick where to go next
+  let tx, tz;
+  if (b) {
+    const roll = Math.random();
+    if (roll < 0.12) {   // a short trip to another building (or the Town Hall) and back
+      const others = S.list(town).filter(x => x.id !== b.id), ob = others[Math.floor(Math.random() * others.length)] || town.b.hall, [ox, oz] = bCenter(ob);
+      [tx, tz] = freeNear(ox, oz + V.buildings[ob.type].size * CELL / 2 + 0.6); p.atWork = false; p.speed = 2.8;
+    } else {
+      const [hx, hz] = homeSpot(uid);
+      [tx, tz] = freeNear(hx + (Math.random() - 0.5) * 1.8, hz + (Math.random() - 0.5) * 1.8); p.atWork = true; p.speed = 2.2;
     }
-    return;
-  }
-  const dx = p.tx - o.x, dz = p.tz - o.z, d = Math.hypot(dx, dz);
-  if (d < 0.15) { p.tx = null; p.wait = 1.5 + Math.random() * 4; return; }
-  const s = Math.min(d, 2.2 * dt), nx = o.x + dx / d * s, nz = o.z + dz / d * s;
-  if (blocked(nx, nz)) { p.tx = null; p.wait = 0.5; return; }
-  o.x = nx; o.z = nz; turnTo(p, Math.atan2(dx, dz), dt); walkAnim(p, true, t, dt);
+  } else { [tx, tz] = randomSpot(); p.speed = 2 + Math.random(); }
+  p.tx = tx; p.tz = tz; p.state = 'go';
 }
 // day and night follow your clock; lamps and house windows light up at night
 let dnLast = -1;
