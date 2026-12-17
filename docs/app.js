@@ -1014,13 +1014,7 @@ async function pullCoins() {
   try {
     const [e, b] = await Promise.all(['equip', 'buys'].map(async k => { const r = await fetch(`${SYNC.url}/${k}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()) || {}; }));
     // Pet Siege runs: read on their own, so coins still work before the database has the siege rules
-    SYNC.ledgerOk = false;
-    const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(async r => {
-      if (!r.ok) return SIEGE;
-      const runs = await r.json();
-      SYNC.ledgerOk = true;
-      return runs;
-    }, () => SIEGE) || {};
+    const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SIEGE, () => SIEGE) || {};
     const sl = await fetch(`${SYNC.url}/sells.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SELLS, () => SELLS) || {};
     const changed = JSON.stringify([e, b, sg, sl]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS]);
     EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); SYNC.coinOk = true;
@@ -1441,14 +1435,12 @@ async function headless() {
   const sync = async () => { await syncPull(); await pullTrades(); await pullFusions(); await pullCoins(); refreshCoins(); };
   await sync();
   return {
-    CFG, ROSTER, ME, PARTNER, player, petName, artUrl, rankedWins: () => GAMES.filter(g => g.r === "v" && g.p?.some(p => p.tag === ME)).map(g => Date.parse(g.t)), syncKey, dbUrl: () => SYNC.url, sync,
+    CFG, ROSTER, ME, PARTNER, player, syncKey, dbUrl: () => SYNC.url, sync,
     synced: () => !!SYNC.ok,   // false when the last sync couldn't reach the database (pets may be missing)
     coins: () => (refreshCoins(), coinsNow()),
     // pets you own right now, hatched (not unopened eggs), as { uid, pet, tier }
     myPets: () => ME ? petsOf(ME).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],
-    // Both minigames use the append-only fee/reward ledger. Only show combat in Siege history.
-    siegeRuns: tag => Object.fromEntries(Object.entries(SIEGE[syncKey(tag)] || {}).filter(([, r]) => r.mode !== 'valley')),
-    walletReady: () => SYNC.coinOk && SYNC.ok && SYNC.ledgerOk,
+    siegeRuns: tag => SIEGE[syncKey(tag)] || {},
     // ids of every hatched pet anyone on the team owns (Siege bosses are corrupted versions of these)
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
     // every distinct pet anyone on the team owns, with its finish and size: { id, finish, size } (Siege bosses)
