@@ -236,6 +236,7 @@ export let LATE2 = { from: 20, k: 0.03, span: 10 };
 export const setLate2 = o => { LATE2 = { ...LATE2, ...o }; };   // for balance testing
 // Bosses after wave 20 (waves 30, 40, 50) get 1.5x health: they went down too easily.
 export const BOSS_LATE = 1.5;
+export const BOSS_W10 = 0.8;   // the wave 10 boss has 80% health (the first boss was too tough)
 export const late2Mul = w => 1 + LATE2.k * Math.min(Math.max(0, w - LATE2.from), LATE2.span);
 
 // ---------- game ----------
@@ -324,7 +325,7 @@ function skipEarly(g) {
 }
 
 function spawn(g, type, d = 0, lane = null, w = g.wave) {
-  const P = PESTS[type], s = hpScale(w, g.mode) * (P.boss ? (1 + w / 20) * (w > 20 ? BOSS_LATE : 1) : lateMul(w));
+  const P = PESTS[type], s = hpScale(w, g.mode) * (P.boss ? (1 + w / 20) * (w > 20 ? BOSS_LATE : w === 10 ? BOSS_W10 : 1) : lateMul(w));
   const hp = Math.round(P.hp * s * late2Mul(w) * (g.hpMul || 1) * (g.mapHp || 1));
   const e = { id: g.nextId++, type, w, hp, max: hp, d, pd: d, speed: P.speed, armor: (P.armor || 0) + (P.armor ? Math.floor(w / 12) : 0),
     lane: lane ?? (g.spawned++ % g.paths.length), hidden: !!P.hidden, flying: !!P.flying, slowT: 0, slowF: 0, frozeT: 0, poisonT: 0, poison: 0 };

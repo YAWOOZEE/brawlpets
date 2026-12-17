@@ -211,3 +211,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Olympian base cost 800 -> 1200.
 - Tank cost 350 -> 525 (1.5x).
 - Olympian base cost 1200 -> 1000.
+- Wave 10 boss health x0.8 (BOSS_W10).
