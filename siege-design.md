@@ -213,3 +213,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Olympian base cost 1200 -> 1000.
 - Wave 10 boss health x0.8 (BOSS_W10).
 - Candy dmg 24 -> 21.6 (0.9x); syrup residue slow 15% -> 20%.
+- Solo pest health 0.8x -> 0.37 x duo (0.777x base; was ~0.38x of duo's 2.1x).
