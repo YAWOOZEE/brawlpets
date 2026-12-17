@@ -626,16 +626,16 @@ const spotCache = new Map();
 function workSpots(b) {
   const key = [b.id, b.x, b.y, areaSig, S.list(town).map(x => x.id + x.x + ',' + x.y).join('|')].join(';');
   if (spotCache.has(key)) return spotCache.get(key);
-  const n = V.buildings[b.type].size * CELL, [x, z] = bCenter(b), r = n / 2 + 0.75, out = [];
+  const n = V.buildings[b.type].size * CELL, [x, z] = bCenter(b), r = n / 2 * 0.86 + 0.55, out = [];
   // walk the outline: front edge, right, back, left, a point every 0.9 units
   const per = Math.round(n / 0.9);
   const edges = [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]];
   for (const [[ax, az], [bx2, bz2]] of edges) for (let i = 0; i < per; i++) {
     const f = (i + 0.5) / per, px = x + (ax + (bx2 - ax) * f) * r, pz = z + (az + (bz2 - az) * f) * r;
-    if (!blocked(px, pz, 0.3)) out.push([px, pz]);
+    if (!blocked(px, pz, PR + 0.1)) out.push([px, pz]);
   }
   // the front edge comes first: spread the first workers out from its middle
-  const front = out.filter(q => q[1] > z + n / 2), rest = out.filter(q => q[1] <= z + n / 2);
+  const front = out.filter(q => q[1] > z + r - 0.01), rest = out.filter(q => q[1] <= z + r - 0.01);
   front.sort((p, q) => Math.abs(p[0] - x) - Math.abs(q[0] - x)); out.length = 0; out.push(...front, ...rest);
   if (spotCache.size > 200) spotCache.clear();
   spotCache.set(key, out); return out;
@@ -648,14 +648,98 @@ function homeSpot(u) {
   return spots[i % spots.length];
 }
 // blocked plots: building footprints and outside the unlocked area
-function blocked(x, z, pad = 0.35) {
+// ---------- walking: collision and paths ----------
+// Only a building's body blocks (its paved pad around it is walkable). Pets are circles of radius PR that get pushed
+// out of boxes, so they slide smoothly along walls and round corners instead of stopping.
+const PR = 0.32, BODY = { hall: [0.76, 0.7], bank: [0.8, 0.78], workshop: [0.86, 0.72], house: [0.74, 0.66] };   // width, depth of the drawn body (roof)
+let navSig = '', BOXES = [], AREA = [0, 0, 0, 0], NAV = null;
+function navSync() {
+  const sig = areaSig + '|' + S.list(town).map(b => [b.id, b.type, b.x, b.y, b.lvl].join()).join(';');
+  if (sig === navSig) return; navSig = sig;
   const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1);
-  if (x < cx(x0) + pad || x > cx(x1) - pad || z < cx(y0) + pad || z > cx(y1) - pad) return true;
-  for (const b of S.list(town)) {
-    const n = V.buildings[b.type].size * CELL, [bx, bz] = bCenter(b), hw = n / 2 - 0.25 + pad;
-    if (Math.abs(x - bx) < hw && Math.abs(z - bz) < hw) return true;
+  AREA = [cx(x0), cx(y0), cx(x1), cx(y1)];
+  BOXES = S.list(town).map(b => { const [bx, bz] = bCenter(b), k = V.buildings[b.type].size * CELL / 2 * (0.86 + Math.max(1, b.lvl) * 0.03), [fw, fd] = BODY[b.type] || [0.8, 0.8]; return { x: bx, z: bz, hx: k * fw, hz: k * fd }; });
+  NAV = null; spotCache.clear();
+}
+function blocked(x, z, r = PR) {
+  navSync();
+  if (x < AREA[0] + r || x > AREA[2] - r || z < AREA[1] + r || z > AREA[3] - r) return true;
+  for (const q of BOXES) if (Math.abs(x - q.x) < q.hx + r && Math.abs(z - q.z) < q.hz + r) {
+    const ex = Math.max(Math.abs(x - q.x) - q.hx, 0), ez = Math.max(Math.abs(z - q.z) - q.hz, 0);
+    if (ex * ex + ez * ez < r * r) return true;
   }
   return false;
+}
+// push a point out of every box and back inside the fence (circle vs box), so movement slides
+function resolve(x, z, r = PR) {
+  navSync();
+  for (let it = 0; it < 3; it++) {
+    for (const q of BOXES) {
+      const dx = x - q.x, dz = z - q.z, ex = Math.abs(dx) - q.hx, ez = Math.abs(dz) - q.hz;
+      if (ex >= r || ez >= r) continue;
+      if (ex > 0 && ez > 0) {   // near a corner: push out radially from it
+        const d = Math.hypot(ex, ez); if (d >= r) continue;
+        const k = (r - d) / (d || 1); x += Math.sign(dx) * ex * k; z += Math.sign(dz) * ez * k;
+      } else if (ex > ez) x = q.x + Math.sign(dx || 1) * (q.hx + r);   // push out the short way
+      else z = q.z + Math.sign(dz || 1) * (q.hz + r);
+    }
+    x = Math.min(AREA[2] - r, Math.max(AREA[0] + r, x)); z = Math.min(AREA[3] - r, Math.max(AREA[1] + r, z));
+  }
+  return [x, z];
+}
+// A* on a fine grid over the valley, so pets (and tap-to-walk) go round buildings instead of into them
+const NG = 0.5;
+function navGrid() {
+  navSync(); if (NAV) return NAV;
+  const w = Math.round((AREA[2] - AREA[0]) / NG), h = Math.round((AREA[3] - AREA[1]) / NG), free = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) free[j * w + i] = blocked(AREA[0] + (i + 0.5) * NG, AREA[1] + (j + 0.5) * NG, PR) ? 0 : 1;
+  return NAV = { w, h, free };
+}
+const cellOf = (g, x, z) => [Math.max(0, Math.min(g.w - 1, Math.floor((x - AREA[0]) / NG))), Math.max(0, Math.min(g.h - 1, Math.floor((z - AREA[1]) / NG)))];
+function nearestFree(g, i, j) {
+  if (g.free[j * g.w + i]) return [i, j];
+  for (let r = 1; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < g.w && b < g.h && g.free[b * g.w + a]) return [a, b];
+  }
+  return [i, j];
+}
+function clearLine(x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.2);
+  for (let k = 1; k <= n; k++) { const f = k / n; if (blocked(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, PR * 0.9)) return false; }
+  return true;
+}
+function findPath(x0, z0, x1, z1) {
+  if (clearLine(x0, z0, x1, z1)) return [[x1, z1]];
+  const g = navGrid(), [si, sj] = nearestFree(g, ...cellOf(g, x0, z0)), [ti, tj] = nearestFree(g, ...cellOf(g, x1, z1));
+  const N = g.w * g.h, start = sj * g.w + si, goal = tj * g.w + ti, gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const open = [start]; gs[start] = 0;
+  const hh = k => Math.hypot(k % g.w - ti, Math.floor(k / g.w) - tj);
+  while (open.length) {
+    let bi = 0; for (let k = 1; k < open.length; k++) if (gs[open[k]] + hh(open[k]) < gs[open[bi]] + hh(open[bi])) bi = k;
+    const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+    if (cur === goal) break;
+    if (done[cur]) continue; done[cur] = 1;
+    const ci = cur % g.w, cj = (cur - ci) / g.w;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= g.w || b >= g.h) continue;
+      const k = b * g.w + a; if (!g.free[k] || done[k]) continue;
+      if (di && dj && (!g.free[cj * g.w + a] || !g.free[b * g.w + ci])) continue;   // no cutting corners
+      const ng = gs[cur] + (di && dj ? 1.414 : 1);
+      if (ng < gs[k]) { gs[k] = ng; from[k] = cur; open.push(k); }
+    }
+  }
+  if (from[goal] < 0 && goal !== start) return null;
+  const pts = [];
+  for (let k = goal; k !== start && k >= 0; k = from[k]) pts.push([AREA[0] + (k % g.w + 0.5) * NG, AREA[1] + (Math.floor(k / g.w) + 0.5) * NG]);
+  pts.reverse(); pts.push([x1, z1]);
+  // smooth: skip any waypoint we can see past
+  const out = []; let px = x0, pz = z0;
+  for (let k = 0; k < pts.length; k++) {
+    let far = k; while (far + 1 < pts.length && clearLine(px, pz, pts[far + 1][0], pts[far + 1][1])) far++;
+    out.push(pts[far]); [px, pz] = pts[far]; k = far;
+  }
+  return out;
 }
 function syncWorld(first = false) {
   if (!town?.founded) { syncLand(); return; }
@@ -825,7 +909,7 @@ async function tap(e) {
   const hit = r.intersectObjects([...pets.values()].map(p => p.obj).concat([...bObjs.values()].map(o => o.obj)), true)[0];
   if (hit?.object.userData.uid) return openSheet({ pet: hit.object.userData.uid });
   if (hit?.object.userData.bid) return openSheet({ bid: hit.object.userData.bid });
-  if (mode === 'walk') { const g = groundAt(e); if (g) walkTo = [g.x, g.z]; }
+  if (mode === 'walk' && avatar) { const g = groundAt(e); if (g) { const [tx, tz] = resolve(g.x, g.z), o = avatar.obj.position; walkTo = findPath(o.x, o.z, tx, tz); } }
 }
 // placing a new building, or moving one
 function startPlace(p) {
@@ -923,17 +1007,19 @@ function moveAvatar(dt, t) {
     if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
     if (joyVec) { mx = joyVec[0]; mz = joyVec[1]; }
     if (mx || mz) walkTo = null;
-    else if (walkTo) { const dx = walkTo[0] - o.x, dz = walkTo[1] - o.z, d = Math.hypot(dx, dz); if (d < 0.2) walkTo = null; else { const c = Math.cos(-camYaw), s = Math.sin(-camYaw); mx = (dx * c - dz * s) / d; mz = (dx * s + dz * c) / d; } }
+    else if (walkTo) {
+      while (walkTo.length && Math.hypot(walkTo[0][0] - o.x, walkTo[0][1] - o.z) < 0.2) walkTo.shift();
+      if (!walkTo.length) walkTo = null;
+      else { const dx = walkTo[0][0] - o.x, dz = walkTo[0][1] - o.z, d = Math.hypot(dx, dz), c = Math.cos(-camYaw), s = Math.sin(-camYaw); mx = (dx * c - dz * s) / d; mz = (dx * s + dz * c) / d; }
+    }
   }
   const len = Math.hypot(mx, mz), sp = 5.5;
   if (len > 0.05) {
     const k = Math.min(1, len), nx = mx / len, nz = mz / len, c = Math.cos(camYaw), s = Math.sin(camYaw);
     const wx = nx * c + nz * s, wz = -nx * s + nz * c;   // camera-relative
     const step = sp * k * dt;
-    const inside = blocked(o.x, o.z);   // never trapped: from inside a wall you can always walk out
-    if (inside || !blocked(o.x + wx * step, o.z)) o.x += wx * step;
-    if (inside || !blocked(o.x, o.z + wz * step)) o.z += wz * step;
-    if (blocked(o.x + wx * step, o.z + wz * step) && walkTo) walkTo = null;
+    const [rx, rz] = resolve(o.x + wx * step, o.z + wz * step);   // slides along walls and round corners
+    o.x = rx; o.z = rz;
     turnTo(p, Math.atan2(wx, wz), dt);
     walkAnim(p, true, t, dt);
   } else walkAnim(p, false, t, dt);
@@ -956,18 +1042,22 @@ function randomSpot(R = Math.random) {
   for (let i = 0; i < 20; i++) { const x = cx(x0) + R() * (x1 - x0) * CELL, z = cx(y0) + R() * (y1 - y0) * CELL; if (!blocked(x, z)) return [x, z]; }
   return freeNear(cx((x0 + x1) / 2), cx((y0 + y1) / 2));
 }
-// walk toward the target, sliding along walls; a pet that somehow starts inside something may always walk out
+// walk along the path to the target; resolve() slides round anything in the way
 function stepPet(p, dt, speed) {
-  const o = p.obj.position, dx = p.tx - o.x, dz = p.tz - o.z, d = Math.hypot(dx, dz);
-  if (d < 0.12) return 'there';
-  const s = Math.min(d, speed * dt), mx = dx / d * s, mz = dz / d * s, stuckIn = blocked(o.x, o.z);
-  let moved = false;
-  if (stuckIn || !blocked(o.x + mx, o.z + mz)) { o.x += mx; o.z += mz; moved = true; }
-  else if (Math.abs(mx) > s * 0.2 && !blocked(o.x + mx, o.z)) { o.x += mx; moved = true; }
-  else if (Math.abs(mz) > s * 0.2 && !blocked(o.x, o.z + mz)) { o.z += mz; moved = true; }
-  if (!moved) return 'blocked';
+  const o = p.obj.position;
+  if (!p.path || !p.path.length) return 'there';
+  const [wx, wz] = p.path[0], dx = wx - o.x, dz = wz - o.z, d = Math.hypot(dx, dz);
+  if (d < 0.15) { p.path.shift(); return p.path.length ? 'moving' : 'there'; }
+  const s = Math.min(d, speed * dt), [nx, nz] = resolve(o.x + dx / d * s, o.z + dz / d * s);
+  const moved = Math.hypot(nx - o.x, nz - o.z);
+  o.x = nx; o.z = nz;
   turnTo(p, Math.atan2(dx, dz), dt);
-  return 'moving';
+  return moved < s * 0.25 ? 'blocked' : 'moving';
+}
+function goTo(p, tx, tz) {
+  const o = p.obj.position, path = findPath(o.x, o.z, tx, tz);
+  if (!path) return false;
+  p.path = path; p.tx = tx; p.tz = tz; p.state = 'go'; return true;
 }
 // Pets live: workers bustle about in front of their building (a few steps, a hop of work, back again) and now and
 // then stroll to another building and back; roamers wander the whole valley, stopping to look around.
@@ -976,7 +1066,7 @@ function petAI(p, dt, t) {
   if (p.state === 'go') {
     const r = stepPet(p, dt, p.speed || 2.4);
     if (r === 'moving') { p.stuckT = 0; walkAnim(p, true, t, dt); return; }
-    if (r === 'blocked' && (p.stuckT = (p.stuckT || 0) + dt) < 0.6) { walkAnim(p, false, t, dt); return; }
+    if (r === 'blocked' && (p.stuckT = (p.stuckT || 0) + dt) < 0.4) { walkAnim(p, true, t, dt); return; }
     p.state = 'idle'; p.stuckT = 0;
     p.wait = p.mode === 'work' ? 1.2 + Math.random() * 2.5 : 1 + Math.random() * 3.5;
     p.hops = p.mode === 'work' && p.atWork ? 2 + Math.floor(Math.random() * 3) : Math.random() < 0.4 ? 1 : 0;
@@ -1001,7 +1091,7 @@ function petAI(p, dt, t) {
       [tx, tz] = freeNear(hx + (Math.random() - 0.5) * 1.8, hz + (Math.random() - 0.5) * 1.8); p.atWork = true; p.speed = 2.2;
     }
   } else { [tx, tz] = randomSpot(); p.speed = 2 + Math.random(); }
-  p.tx = tx; p.tz = tz; p.state = 'go';
+  if (!goTo(p, tx, tz)) { p.wait = 0.3; }   // no way there: try somewhere else in a moment
 }
 // day and night follow your clock; lamps and house windows light up at night
 let dnLast = -1;
