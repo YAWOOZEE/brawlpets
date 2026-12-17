@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=1';
+import * as S from './sim.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +31,7 @@ function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=54');
+    await import('../app.js?v=55');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -317,6 +317,7 @@ function wireUI() {
     if (act === 'pick') openSheet({ picker: t.dataset.bid, back: sheetFor });
     if (act === 'pickavatar') openSheet({ picker: 'avatar', back: sheetFor });
     if (act === 'board') return openSheet({ board: true });
+    if (act === 'claimday') { t.disabled = true; return claimDay(); }
     if (act === 'fishj') return openSheet({ fish: true });
     if (act === 'away') { closeSheet(); LSV.set('seen_' + KEY, Math.min(LSV.get('seen_' + KEY, now()), now() - 864e5)); awayFlow(); }
     if (act === 'unjob') { t.disabled = true; await save({ a: 'job', u: t.dataset.u, to: '' }); renderSheet(); }
@@ -1627,7 +1628,7 @@ function ballTick(dt) {
   b.mesh.position.set(b.x, b.r, b.z);
   if (!b.scored) for (const g of b.goals) if (Math.abs(b.x - g.x) < 0.95 && Math.abs(b.z - g.z) < 0.45) {
     b.scored = 1.8; burst(g.x, 1, g.z, undefined, 60, 4);
-    if (b.last === 'me') { toast('⚽ GOAL!'); todo('goal'); if (avatar) emote(avatar.p, '🎉'); }
+    if (b.last === 'me') { toast('⚽ GOAL!'); todo('goal'); if (avatar) emote(avatar.p, '🎉'); claim({ k: 'goal' }).then(w => { if (w) toast(`⚽ GOAL! ${rewardTxt(w)}`); }); }
     else if (b.last?.obj) emote(b.last, '🎉');
     for (const p of pets.values()) if (p.mode !== 'avatar' && Math.hypot(p.obj.position.x - g.x, p.obj.position.z - g.z) < 9) { emote(p, pickOne(['🎉', '👏', '😮'])); p.hop = 1; }
   }
@@ -1697,7 +1698,15 @@ const FISH = [
   { id: 'whale', name: 'Valley Whale', e: '🐳', r: 4, cm: [300, 600] },
 ];
 let FISHING = null;
-const journal = () => LSV.get('fish_' + KEY, {});
+function journal() {
+  const j = { ...LSV.get('fish_' + KEY, {}) };
+  for (const [id, f] of Object.entries(town?.fish || {})) { const x = j[id]; j[id] = { n: Math.max(x?.n || 0, f.n), best: Math.max(x?.best || 0, f.best) }; }
+  return j;
+}
+const RW = () => V.rewards;
+// claim a reward: saved as an event (quiet: if today's limit is reached it just doesn't pay)
+async function claim(ev) { if (!RW()) return null; const pre = [town.mats, town.coinsIn]; const ok = await save({ a: 'reward', ...ev }, { quiet: true }); return ok ? { mats: town.mats - pre[0], coins: town.coinsIn - pre[1] } : null; }
+const rewardTxt = w => [w.mats ? `+${fmt(w.mats)} ${MAT().icon}` : '', w.coins ? `+${fmt(w.coins)} 🪙` : ''].filter(Boolean).join(' ');
 function rollFish() {
   const night = isNight() || isEve(), w = RAR.map((r, i) => r.w * (night && i >= 2 ? 1.6 : 1));
   for (let k = 0; k < 20; k++) {
@@ -1720,7 +1729,8 @@ function fishMain() {   // the big button (also Space / E)
     if (F.needle >= F.z0 && F.needle <= F.z1) {
       const f = F.fish, cm = Math.round(rnd(...f.cm) * 10) / 10, j = journal(), had = j[f.id];
       j[f.id] = { n: (had?.n || 0) + 1, best: Math.max(had?.best || 0, cm) }; LSV.set('fish_' + KEY, j);
-      F.state = 'got'; F.cm = cm; F.isNew = !had; F.best = j[f.id].best;
+      F.state = 'got'; F.cm = cm; F.isNew = !had; F.best = j[f.id].best; F.paid = '…';
+      claim({ k: 'fish', r: f.r, f: f.id, cm }).then(w => { if (FISHING === F) { F.paid = w ? rewardTxt(w) : 'no reward: today’s fishing limit reached'; fishUI(); } });
       burst(FX.cast.bx, 0.5, FX.cast.bz, [0x7ad9ff, 0xffffff, RAR[f.r].c === '#ffc93c' ? 0xffd75e : 0x5cc8ff], 40, 3); emote(avatar.p, f.e, 2.5); avatar.p.hop = 1; todo('fish');
     } else F.state = 'snap';
     fishUI(); return;
@@ -1744,7 +1754,7 @@ function fishUI() {
   if (F.state === 'reel') h = `<p class="fs">Stop the needle in the green!</p><div class="fbar"><i class="fzone" style="left:${F.z0 * 100}%;width:${(F.z1 - F.z0) * 100}%"></i><b id="f-needle" class="fneedle"></b></div><button class="btn gold fbig" data-f="main">STOP${k}</button>`;
   if (F.state === 'miss') h = `<p class="fs">It got away… 💨</p><div class="btnrow"><button class="btn gold" data-f="main">Cast again${k}</button><button class="btn" data-f="stop">Done</button></div>`;
   if (F.state === 'snap') h = `<p class="fs">Snap! The line broke. 😵</p><div class="btnrow"><button class="btn gold" data-f="main">Cast again${k}</button><button class="btn" data-f="stop">Done</button></div>`;
-  if (F.state === 'got') { const f = F.fish, r = RAR[f.r]; h = `<div class="fcard"><i>${f.e}</i><div><b>${esc(f.name)}${F.isNew ? ' <u>New!</u>' : ''}</b><small style="color:${r.c}">${r.n}</small><small>${F.cm} cm · best ${F.best} cm</small></div></div><div class="btnrow"><button class="btn gold" data-f="main">Cast again${k}</button><button class="btn" data-f="stop">Done</button></div>`; }
+  if (F.state === 'got') { const f = F.fish, r = RAR[f.r]; h = `<div class="fcard"><i>${f.e}</i><div><b>${esc(f.name)}${F.isNew ? ' <u>New!</u>' : ''}</b><small style="color:${r.c}">${r.n}</small><small>${F.cm} cm · best ${F.best} cm</small>${RW() ? `<small class="paid">${esc(F.paid || '')}</small>` : ''}</div></div><div class="btnrow"><button class="btn gold" data-f="main">Cast again${k}</button><button class="btn" data-f="stop">Done</button></div>`; }
   el.innerHTML = h;
 }
 
@@ -1764,14 +1774,27 @@ function todo(id) {
   const st = todos(); if (!st.list.includes(id) || st.done.includes(id)) return;
   st.done.push(id); LSV.set('todo_' + KEY, st); renderTodoChip();
   const n = st.done.length;
-  if (n === st.list.length) { toast('🎉 Everything done today! New things to do tomorrow.', 4500); const o = avatar?.obj.position; fireworks(o?.x || 0, o?.z || 0); }
+  if (n === st.list.length) { const o = avatar?.obj.position; fireworks(o?.x || 0, o?.z || 0); claimDay(); }
   else toast(`✅ ${TODO_ALL[id][1]} (${n}/${st.list.length})`, 3000);
+}
+const dayClaimed = () => !!town?.days?.includes(todos().day);
+async function claimDay() {
+  const st = todos(); if (st.done.length < st.list.length || dayClaimed()) return;
+  const w = await claim({ k: 'day', day: st.day });
+  toast(w ? `🎉 Everything done today! ${rewardTxt(w)}` : '🎉 Everything done today! New things to do tomorrow.', 4500);
+  renderTodoChip(); if (sheetFor?.board) renderSheet();
 }
 function renderTodoChip() { const st = todos(); $('r-todo').innerHTML = `📋 <b>${st.done.length}/${st.list.length}</b>`; $('r-todo').classList.toggle('done', st.done.length === st.list.length); }
 function boardHTML() {
   const st = todos();
   return head('📋 Today in the valley', new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + `<div class="sbody">
     <div class="todos">${st.list.map(k => `<div class="td${st.done.includes(k) ? ' on' : ''}"><i>${st.done.includes(k) ? '✅' : TODO_ALL[k][0]}</i><span>${esc(TODO_ALL[k][1])}</span></div>`).join('')}</div>
+    ${RW() ? `<div class="rwbox">${dayClaimed() ? `✅ Today's reward collected: ${rewardTxt({ mats: RW().day[0], coins: RW().day[1] })}` : st.done.length === st.list.length ? `<button class="btn gold" data-act="claimday">Collect ${rewardTxt({ mats: RW().day[0], coins: RW().day[1] })}</button>` : `🎁 Finish all ${st.list.length} for ${rewardTxt({ mats: RW().day[0], coins: RW().day[1] })}`}</div>
+    <h3>Rewards</h3>
+    <ul class="pts">
+      <li>🎣 Fish: ${RW().fish.map((m, i) => `<span style="color:${RAR[i].c}">${RAR[i].n}</span> ${m}`).join(' · ')} ${MAT().icon} (up to ${RW().cap.fish} fish a day, ${S.rewardsToday(town, 'fish', now()).n} so far)</li>
+      <li>⚽ Goals: ${RW().goal} ${MAT().icon} each (up to ${RW().cap.goal} a day, ${S.rewardsToday(town, 'goal', now()).n} so far)</li>
+    </ul>` : ''}
     <h3>Places to go</h3>
     <ul class="pts">
       <li>⛲ <b>Plaza</b> (south gate): make a wish at the fountain, sit on a bench, see your Fish Journal.</li>
@@ -1784,8 +1807,8 @@ function boardHTML() {
 }
 function fishHTML() {
   const j = journal(), found = FISH.filter(f => j[f.id]).length;
-  return head('🐟 Fish Journal', `${found}/${FISH.length} found · saved on this device`) + `<div class="sbody"><div class="fj">${FISH.map(f => { const r = RAR[f.r], x = j[f.id]; return `<div class="fjc${x ? '' : ' no'}"><i>${x ? f.e : '❓'}</i><b>${x ? esc(f.name) : '???'}</b><small style="color:${r.c}">${r.n}${f.night ? ' · 🌙' : ''}</small>${x ? `<small>×${x.n} · best ${x.best} cm</small>` : ''}</div>`; }).join('')}</div>
-    <p class="note">Fish at the end of the dock at the Pond. 🌙 fish only bite in the evening and at night.</p></div>`;
+  return head('🐟 Fish Journal', `${found}/${FISH.length} found`) + `<div class="sbody"><div class="fj">${FISH.map(f => { const r = RAR[f.r], x = j[f.id]; return `<div class="fjc${x ? '' : ' no'}"><i>${x ? f.e : '❓'}</i><b>${x ? esc(f.name) : '???'}</b><small style="color:${r.c}">${r.n}${f.night ? ' · 🌙' : ''}</small>${x ? `<small>×${x.n} · best ${x.best} cm</small>` : ''}</div>`; }).join('')}</div>
+    <p class="note">Fish at the end of the dock at the Pond. 🌙 fish only bite in the evening and at night.${RW() ? ` Each catch pays ${MAT().icon} ${MAT().name} by rarity, up to ${RW().cap.fish} fish a day.` : ''}</p></div>`;
 }
 function newsHTML() {
   const list = S.list(town), inTown = Object.keys(town.jobs).filter(u => BYUID[u]).length, bank = S.ofType(town, 'bank')[0], st = bank ? S.storage(V, ctx, town, bank) : null;

@@ -203,7 +203,32 @@ export function check(V, ctx, town, ev) {
   }
   if (a === 'collect') return ev.id === 'all' || ev.id === 'gift' || (b && resOf(b)) ? null : 'Nothing to collect';
   if (a === 'avatar') return ctx.petAt(ev.u, town.now) ? null : "That pet isn't yours";
+  if (a === 'reward') return rewardWhyNot(V, town, ev);
   return 'Unknown';
+}
+// ---------- rewards for playing in the valley (fishing, goals, finishing the day's to-dos) ----------
+// Each reward is an event; its size comes from config (never from the event), and each kind has a daily limit
+// (by UTC day; the to-do reward is once per to-do day, the player's own date, which must be near the event's time).
+export const utcDay = t => Math.floor(t / DAY);
+export function rewardOf(V, ev) {
+  const R = V.rewards; if (!R) return null;
+  if (ev.k === 'fish') return Number.isInteger(ev.r) && ev.r >= 0 && ev.r < R.fish.length ? { mats: R.fish[ev.r], coins: 0 } : null;
+  if (ev.k === 'goal') return { mats: R.goal, coins: 0 };
+  if (ev.k === 'day') return { mats: R.day[0], coins: R.day[1] };
+  return null;
+}
+export function rewardsToday(town, k, t = town.now) { return town.rew[utcDay(t)]?.[k] || { n: 0, mats: 0 }; }
+function rewardWhyNot(V, town, ev) {
+  const w = rewardOf(V, ev); if (!w) return 'Unknown reward';
+  if (ev.k === 'day') {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(ev.day || ''); if (!m) return 'Unknown day';
+    const at = Date.UTC(+m[1], +m[2] - 1, +m[3]); if (Math.abs(at - town.now) > 2 * DAY) return 'Unknown day';
+    return town.days.includes(ev.day) ? 'Already claimed today' : null;
+  }
+  const got = rewardsToday(town, ev.k);
+  if (got.n >= V.rewards.cap[ev.k]) return 'Daily reward limit reached';
+  if (ev.k === 'fish' && got.mats + w.mats > V.rewards.fishMats) return 'Daily reward limit reached';
+  return null;
 }
 function collectB(town, b) {
   const n = Math.floor(b.st + 1e-9); if (n <= 0) return 0;
@@ -236,6 +261,13 @@ function apply(V, ctx, town, ev, t) {
     if (ev.id === 'all') for (const b of list(town)) { if (resOf(b)) collectB(town, b); }
     else if (ev.id !== 'gift') collectB(town, town.b[ev.id]);
   } else if (a === 'avatar') town.avatar = ev.u;
+  else if (a === 'reward') {
+    const w = rewardOf(V, ev), d = utcDay(t);
+    town.mats += w.mats; town.coinsIn += w.coins; town.rewards.mats += w.mats; town.rewards.coins += w.coins;
+    if (ev.k === 'day') { town.days.push(ev.day); if (town.days.length > 5) town.days.shift(); }
+    else { const r = (town.rew[d] ||= {}), g = (r[ev.k] ||= { n: 0, mats: 0 }); g.n++; g.mats += w.mats; for (const k of Object.keys(town.rew)) if (+k < d - 2) delete town.rew[k]; }
+    if (ev.k === 'fish' && ev.f) { const f = (town.fish[ev.f] ||= { n: 0, best: 0 }); f.n++; f.best = Math.max(f.best, +ev.cm || 0); }
+  }
   return true;
 }
 
@@ -248,7 +280,7 @@ export function sortEvents(events) {
 }
 export function newTown(key) {
   return { key, founded: 0, now: 0, b: {}, jobs: {}, mats: 0, coinsIn: 0, coinsOut: 0, giftDay: 0, avatar: null,
-    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0 };
+    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0, rew: {}, days: [], fish: {}, rewards: { mats: 0, coins: 0 } };
 }
 export function replay(V, ctx, events, until = Date.now()) {
   const town = newTown(ctx.key);

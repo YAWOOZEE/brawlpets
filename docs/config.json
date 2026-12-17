@@ -184,7 +184,7 @@
     "materials": { "name": "Bricks", "icon": "🧱", "_help": "Placeholder name for the building resource: rename here." },
     "seed": "pet-valley-1",
     "world": 16,
-    "startMaterials": 120,
+    "startMaterials": 120, "rewards": {"_help": "Rewards for playing in Pet Valley: Bricks per fish by rarity (common..legendary), per goal you score, and [Bricks, Paw Coins] for finishing the day's to-dos. cap = how many of each count per day (UTC); fishMats = the most Bricks from fish in a day.", "fish": [4, 8, 15, 40, 150], "goal": 10, "day": [50, 75], "cap": {"fish": 15, "goal": 5, "day": 1}, "fishMats": 200},
     "matRate": 1,
     "_matRateHelp": "Workshop materials per day = the pet's coin rate (Brawl Pets perDay x multiplier) x matRate x the Workshop level's rate, +kindBonus when the pet's kind matches the Workshop's kind.",
     "kindBonus": 0.5,

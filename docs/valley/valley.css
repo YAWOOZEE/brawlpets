@@ -123,6 +123,8 @@ img.f-Glitch { filter: drop-shadow(2px 0 0 #ff3b6b) drop-shadow(-2px 0 0 #3bf0ff
 .fcard { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--panel); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
 .fcard i { font-style: normal; font-size: 46px; } .fcard b { font-family: "Lilita One"; font-weight: 400; font-size: 20px; display: block; }
 .fcard small { display: block; font-size: 13px; color: var(--muted); } .fcard u { text-decoration: none; background: var(--gold); color: #3a2400; border-radius: 8px; padding: 0 6px; font-size: 13px; vertical-align: 2px; }
+.paid { color: var(--win) !important; font-weight: 800; }
+.rwbox { margin: 10px 0 0; background: #3a2f12; border: 1px solid #7a5a12; color: #ffe39a; border-radius: 12px; padding: 10px 12px; text-align: center; } .rwbox .btn { width: 100%; }
 .fade { position: fixed; inset: 0; z-index: 70; background: #05040c; opacity: 0; transition: opacity .6s; pointer-events: none; } .fade.on { opacity: 1; }
 .todos { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .td { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
