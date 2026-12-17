@@ -210,3 +210,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Olympian sounds: pea = peashooter-style hollow cork pop (air puff + dropping pop + low thump); lightning call = crackles + rising two-note shimmer; strike = crack, sizzle, deep boom, two rolling thunder echoes and a golden chime.
 - Olympian base cost 800 -> 1200.
 - Tank cost 350 -> 525 (1.5x).
+- Olympian base cost 1200 -> 1000.

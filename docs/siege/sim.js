@@ -137,7 +137,7 @@ export const ROLES = {
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
-  Olympian:        { cost: 1200, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 8, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
+  Olympian:        { cost: 1000, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 8, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
