@@ -2,6 +2,60 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "valleyKeys": {
+      "$token": {
+        ".read": "$token.matches(/^[a-f0-9]{48}$/) && data.exists()"
+      }
+    },
+    "valley": {
+      "$player": {
+        "proof": {
+          ".write": "newData.exists() && newData.child('seal').isString() && newData.child('seal').val() !== data.child('seal').val() && newData.child('nonce').isString() && newData.child('seal').val() === newData.child('token').val() + newData.child('nonce').val() && newData.child('token').isString() && root.child('valleyKeys').child(newData.child('token').val()).child('player').val() === $player && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1)) && newData.parent().child('saves').child(root.child('valleyReader').val()).child('revision').val() === newData.child('revision').val()",
+          "seal": { ".validate": "newData.isString()" },
+          "nonce": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)" },
+          "token": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{48}$/)"
+          },
+          "revision": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "saves": {
+          "$reader": {
+            ".read": "$reader === root.child('valleyReader').val()",
+            ".write": "$reader === root.child('valleyReader').val() && newData.exists() && newData.parent().parent().child('proof').child('revision').val() === newData.child('revision').val() && (!data.parent().parent().child('proof').exists() || newData.parent().parent().child('proof').child('revision').val() === data.parent().parent().child('proof/revision').val() + 1) && root.child('valleyKeys').child(newData.parent().parent().child('proof').child('token').val()).child('player').val() === $player",
+            ".validate": "newData.hasChildren(['revision','body'])",
+            "revision": {
+              ".validate": "newData.isNumber()"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length > 100 && newData.val().length <= 32768"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "history": {
+          "$id": {
+            ".write": "!data.exists() && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && newData.parent().parent().child('proof').child('revision').val() === newData.child('revision').val() && (!data.parent().parent().child('proof').exists() || newData.parent().parent().child('proof').child('revision').val() === data.parent().parent().child('proof/revision').val() + 1) && root.child('valleyKeys').child(newData.parent().parent().child('proof').child('token').val()).child('player').val() === $player && newData.child('body').val() === newData.parent().parent().child('saves').child(root.child('valleyReader').val()).child('body').val()",
+            ".validate": "newData.hasChildren(['revision','body'])",
+            "revision": {
+              ".validate": "newData.isNumber()"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length > 100 && newData.val().length <= 32768"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
     "hatched": {
       ".read": true,
       "$player": {

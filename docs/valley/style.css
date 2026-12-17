@@ -107,3 +107,8 @@ main[hidden]{display:none}
 dialog{position:fixed;overflow:auto}
 .item>div{overflow-wrap:anywhere}
 .item img{width:48px;height:48px;object-fit:contain}
+#pairing{max-width:440px;margin:1rem auto;background:#fffef8;border-radius:24px;padding:22px}
+#pairForm{float:none;width:100%}
+#pairForm input{margin:14px 0}
+#pairForm button{height:auto;width:100%;font-size:16px}
+#sync{color:var(--green);text-align:right;margin:0 4px 10px;font-weight:700;font-size:13px}

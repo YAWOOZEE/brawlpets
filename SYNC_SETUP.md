@@ -54,3 +54,11 @@ Open `https://<your database address>/hatched.json` in a browser. It shows `null
 ```json
 {"QUJL8CLUC": {"b1-1": "2026-12-05T07:00:00.000Z"}}
 ```
+
+## Pet Valley
+
+Each player has a private pairing link. Open it first in the browser with the original town. The first successful upload becomes the cloud save. Older local saves stay in browser storage as backups. Open the same private link once per additional browser. If no cloud town exists, start a new one only if there is no local town to migrate.
+
+Use Visit to open the other player's latest save. Both profiles can read both towns. Each pairing link grants write access to one profile. Treat it like a password. For a shared device, use Visit → Disconnect this town and remove any copies of the link from that device.
+
+Firebase stores the private token mapping under `valleyKeys` and the shared random read key under `valleyReader`. Provision these with admin access only. Keep keys out of Git and site assets. The site sends a single multi-path PATCH for the owner proof, current save and an immutable history entry. The rules require a fresh proof and consecutive revision. The wallet transaction ID is saved before settlement, so another device can resume it. The public Siege ledger remains separate from private town storage.

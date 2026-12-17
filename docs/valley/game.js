@@ -1,15 +1,9 @@
 const $=q=>document.querySelector(q);
 const key='bp_valley_v1_'+BP.syncKey(BP.ME);
-const now=Date.now();
+let revision=0,partnerVisit=false;
 let town,saveOK=true;
 const rankedStatus='';
 try{town=JSON.parse(localStorage.getItem(key))}catch{saveOK=false}
-if(!town){
- town=fresh(now);
- town.name=(BP.player(BP.ME).name+' Valley').slice(0,22);
-}
-const away=now-town.time;
-advance(town,now);
 let s=town,page='Town',selected=null,placing=null,moving=null,timer;
 const wins=BP.rankedWins().filter(Number.isFinite).sort((a,b)=>a-b);
 const names=helpers.slice();
@@ -27,13 +21,27 @@ function populate(){
   return x?{uid:x.uid,id:x.pet.id}:null;
  });
 }
-function save(){
- try{if(saveOK)localStorage.setItem(key,JSON.stringify(town))}catch{saveOK=false}
+async function commitTown(){
+ $('#sync').textContent='Saving…';
+ revision=await ValleyCloud.write(town,revision);
+ $('#sync').textContent='Saved to cloud · '+BP.player(BP.ME).name;
+}
+function syncError(err){
+ block(err.message==='conflict'?'Another device saved a newer town. Reload to see it. Your last change was not applied.':'Could not confirm the save. Check your connection and reload to recover the latest town.');
+}
+async function visitPartner(){
+ const remote=await ValleyCloud.read(BP.PARTNER);
+ if(!remote)return toast(BP.player(BP.PARTNER).name+' hasn’t connected a town yet.');
+ s=remote.town;
+ advance(s,Date.now());
+ partnerVisit=true;
+ reset();
 }
 let busy=false;
 function block(message){
  document.querySelector('dialog').close();
  $('main').hidden=true;
+ $('#sync').hidden=true;
  $('#status').hidden=false;
  $('#status').textContent=message;
 }
@@ -52,11 +60,10 @@ async function settle(){
   if(!saved||saved.mode!=='valley'||saved.t!==entry.t||saved.fee!==entry.fee||saved.end?.coins!==entry.end.coins)throw Error('Pending transaction');
  }
  delete town.pending;
- save();
  await BP.sync();
  if(!BP.walletReady())throw Error('Wallet unavailable');
  town.stock[3]=balance();
- save();
+ await commitTown();
 }
 function toast(msg){
  clearTimeout(timer);$('#toast').textContent=msg;$('#toast').hidden=false;
@@ -125,7 +132,7 @@ function draw(){
  $('#panel').innerHTML=panel();
 }
 function panel(){
- if(s!==town)return heading(esc(s.name))+desc('Visiting a shared snapshot. Your save stays on this device.')+summary()+btn('Return home','home','wide primary');
+ if(s!==town)return heading(esc(s.name))+desc(partnerVisit?'Visiting '+esc(BP.player(BP.PARTNER).name)+' · Read only':'Visiting a shared snapshot.')+(partnerVisit?btn('Refresh town','partner','wide'):'')+summary()+btn('Return home','home','wide primary');
  if(placing!==null)return heading(moving!==null?'Move building':'Choose a plot')+'<div class="hero">'+preview(building(placing))+'</div>'+desc('Tap any open tile. Wild trees grow back when you move away.')+btn('Cancel','Town','wide');
  if(selected!==null)return details(s.tiles[selected]);
  if(page==='Build')return heading('Build')+desc('Choose an item, then tap a plot. Move buildings for free.')+
@@ -139,10 +146,13 @@ function panel(){
  btn('Golden crown · 900 coins','egg','wide',s.stock[3]<900||s.gold.length>=s.count)+desc('Hatch a golden crown for a random resident. Crowned workers make 20% more.')+
  repeat(s.count,i=>{const b=buildings(s).find(b=>b.worker===i);return item(face(i),names[i],b?catalog[b.id][0]:'Exploring town',(pets.length?btn('Swap','swap-'+i):'')+btn('Job','job-'+i))});
  if(page==='Tasks')return tasks();
- if(page==='Visit')return heading('Visit friends')+desc('Share a snapshot of your valley. Friends can visit without changing their town.')+btn('Share my town','share','wide primary')+
+ if(page==='Visit')return heading('Visit friends')+
+ btn('Visit '+esc(BP.player(BP.PARTNER).name)+'’s town','partner','wide primary')+
+ desc('See their latest cloud save, even when they’re offline.')+label('Invitations')+desc('Share a snapshot of your valley. Friends can visit without changing their town.')+btn('Share my town','share','wide')+
  card('<h3>Open an invitation</h3><input id="invite" placeholder="Paste a visit code or link" aria-label="Visit code or link">'+btn('Visit town','invite','wide'))+
  card('<h3>Send supplies</h3>'+desc('Attach 10 supplies to an invitation. This spends them immediately. Each save can redeem a gift once. Send it to one friend.')+repeat(3,i=>btn('Send 10 '+goods[i],'gift-'+i,'wide',s.stock[i]<10)))+
- desc('Visits show the town as it was when shared. Saves live in this browser.');
+ desc('Invitations show the town as it was when shared. Your town saves to the cloud.')+
+ label('This browser')+desc('Disconnect on shared devices. You’ll need your private setup link to reconnect.')+btn('Disconnect this town','disconnect','wide');
  return row(heading('Town overview'),tag('Day '+(1+Math.floor((s.time-s.start)/DAY))))+
  (!saveOK?desc('Storage unavailable. This session will not persist.'):'')+
  card(label('Business income')+row('<strong class="large">'+Math.floor(s.safe)+' <small>Paw Coins</small></strong>',icon(3))+desc(Number(rates(s)[3].toFixed(1))+' of '+caps[level(s,0)]+' coins/day · 72h offline')+(s.safe<1&&!s.served&&level(s,8)?btn('Open café','cafe','wide primary'):btn('Collect earnings','collect','wide primary',s.safe<1)),'earn')+
@@ -214,7 +224,7 @@ function share(gift){
  $('#link').select();
 }
 function visit(){
- s=town;reset();
+ partnerVisit=false;s=town;reset();
  if(!location.hash.startsWith('#visit='))return;
  try{
   const data=JSON.parse(decodeURIComponent(atob(location.hash.slice(7))));
@@ -229,7 +239,7 @@ function visit(){
   if(Array.isArray(data.gold))s.gold=data.gold.filter(Number.isInteger);
   if(gift&&from!==town.start&&Number.isSafeInteger(gift.n)&&[0,1,2].includes(gift.i)&&!town.received.includes(gift.n)){
    if(town.stock[gift.i]+10<=storage(town)){
-    town.stock[gift.i]+=10;town.received.push(gift.n);save();toast('Received 10 '+goods[gift.i]);
+    town.stock[gift.i]+=10;town.received.push(gift.n);toast('Received 10 '+goods[gift.i]);
    }else toast('Make room for 10 '+goods[gift.i]+' and reopen this link');
   }
  }catch{toast('This visit link is incomplete')}
@@ -252,10 +262,17 @@ function act(action){
   map.scrollLeft=(map.scrollWidth-map.clientWidth)/2;map.scrollTop=(map.scrollHeight-map.clientHeight)/2;
   return;
  }
- if(op==='guide')return modal(heading('Welcome to Pet Valley')+desc('Tap the pink café and serve a rush for your first coins. Deliver requests, then upgrade the café to meet daily demand.')+desc('Use Build to add a warehouse. Add housing to adopt pets, then assign one pet to each workplace. Idle pets explore the island. Trees on empty plots clear automatically.')+desc('Businesses share Town Hall demand. A rush costs 2 food and advances up to 3 coins of today’s service, once per UTC day. Collect from Town. Weekend festivals increase supplies.')+desc('Town Hall upgrades unlock after 2, 6, 13, 27, 41, 69 and 104 days. Production runs for up to 72 hours between visits.')+desc('Paw Coins are shared with Brawl Pets. Your town is saved for this player in this browser. Use Visit to send a snapshot.'));
- if(op==='home'){history.replaceState(null,'',location.href.split('#')[0]);s=town;reset();return}
+ if(op==='guide')return modal(heading('Welcome to Pet Valley')+desc('Tap the pink café and serve a rush for your first coins. Deliver requests, then upgrade the café to meet daily demand.')+desc('Use Build to add a warehouse. Add housing to adopt pets, then assign one pet to each workplace. Idle pets explore the island. Trees on empty plots clear automatically.')+desc('Businesses share Town Hall demand. A rush costs 2 food and advances up to 3 coins of today’s service, once per UTC day. Collect from Town. Weekend festivals increase supplies.')+desc('Town Hall upgrades unlock after 2, 6, 13, 27, 41, 69 and 104 days. Production runs for up to 72 hours between visits.')+desc('Paw Coins are shared with Brawl Pets. Use your private setup link once on each device. Never share it as an invitation. Use Visit to send a snapshot.'));
+ if(op==='home'){partnerVisit=false;history.replaceState(null,'',location.href.split('#')[0]);s=town;reset();return}
  if(s!==town)return;
  if(Object.hasOwn(tools,op))reset(op);
+ if(op==='disconnect'){
+  if(confirm('Remove this town’s private key from this browser? Your town will stay in the cloud.')){
+   localStorage.removeItem('bp_valley_key_'+BP.ME);
+   location.replace(location.pathname);
+  }
+  return;
+ }
  if(op==='rename'){
   modal(heading('Name your town')+'<input id="name" maxlength="22" aria-label="Town name">'+btn('Save name','name','primary wide'));
   $('#name').value=s.name;$('#name').select();
@@ -349,6 +366,10 @@ async function handle(e){
  busy=true;
  try{
   const action=target.dataset.act||'';
+  if(action==='partner'){
+   try{await visitPartner();draw()}catch{toast('Could not load this town. Try again.')}
+   return;
+  }
   const money=placing!==null&&target.hasAttribute('data-tile')||/^(upgrade|egg|collect|order|medal)(-|$)/.test(action);
   if(money){
    await BP.sync();
@@ -358,6 +379,7 @@ async function handle(e){
   }
   const before=town.stock[3];
   advance(town,Date.now());
+  const oldState=JSON.stringify(town);
   if(target.hasAttribute('data-tile'))select(+target.dataset.tile);
   else act(action);
   const delta=town.stock[3]-before;
@@ -365,50 +387,84 @@ async function handle(e){
    const t=new Date().toISOString();
    town.pending={id:'b'+Date.now()+String(crypto.getRandomValues(new Uint32Array(1))[0])+'-6',
     entry:{map:'Pet Valley',mode:'valley',fee:Math.max(0,-delta),t,end:{won:true,waves:0,coins:Math.max(0,delta),t}}};
-   save();
-   if(!saveOK)throw Error('Storage unavailable');
+   // Reserve this revision before charging the shared wallet.
+   await commitTown();
    await settle();
-  }
-  save();draw();
+  }else if(oldState!==JSON.stringify(town))await commitTown();
+  draw();
   if(matchMedia('(max-width:1000px)').matches){
    if(placing!==null)$('section').scrollIntoView({block:'nearest'});
    else if(target.hasAttribute('data-tile')||Object.hasOwn(tools,action))$('#panel').scrollIntoView({block:'start'});
   }
  }catch(err){
-  console.error(err);
-  block('Could not sync your wallet. Check your connection and browser storage, then reload to retry.');
+  syncError(err);
  }finally{busy=false}
 }
 document.addEventListener('click',handle);
 document.addEventListener('keydown',e=>{
  if(busy||$('main').hidden)return;
  if(e.key==='Escape'&&!$('dialog').open){reset();draw()}
- if(e.key==='Enter'&&e.target.id==='name'){act('name');save();draw()}
+ if(e.key==='Enter'&&e.target.id==='name'){e.preventDefault();$('#modal [data-act=name]').click()}
  if(['Enter',' '].includes(e.key)&&e.target.hasAttribute('data-tile')){e.preventDefault();handle(e)}
 });
-window.addEventListener('hashchange',()=>{if(!busy&&!$('main').hidden){visit();draw()}});
+window.addEventListener('hashchange',async()=>{
+ if(busy||$('main').hidden)return;
+ busy=true;
+ try{await openVisitLink()}catch(err){syncError(err)}finally{busy=false}
+});
 window.addEventListener('storage',e=>{
- if(e.key==='bp_me')location.reload();
- if(e.key===key&&!navigator.locks)block('Your town changed in another tab. Reload to continue.');
+ if(e.key==='bp_me'||e.key==='bp_valley_key_'+BP.ME||e.key===null)location.reload();
+
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-function tick(){
+async function tick(){
  if(busy||$('main').hidden||document.hidden||document.activeElement?.id==='invite')return;
- advance(town,Date.now());save();draw();
+ busy=true;
+ try{
+  const latest=await ValleyCloud.read(BP.ME);
+  if(latest?.revision>revision)return location.reload();
+  advance(town,Date.now());
+  if(partnerVisit)await visitPartner();
+  draw();
+ }catch{toast('Cloud sync unavailable. Check your connection.')}finally{busy=false}
 }
 document.addEventListener('visibilitychange',tick);
 setInterval(tick,60000);
+async function openVisitLink(){
+ const before=town.received.length;
+ visit();
+ if(town.received.length!==before)await commitTown();
+ draw();
+}
 async function start(){
  if(!saveOK)return block('Enable browser storage to play Pet Valley.');
  if(!BP.walletReady())return block('No connection to Brawl Pets. Reload when online to sync your pets and coins.');
- if(town.pending)await settle();
+ const remote=await ValleyCloud.read(BP.ME);
+ // Keep the original v1 local save intact. Once published, the database
+ // is authoritative, including any interrupted Paw Coin transaction.
+ if(remote){
+  revision=remote.revision;
+  town=remote.town;
+ }else if(!town){
+  $('#status').innerHTML='No cloud town yet. If you already built a town, open your private link on that device first.<br><br>'+btn('Start a new town','found','primary');
+  await new Promise(resolve=>$('#status button').onclick=resolve);
+  $('#status').textContent='Founding your town…';
+  town=fresh(Date.now());
+  town.name=(BP.player(BP.ME).name+' Valley').slice(0,22);
+ }
+ s=town;
+ const away=Date.now()-town.time;
+ const original=JSON.stringify(town.residents);
  populate();
  town.stock[3]=balance();
- save();
- if(!saveOK)return block('Enable browser storage to play Pet Valley.');
+ advance(town,Date.now());
+ if(!revision||original!==JSON.stringify(town.residents)||away>=60000)await commitTown();
+ if(town.pending)await settle();
+ await openVisitLink();
  $('#status').hidden=true;
+ $('#sync').hidden=false;
+ $('#sync').textContent='Saved to cloud · '+BP.player(BP.ME).name;
  $('main').hidden=false;
- visit();draw();
  if(away>3600000&&s===town)toast('Welcome back! '+Math.min(72,Math.floor(away/3600000))+' hours of production');
 }
 async function openTown(){
@@ -419,4 +475,4 @@ async function openTown(){
   return new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
  });
 }
-openTown().catch(err=>{console.error(err);block('Could not sync Pet Valley. Reload to retry.')});
+openTown().catch(syncError);
