@@ -263,7 +263,7 @@ export const lateMul = w => 1 + LATE.k * Math.pow(Math.max(0, w - LATE.from), LA
 export let LATE2 = { from: 20, k: 0.03, span: 10 };
 export const setLate2 = o => { LATE2 = { ...LATE2, ...o }; };   // for balance testing
 // Bosses after wave 20 (waves 30, 40, 50) get 1.5x health: they went down too easily.
-export const BOSS_LATE = 1.5;
+export const BOSS_LATE = 1.25;
 export const BOSS_W10 = 0.8;   // the wave 10 boss has 80% health (the first boss was too tough)
 export const late2Mul = w => 1 + LATE2.k * Math.min(Math.max(0, w - LATE2.from), LATE2.span);
 
