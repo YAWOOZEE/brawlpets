@@ -7,7 +7,7 @@
 <title>Pet Valley · Brawl Pets</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
-<link rel="stylesheet" href="valley/valley.css?v=4">
+<link rel="stylesheet" href="valley/valley.css?v=6">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -24,7 +24,9 @@
     <div class="res mats" id="r-mats-box">🧱 <b id="r-mats">0</b></div>
     <div class="res bld" id="r-bld" title="Builders">👷 <b>0/1</b></div>
     <button class="res todo" id="r-todo" title="Today's to-dos">📋 <b>0/4</b></button>
+    <button class="res charmc" id="r-charm" title="City Charm">⭐ <b>0</b></button>
     <div class="sp"></div>
+    <button class="hb" id="b-map" aria-label="City map">🗺️</button>
     <button class="hb" id="b-menu" aria-label="Menu">☰</button>
   </div>
   <div class="toast" id="toast" hidden></div>
@@ -41,7 +43,8 @@
 <div class="sheet" id="sheet" hidden><div class="sheetbox" id="sheetbox"></div></div>
 <div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div class="fade" id="fade" hidden></div>
+<div class="game" id="game" hidden></div>
 <div class="loading" id="loading">Loading the valley…</div>
-<script type="module" src="valley/valley.js?v=5"></script>
+<script type="module" src="valley/valley.js?v=6"></script>
 </body>
 </html>

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=2';
+import * as S from './sim.js?v=3';
+import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +11,7 @@ const fmt = n => Math.floor(n).toLocaleString('en-US');
 const thumb = id => `art/pets/sm/${encodeURIComponent(id)}.png`;
 const CELL = 2;   // world units per plot
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const DRAW_MAX = TOUCH ? 14 : 32;   // pets drawn at once (phones get fewer)
+const DRAW_MAX = TOUCH ? 16 : 40;   // pets drawn at once (phones get fewer)
 const SIZE_H = { Huge: 1.2, Tiny: 0.75, Titanic: 1.45, Mini: 0.6 };
 const KIND_ICON = { brawler: '⚔️', artist: '★', candy: '🍬', fruit: '🍓', plush: '🧸', olympian: '🏛️', event: '🎄', kaiju: '🦖' };
 const LSV = { get(k, d) { try { return JSON.parse(localStorage.getItem('bpv_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bpv_' + k, JSON.stringify(v)); } catch { } } };
@@ -31,7 +32,7 @@ function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=55');
+    await import('../app.js?v=56');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -169,6 +170,7 @@ function tick() {
   $('r-coins').textContent = fmt(BP.coins());
   $('r-mats').textContent = fmt(town.mats);
   $('r-bld').innerHTML = `👷 <b>${S.busy(town)}/${S.builders(V, town)}</b>`;
+  $('r-charm').innerHTML = `⭐ <b>${S.charm(V, town)}</b>`;
   updateLabels();
   if (!$('sheet').hidden && sheetFor && !sheetFor.picker) renderSheet(true);
   renderBuildbar();
@@ -189,6 +191,9 @@ function renderSheet(soft = false) {
   else if (sheetFor.board) box.innerHTML = boardHTML();
   else if (sheetFor.fish) box.innerHTML = fishHTML();
   else if (sheetFor.news) box.innerHTML = newsHTML();
+  else if (sheetFor.map) box.innerHTML = mapHTML();
+  else if (sheetFor.museum) box.innerHTML = head('🖼️ Collection Museum', 'Every pet you own, on show') + `<div class="sbody">${museumHTML()}</div>`;
+  else if (sheetFor.html) box.innerHTML = sheetFor.html();
   else { const b = town.b[sheetFor.bid]; if (!b) return closeSheet(); box.innerHTML = buildingHTML(b); }
   const body = box.querySelector('.sbody'); if (body) body.scrollTop = sc;
 }
@@ -201,11 +206,15 @@ function nextInfo(b, to) {
     if (at(d.builders, to) > at(d.builders, to - 1)) out.push(`builders ${at(d.builders, to - 1)} → ${at(d.builders, to)}`);
     for (const [k, x] of Object.entries(V.buildings)) if (x.count && at(x.count, to) > at(x.count, to - 1)) out.push(`${x.name}s ${at(x.count, to - 1)} → ${at(x.count, to)}`);
     out.push(`other buildings up to level ${to}`);
+    const un = Object.values(V.buildings).filter(x => x.count && at(x.count, to) > 0 && !(at(x.count, to - 1) > 0)).map(x => x.icon + ' ' + x.name);
+    if (un.length) out.push('unlocks ' + un.join(', '));
   } else {
     if (d.slots && to > 1) out.push(`slots ${at(d.slots, to - 1)} → ${at(d.slots, to)}`);
     if (d.slots && to === 1) out.push(`${at(d.slots, 1)} slots`);
     if (d.beds) out.push(to > 1 ? `beds ${at(d.beds, to - 1)} → ${at(d.beds, to)}` : `${at(d.beds, 1)} beds`);
-    if (b.type === 'workshop' && to > 1) out.push(`speed ×${at(d.rate, to - 1)} → ×${at(d.rate, to)}`);
+    if (S.resOf(b) === 'mats' && to > 1) out.push(`speed ×${at(d.rate, to - 1)} → ×${at(d.rate, to)}`);
+    if (d.charm && !d.deco) out.push(`⭐ charm ${d.charm * (to - 1)} → ${d.charm * to}`);
+    if (FUN_UP[b.type]?.[to]) out.push(FUN_UP[b.type][to]);
     if (d.capHours && to > 1 && at(d.capHours, to) !== at(d.capHours, to - 1)) out.push(`storage ${at(d.capHours, to - 1)}h → ${at(d.capHours, to)}h`);
   }
   return out.join(' · ');
@@ -217,7 +226,8 @@ function buildingHTML(b) {
   if (b.type === 'hall') {
     const gifts = S.giftsWaiting(V, town), beds = S.beds(V, town), n = S.placed(town);
     h += `<div class="stats"><div><b>${S.area(V, b.lvl)[2] - S.area(V, b.lvl)[0]}×${S.area(V, b.lvl)[2] - S.area(V, b.lvl)[0]}</b><span>plots</span></div><div><b>${S.busy(town)}/${S.builders(V, town)}</b><span>builders busy</span></div><div><b>${n}/${beds}</b><span>pets in town</span></div></div>
-      <p class="note">The Town Hall's level sets how big the valley is, how many of each building you can have and how high they can go.</p>
+      <div class="stats"><div><b>⭐ ${S.charm(V, town)}</b><span>City Charm</span></div><div><b>+${(S.charmBonus(V, town) * 100).toFixed(1)}%</b><span>${esc(MAT().name)} from charm (max ${Math.round((V.charm?.max || 0) * 100)}%)</span></div><div><b>${Object.keys(town.jobs).filter(u => town.jobs[u] !== 'roam').length}</b><span>pets with jobs</span></div></div>
+      <p class="note">The Town Hall's level sets how big the city is, how many of each building you can have and how high they can go. Fun buildings and decorations add City Charm, which speeds up every ${esc(MAT().name)} building.</p>
       ${gifts.length ? `<p>🎁 ${gifts.length === 1 ? 'A gift is' : gifts.length + ' gifts are'} waiting: ${MAT().icon} ${fmt(gifts.reduce((s, g) => s + g.mats, 0))}${gifts.some(g => g.rare) ? ' (one is a rare one!)' : ''}</p>` : ''}
       <div class="btnrow"><button class="btn gold" data-act="collectall">Collect everything</button><button class="btn" data-act="auto">⚡ Best pets to work</button></div>`;
   }
@@ -230,7 +240,7 @@ function buildingHTML(b) {
   }
   if (S.isJob(b.type) && b.lvl >= 1) {
     const ws = S.jobsIn(town, b.id), n = S.slots(V, b);
-    h += `<div class="row"><h3>Workers ${ws.length}/${n}</h3>${d.kind ? `<span class="note">${KIND_ICON[d.kind] || ''} ${d.kind} pets +${Math.round(V.kindBonus * 100)}% here</span>` : ''}</div><div class="slots">`;
+    h += `<div class="row"><h3>Workers ${ws.length}/${n}</h3>${d.kind ? `<span class="note">${KIND_ICON[d.kind] || ''} ${d.kind} pets +${Math.round(S.kindBonusOf(V, b.type) * 100)}% here</span>` : ''}</div><div class="slots">`;
     for (let i = 0; i < n; i++) {
       const u = ws[i], x = u && BYUID[u];
       h += x ? `<div class="wslot">${petImg(x.pet)}<span>${esc(petName(x.pet))}</span><em>+${fmt(S.power(V, ctx, b, x.pet))}/day</em><button class="mini" data-act="unjob" data-u="${u}" aria-label="Remove">✕</button></div>`
@@ -238,6 +248,10 @@ function buildingHTML(b) {
     }
     h += '</div>';
   }
+  if (d.desc) h += `<p class="note">${esc(d.desc)}</p>`;
+  if (d.group === 'fun') h += `<div class="stats"><div><b>⭐ ${d.charm * Math.max(1, b.lvl)}</b><span>City Charm (+${d.charm} a level)</span></div><div><b>${ROOMS.has(b.type) ? '🚪' : '🎟️'}</b><span>${ROOMS.has(b.type) ? 'walk up to the door to go in' : 'walk up to it to play'}</span></div></div>`;
+  if (b.type === 'museum') h += museumHTML();
+  if (d.deco) h += `<div class="btnrow"><button class="btn" data-act="remove">🗑️ Take it away</button></div><p class="note">⭐ +${d.charm} City Charm (decorations count up to ${V.charm?.decoMax ?? '∞'} in all). Taking it away gives nothing back.</p>`;
   if (b.type === 'house') h += `<p>🛏️ ${S.slots(V, b) || V.buildings.house.beds[Math.max(0, b.lvl - 1)]} beds here. Pets in town (working or roaming): <b>${S.placed(town)}/${S.beds(V, town)}</b></p>
     <div class="btnrow"><button class="btn" data-act="pick" data-bid="roam">🐾 Let a pet roam the valley</button></div>`;
   // upgrade
@@ -247,7 +261,7 @@ function buildingHTML(b) {
     h += `<div class="upg"><div><b>Upgrade to level ${b.lvl + 1}</b><small>${nextInfo(b, b.lvl + 1)}</small><small>${costHTML(c)}</small></div>
       <button class="btn gold" data-act="up" ${why ? 'disabled' : ''}>${why ? esc(why) : 'Upgrade'}</button></div>`;
   } else if (b.lvl >= max) h += '<p class="note">Max level.</p>';
-  h += `<div class="btnrow"><button class="btn" data-act="move">✥ Move</button></div></div>`;
+  h += `<div class="btnrow"><button class="btn" data-act="move">✥ Move</button>${ROOMS.has(b.type) && b.lvl >= 1 ? '<button class="btn" data-act="goin">🚪 Go inside</button>' : ''}</div></div>`;
   return h;
 }
 function petImg(p) { return `<img src="${thumb(p.id)}" alt="" loading="lazy" class="${p.finish ? 'f-' + p.finish : ''}">`; }
@@ -289,15 +303,19 @@ function menuHTML() {
       <button class="btn" data-act="away">📜 While you were away</button>
       <button class="btn" data-act="board">📋 Today's to-dos and places</button>
       <button class="btn" data-act="fishj">🐟 Fish Journal</button>
+      <button class="btn" data-act="map">🗺️ City map and fast travel</button>
     </div>
     <h3>How it works</h3>
     <ul class="pts">
       <li>🪙 The Coin Bank replaced the 3 equip slots. Each pet there earns ${Math.round(bank.rate[0] * 100)}% of its equipped rate. Collect it in time: it fills for ${bank.capHours[0]}h at full speed${bank.slowHours ? `, ${bank.slowHours[0]}h more at ${Math.round(bank.slowRate * 100)}%` : ''}, then stops.</li>
       <li>${MAT().icon} Workshops make ${esc(MAT().name)} for building. ${KIND_ICON[V.buildings.workshop.kind] || ''} ${esc(V.buildings.workshop.kind)} pets get +${Math.round(V.kindBonus * 100)}% there.</li>
       <li>🏛️ The Town Hall's level unlocks more plots, buildings, builders and levels.</li>
-      <li>🛏️ Pet Houses set how many pets can be in town.</li>
-      <li>🗺️ Outside the fence: the Plaza (south), the Pond (east), the Park (west) and Campfire Hill (north). Walk through the gates.</li>
-      <li>🚪 Walk up to a building's door to go inside.</li>
+      <li>🛏️ Pet Houses set how many pets can have a job or roam. The rest of your collection still visits the city for fun (they don't earn).</li>
+      <li>🍬 Kind buildings (Candy Shop, Fruit Farm, Toy Factory, Gym, Temple, Festival Hall, Quarry) make ${esc(MAT().name)}; their own kind works twice as hard there.</li>
+      <li>🎡 Fun buildings and 🌳 decorations add ⭐ City Charm: up to +${Math.round((V.charm?.max || 0) * 100)}% ${esc(MAT().name)} everywhere. Coins only ever come from the Coin Bank.</li>
+      <li>🗺️ Outside the fence: the Plaza (south), the Pond (east), the Park (west) and Campfire Hill (north). The 🗺️ button fast-travels anywhere.</li>
+      <li>🚪 Walk up to a building's door to go inside. Ride the Carousel and Ferris Wheel, swim, catch a show, play in the Arcade.</li>
+      <li>Hold Shift to run.</li>
       <li>On a computer: WASD or the arrow keys to walk, E and F for the buttons that pop up. On a phone: the joystick, or tap where to go.</li>
     </ul></div>`;
 }
@@ -314,6 +332,11 @@ function wireUI() {
     if (act === 'auto') { t.disabled = true; await autoJobs(); }
     if (act === 'up' && b) { const c = S.costOf(V, b.type, b.lvl + 1); t.disabled = true; if (await save(S.costEvent(V, { a: 'up', id: b.id }, b.type, b.lvl + 1))) toast(`🏗️ Upgrading ${bname(b)} (${dur(c.min * 6e4)})`); renderSheet(); }
     if (act === 'move' && b) { closeSheet(); setMode('build'); startPlace({ type: b.type, id: b.id }); }
+    if (act === 'remove' && b) { t.disabled = true; if (await save({ a: 'remove', id: b.id })) { closeSheet(); toast(`${bicon(b.type)} Taken away.`); } }
+    if (act === 'goin' && b) { closeSheet(); if (mode !== 'walk') setMode('walk'); travelTo(...doorOf(b), () => enterBuilding(town.b[b.id])); }
+    if (act === 'mile') { t.disabled = true; const r = +t.dataset.r, w = await claim({ k: 'museum', r }); toast(w ? `🖼️ Collection milestone! ${rewardTxt(w)}` : 'Not yet!'); renderSheet(); }
+    if (act === 'go') { closeSheet(); const [x, z] = t.dataset.at.split(',').map(Number); if (mode !== 'walk') setMode('walk'); travelTo(x, z); }
+    if (act === 'map') return openSheet({ map: true });
     if (act === 'pick') openSheet({ picker: t.dataset.bid, back: sheetFor });
     if (act === 'pickavatar') openSheet({ picker: 'avatar', back: sheetFor });
     if (act === 'board') return openSheet({ board: true });
@@ -335,6 +358,8 @@ function wireUI() {
   $('near').onclick = e => { const b = e.target.closest('[data-i]'); if (b) NEAR[+b.dataset.i]?.run(); };
   $('fishui').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'main') fishMain(); else endFishing(); };
   $('r-todo').onclick = () => openSheet({ board: true });
+  $('b-map').onclick = () => openSheet({ map: true });
+  $('r-charm').onclick = () => openSheet({ bid: 'hall' });
   renderTodoChip();
 }
 let mode = 'walk';
@@ -349,19 +374,22 @@ function setMode(m) {
   $('near').hidden = true;
   renderBuildbar();
 }
-let bbSig = '';
+let bbSig = '', bbTab = 'jobs';
+const BB_TABS = [['jobs', '🔨 Jobs'], ['homes', '🏠 Homes'], ['fun', '🎡 Fun'], ['decor', '🌳 Decor']];
 function renderBuildbar() {
   if (mode !== 'build' || !town) return;
-  const items = Object.entries(V.buildings).filter(([, d]) => d.cost[1]).map(([type, d]) => {
-    const n = S.ofType(town, type).length, mx = S.maxCount(V, town, type), c = S.costOf(V, type, 1);
-    const why = n >= mx ? `${n}/${mx}` : S.busy(town) >= S.builders(V, town) ? 'builders busy' : town.mats < c.mats ? `${MAT().icon} ${fmt(c.mats)}` : '';
+  const items = Object.entries(V.buildings).filter(([, d]) => d.cost[1] && (d.group || 'jobs') === bbTab).map(([type, d]) => {
+    const n = S.ofType(town, type).length, mx = S.maxCount(V, town, type), c = S.costOf(V, type, 1), un = S.unlockLvl(V, type);
+    const why = !mx ? `🔒 Town Hall ${un}` : n >= mx ? '' : !d.deco && S.busy(town) >= S.builders(V, town) ? 'builders busy' : town.mats < c.mats ? `needs ${MAT().icon} ${fmt(c.mats)}` : '';
     return { type, d, n, mx, c, why };
-  });
-  const sig = JSON.stringify([items.map(i => [i.why, i.n]), placing?.type]);
+  }).sort((a, b) => (!a.mx) - (!b.mx) || (S.unlockLvl(V, a.type) || 0) - (S.unlockLvl(V, b.type) || 0));
+  const sig = JSON.stringify([bbTab, items.map(i => [i.why, i.n, i.mx]), placing?.type, S.charm(V, town)]);
   if (sig === bbSig) return; bbSig = sig;
-  $('buildbar').innerHTML = items.map(i => `<button class="bb${placing?.type === i.type && !placing.id ? ' on' : ''}" data-type="${i.type}" ${i.n >= i.mx ? 'disabled' : ''}>
-    <i>${i.d.icon}</i><b>${esc(i.d.name)}</b><small>${i.n >= i.mx ? `${i.n}/${i.mx} built` : `${MAT().icon} ${fmt(i.c.mats)} · 🪙 ${fmt(i.c.coins)}`}</small>${i.why && i.n < i.mx ? `<u>${esc(i.why)}</u>` : ''}</button>`).join('') +
-    '<p class="note">Tap a building to open it or move it. Drag to look around, pinch or scroll to zoom.</p>';
+  $('buildbar').innerHTML = `<div class="bbtabs">${BB_TABS.map(([k, l]) => `<button class="bt${k === bbTab ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('')}<span class="charm">⭐ ${S.charm(V, town)} charm · +${(S.charmBonus(V, town) * 100).toFixed(1)}% ${MAT().icon}</span></div>
+    <div class="bbrow">${items.map(i => `<button class="bb${placing?.type === i.type && !placing.id ? ' on' : ''}" data-type="${i.type}" ${!i.mx || i.n >= i.mx ? 'disabled' : ''} title="${esc(i.d.desc || '')}">
+    <i>${i.d.icon}</i><b>${esc(i.d.name)}</b><small>${!i.mx ? esc(i.d.desc || '').slice(0, 34) : i.n >= i.mx ? `${i.n}/${i.mx} built` : `${MAT().icon} ${fmt(i.c.mats)}${i.c.coins ? ` · 🪙 ${fmt(i.c.coins)}` : ''}`}</small>${i.d.charm ? `<small>⭐ +${i.d.charm}${i.d.deco ? '' : '/level'}</small>` : ''}${i.why ? `<u${!i.mx ? ' class="lock"' : ''}>${esc(i.why)}</u>` : ''}</button>`).join('')}</div>
+    <p class="note">Tap a building to open it or move it. Drag to look around, pinch or scroll to zoom.</p>`;
+  $('buildbar').querySelectorAll('[data-tab]').forEach(el => el.onclick = () => { bbTab = el.dataset.tab; bbSig = ''; renderBuildbar(); });
   $('buildbar').querySelectorAll('[data-type]').forEach(el => el.onclick = () => placing?.type === el.dataset.type && !placing.id ? cancelPlace() : startPlace({ type: el.dataset.type }));
 }
 
@@ -374,7 +402,9 @@ function loadModel(id) {
 let renderer, scene, camera, controls, sun, hemi, world, groundMesh, areaMesh, fenceGroup, treeGroup, lampLights = [], water;
 const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
 const W = () => V.world;
-const cx = x => (x - W() / 2) * CELL;   // plot -> world
+const CENTER = () => V.center ?? W() / 2;   // the plot at the middle of the island
+const cx = x => (x - CENTER()) * CELL;   // plot -> world
+const toPlot = w => w / CELL + CENTER();   // world -> plot
 function initThree() {
   const cv = $('cv');
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !TOUCH, powerPreference: 'high-performance' });
@@ -382,7 +412,7 @@ function initThree() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fd8ff); scene.fog = new THREE.Fog(0x9fd8ff, 60, 140);
+  scene.background = new THREE.Color(0x9fd8ff); scene.fog = new THREE.Fog(0x9fd8ff, 70, 190);
   camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
   camera.position.set(0, 30, 30);
   hemi = new THREE.HemisphereLight(0xdff3ff, 0x5a7a3a, 1.1); scene.add(hemi);
@@ -417,7 +447,7 @@ function grassTex() {
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 62 : 50; camera.updateProjectionMatrix(); }
 
-// the unlocked area, its fence, trees outside it, lamps
+// the unlocked area, its fence, the forest on the land that's still locked, scenery
 let areaSig = '';
 function syncLand() {
   const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1), sig = [x0, y0, x1, y1].join();
@@ -428,7 +458,7 @@ function syncLand() {
   fenceGroup.clear(); treeGroup.clear(); lampLights = [];
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: .9 });
   const post = new THREE.BoxGeometry(0.18, 0.7, 0.18), rail = new THREE.BoxGeometry(CELL, 0.1, 0.08);
-  const mid = W() / 2, gate = i => i === mid - 1 || i === mid, fb = [], fc = [];   // a gate (two plots wide) in the middle of each side
+  const mid = CENTER(), gate = i => i === mid - 1 || i === mid, fb = [], fc = [];   // a gate (two plots wide) in the middle of each side
   for (let i = x0; i <= x1; i++) for (const y of [y0, y1]) { if (i !== mid) { const m = new THREE.Mesh(post, wood); m.position.set(cx(i), 0.35, cx(y)); fenceGroup.add(m); } if (i < x1 && !gate(i)) { const r = new THREE.Mesh(rail, wood); r.position.set(cx(i) + CELL / 2, 0.5, cx(y)); fenceGroup.add(r); } }
   for (let j = y0; j <= y1; j++) for (const x of [x0, x1]) { if (j !== mid) { const m = new THREE.Mesh(post, wood); m.position.set(cx(x), 0.35, cx(j)); fenceGroup.add(m); } if (j < y1 && !gate(j)) { const r = new THREE.Mesh(rail, wood); r.rotation.y = Math.PI / 2; r.position.set(cx(x), 0.5, cx(j) + CELL / 2); fenceGroup.add(r); } }
   for (const z of [cx(y0), cx(y1)]) for (const [a, b] of [[cx(x0), cx(mid - 1)], [cx(mid + 1), cx(x1)]]) fb.push({ x: (a + b) / 2, z, hx: (b - a) / 2 + 0.05, hz: 0.12 });
@@ -441,21 +471,27 @@ function syncLand() {
     const light = new THREE.PointLight(0xffc860, 0, 14, 1.6); light.position.y = 2.5;
     g.add(pole, bulb, light); fenceGroup.add(g); lampLights.push({ bulb, light });
   }
-  // trees: a fixed scatter on the island, only where the land is still locked
-  const tm = [new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: .9 }), new THREE.MeshStandardMaterial({ color: 0x4fa548, roughness: .9 }), new THREE.MeshStandardMaterial({ color: 0x2f7a3f, roughness: .9 })];
-  const trunkM = new THREE.MeshStandardMaterial({ color: 0x7a5230 }), cone = new THREE.ConeGeometry(0.9, 2.2, 7), ball = new THREE.SphereGeometry(0.9, 8, 6), trunk = new THREE.CylinderGeometry(0.15, 0.2, 0.9, 6);
-  const R = S.makeRng(hash(V.seed + KEY)), rad = ISL() - 1.8;
-  for (let i = 0; i < 260; i++) {
-    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * rad, x = Math.cos(a) * d, z = Math.sin(a) * d, kind = R(), sc2 = 0.7 + R() * 0.6;
-    const px = x / CELL + W() / 2, py = z / CELL + W() / 2;
-    if (px > x0 - 0.8 && px < x1 + 0.8 && py > y0 - 0.8 && py < y1 + 0.8) continue;
-    if (Math.abs(x) < 2.6 || Math.abs(z) < 2.6) continue;   // the paths
-    if (Object.values(PLACES).some(pl => Math.hypot(x - pl.x, z - pl.z) < pl.r + 1.6)) continue;
-    fc.push({ x, z, r: 0.36 * sc2 });
-    const g = new THREE.Group(), t = new THREE.Mesh(trunk, trunkM); t.position.y = 0.45;
-    const top = new THREE.Mesh(kind < .5 ? cone : ball, tm[i % 3]); top.position.y = kind < .5 ? 1.8 : 1.5; top.castShadow = true;
-    g.add(t, top); g.position.set(x, 0, z); g.scale.setScalar(sc2); treeGroup.add(g);
+  // the forest and meadow: a fixed scatter on the island, only where the land is still locked (instanced, so a big
+  // island stays quick). Unlocking land clears the trees on it.
+  const R = S.makeRng(hash(V.seed + KEY)), rad = ISL() - 1.8, road = 3.2;
+  const keepOut = (x, z, pad) => { const px = toPlot(x), py = toPlot(z); if (px > x0 - pad && px < x1 + pad && py > y0 - pad && py < y1 + pad) return true; if (Math.abs(x) < road || Math.abs(z) < road) return true; return Object.values(PLACES).some(pl => Math.hypot(x - pl.x, z - pl.z) < pl.r + 2.2); };
+  const trees = [], bushes = [], rocks = [], blooms = [];
+  for (let i = 0; i < 1400; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * rad, x = Math.cos(a) * d, z = Math.sin(a) * d, kind = R(), sc2 = 0.7 + R() * 0.7, col = R();
+    if (keepOut(x, z, kind < 0.62 ? 0.8 : 0.3)) continue;
+    if (kind < 0.62) trees.push({ x, z, s: sc2, cone: R() < 0.45, col }); else if (kind < 0.8) bushes.push({ x, z, s: sc2, col }); else if (kind < 0.88) rocks.push({ x, z, s: sc2, col }); else blooms.push({ x, z, s: sc2, col });
   }
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), colr = new THREE.Color();
+  const inst = (geo, mat, list, place) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((t, i) => { place(t, pv, sv, colr); q.setFromAxisAngle(up, t.col * 6.28); mtx.compose(pv, q, sv); m.setMatrixAt(i, mtx); m.setColorAt(i, colr); }); m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; treeGroup.add(m); };
+  const leafCols = [0x3f8f3a, 0x4fa548, 0x2f7a3f, 0x5fb84a, 0x3a9a50], white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 });
+  inst(new THREE.CylinderGeometry(0.15, 0.2, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 1 }), trees, (t, p, sc, c) => { p.set(t.x, 0.45 * t.s, t.z); sc.setScalar(t.s); c.set(0xffffff); });
+  inst(new THREE.ConeGeometry(0.9, 2.2, 7), white, trees.filter(t => t.cone), (t, p, sc, c) => { p.set(t.x, 1.8 * t.s, t.z); sc.setScalar(t.s); c.setHex(leafCols[Math.floor(t.col * 5)]); });
+  inst(new THREE.IcosahedronGeometry(0.95, 1), white, trees.filter(t => !t.cone), (t, p, sc, c) => { p.set(t.x, 1.55 * t.s, t.z); sc.setScalar(t.s); c.setHex(leafCols[Math.floor(t.col * 5)]); });
+  inst(new THREE.IcosahedronGeometry(0.5, 1), white, bushes, (t, p, sc, c) => { p.set(t.x, 0.3 * t.s, t.z); sc.set(t.s * 1.2, t.s * 0.8, t.s); c.setHex(leafCols[Math.floor(t.col * 5)]).offsetHSL(0, 0, -0.04); });
+  inst(new THREE.DodecahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), rocks, (t, p, sc, c) => { p.set(t.x, 0.18 * t.s, t.z); sc.set(t.s, t.s * 0.7, t.s); c.setHSL(0.08, 0.08, 0.5 + t.col * 0.15); });
+  inst(new THREE.SphereGeometry(0.12, 6, 4), white, blooms.flatMap(b => [0, 1, 2, 3, 4].map(k => ({ x: b.x + Math.cos(k * 1.3) * 0.4 * b.s, z: b.z + Math.sin(k * 1.3) * 0.4 * b.s, s: 1, col: b.col }))), (t, p, sc, c) => { p.set(t.x, 0.14, t.z); sc.setScalar(1); c.setHex([0xff7aa8, 0xffd75e, 0xb57bff, 0xffffff, 0xff9a5a][Math.floor(t.col * 5)]); });
+  for (const t of trees) fc.push({ x: t.x, z: t.z, r: 0.36 * t.s });
+  for (const t of rocks) fc.push({ x: t.x, z: t.z, r: 0.35 * t.s });
   STATIC = { boxes: fb.concat(PSTATIC.boxes), circles: fc.concat(PSTATIC.circles), bridges: PSTATIC.bridges, v: (STATIC.v || 0) + 1 };
   navSync(); syncGates();
 }
@@ -469,10 +505,15 @@ function roof(w, h, d, mat, y) {   // a pitched roof (triangular prism)
   const m = new THREE.Mesh(g, mat); m.scale.set(w * 0.72, h, d * 0.72); m.position.y = y + h / 2; m.castShadow = true; return m;
 }
 const ROOF = [0xd9534f, 0x3f7fd9, 0x9b59b6, 0xe67e22, 0x2eaa6a, 0xe0b030];
+const cityH = id => ({ THREE, box, roof, cyl, M, textPlane, canvasTex, R: S.makeRng(hash(id)) });
+const isDeco = type => !!V.buildings[type]?.deco;
 function makeBuilding(b) {
-  const g = new THREE.Group(), n = V.buildings[b.type].size * CELL, L = Math.max(1, b.lvl), s = 0.86 + L * 0.03;
+  let g = new THREE.Group();
+  const n = V.buildings[b.type].size * CELL, L = Math.max(1, b.lvl), s = isDeco(b.type) ? 1 : 0.86 + L * 0.03;
   const col = ROOF[hash(b.id) % ROOF.length];
-  if (b.type === 'hall') {
+  const city = makeCity(b.type, L, n, cityH(b.id));
+  if (city) { g = city; if (g.userData.statueAt) statuePet(g, g.userData.statueAt); }
+  else if (b.type === 'hall') {
     const w = n * 0.78;
     g.add(box(w, 0.5, w, M(0xbfb6a8), 0, 0.25, 0));
     g.add(box(w * 0.82, 1.6 + L * 0.35, w * 0.7, M(0xf3e6c8), 0, 0.5 + (1.6 + L * 0.35) / 2, 0));
@@ -515,7 +556,7 @@ function makeBuilding(b) {
     if (L >= 3) g.add(box(0.3, 0.8, 0.3, M(0x9a6a5a), -w * 0.25, top + 0.7, 0));
   }
   // level stars on a little sign
-  for (let i = 0; i < Math.min(L, 5) && b.lvl >= 1; i++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), M(0xffd75e, { emissive: 0x664400 })); st.position.set((i - (L - 1) / 2) * 0.26, 0.12, n / 2 - 0.12); g.add(st); }
+  for (let i = 0; i < Math.min(L, 5) && b.lvl >= 1 && !isDeco(b.type); i++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), M(0xffd75e, { emissive: 0x664400 })); st.position.set((i - (L - 1) / 2) * 0.26, 0.12, n / 2 - 0.12); g.add(st); }
   g.scale.setScalar(s);
   // being built / upgraded: scaffolding
   if (b.up) {
@@ -524,10 +565,19 @@ function makeBuilding(b) {
     for (const y of [0.9, 1.8]) { g.add(box(w, 0.06, 0.06, sm, 0, y, w / 2)); g.add(box(w, 0.06, 0.06, sm, 0, y, -w / 2)); g.add(box(0.06, 0.06, w, sm, w / 2, y, 0)); g.add(box(0.06, 0.06, w, sm, -w / 2, y, 0)); }
     if (b.lvl < 1) g.children.forEach(c => { if (c.material && c.material !== sm) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.35; } });
   }
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(n - 0.2, n - 0.2), M(0xcdb68a)); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.01; pad.receiveShadow = true;
-  const wrap = new THREE.Group(); wrap.add(pad, g); wrap.userData.bid = b.id; wrap.userData.inner = g;
+  const wrap = new THREE.Group();
+  if (!isDeco(b.type)) { const pad = new THREE.Mesh(new THREE.PlaneGeometry(n - 0.2, n - 0.2), M(b.type === 'garden' ? 0x9fd07a : 0xcdb68a)); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.01; pad.receiveShadow = true; wrap.add(pad); }
+  wrap.add(g); wrap.userData.bid = b.id; wrap.userData.inner = g;
   wrap.traverse(o => { o.userData.bid = b.id; });
   return wrap;
+}
+// a golden copy of the pet you walk as, on top of a Pet Statue
+function statuePet(g, y) {
+  const x = town?.avatar && BYUID[town.avatar]; if (!x) return;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd75e, metalness: .85, roughness: .28, emissive: 0x2a1a00 }), h = 1.3;
+  const holder = new THREE.Group(); holder.position.y = y; g.add(holder);
+  if (MODELS.has(x.pet.id)) loadModel(x.pet.id).then(src => { if (!src) return; const m = fitModel(src, h, h); m.traverse(o => { if (o.isMesh) o.material = gold; }); holder.add(m); });
+  else { const sd = standee(x.pet.id, h); sd.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0xffd75e); o.material.metalness = .8; o.material.roughness = .3; } }); sd.userData.billboard = null; holder.add(sd); }
 }
 function bCenter(b) { const n = V.buildings[b.type].size; return [cx(b.x + n / 2), cx(b.y + n / 2)]; }
 // text labels and the "ready to collect" bubbles
@@ -560,7 +610,7 @@ function syncBuildings() {
     }
   }
   for (const [id, o] of bObjs) if (!seen.has(id)) { o.obj.removeFromParent(); o.label?.removeFromParent(); o.bubble?.removeFromParent(); bObjs.delete(id); }
-  updateLabels();
+  updateLabels(); citySig = ''; citySync(); dnLast = -1;
 }
 function updateLabels() {
   for (const b of S.list(town)) {
@@ -569,9 +619,9 @@ function updateLabels() {
     const txt = `${bname(b)}${b.lvl >= 1 ? ' · ' + b.lvl : ''}`, sub = b.up ? `🏗️ ${dur(b.up.done - now())}` : '';
     if (o.labelTxt !== txt + sub) {
       o.label?.removeFromParent(); o.label = labelSprite(txt, sub); o.labelTxt = txt + sub;
-      o.label.position.set(x, b.type === 'hall' ? 7 : 4.6, z); world.add(o.label);
+      o.label.position.set(x, b.type === 'hall' ? 7 : isDeco(b.type) ? 3 : b.type === 'wheel' ? 8.5 : V.buildings[b.type].size >= 3 ? 6 : 4.6, z); world.add(o.label);
     }
-    o.label.visible = mode === 'build' || !!b.up || (avatar && Math.hypot(avatar.obj.position.x - x, avatar.obj.position.z - z) < n * CELL * 0.9 + 3);
+    o.label.visible = isDeco(b.type) ? mode === 'build' && !!placing : mode === 'build' || !!b.up || (avatar && Math.hypot(avatar.obj.position.x - x, avatar.obj.position.z - z) < n * CELL * 0.9 + 3);
     const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = st && st.st >= 1 && (st.full || st.slow || st.st >= st.cap * 0.25);
     const gifts = b.type === 'hall' && S.giftsWaiting(V, town).length;
     if ((show || gifts) && !o.bubble) { o.bubble = bubbleSprite(gifts ? '🎁' : b.type === 'bank' ? '🪙' : MAT().icon); o.bubble.userData.collect = gifts ? 'gift' : b.id; o.bubble.position.set(x, b.type === 'hall' ? 5.6 : 3.4, z); world.add(o.bubble); }
@@ -625,6 +675,11 @@ function syncPets() {
   const inTown = Object.keys(town.jobs).filter(u => BYUID[u]).sort((a, b) => BP.petRate(BYUID[b].pet) - BP.petRate(BYUID[a].pet) || (a < b ? -1 : 1));
   const av = town.avatar && BYUID[town.avatar] ? town.avatar : (inTown[0] || MYPETS.slice().sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet))[0]?.uid);
   const draw = inTown.filter(u => u !== av).slice(0, DRAW_MAX);
+  // the rest of your collection visits the city too (no job, no pay): a different few every day
+  const day = todayKey(), seenIds = new Set(draw.map(u => BYUID[u].pet.id));
+  const visitors = MYPETS.filter(x => x.uid !== av && !town.jobs[x.uid]).sort((a, b) => hash(a.uid + day) - hash(b.uid + day))
+    .filter(x => { if (seenIds.has(x.pet.id)) return false; seenIds.add(x.pet.id); return true; }).slice(0, Math.max(0, DRAW_MAX - draw.length)).map(x => x.uid);
+  draw.push(...visitors);
   const sig = JSON.stringify([av, draw.map(u => [u, town.jobs[u]]), areaSig, S.list(town).map(b => [b.id, b.x, b.y])]);
   if (sig === petSig) return; petSig = sig;
   const keep = new Set([av, ...draw]);
@@ -634,7 +689,7 @@ function syncPets() {
     if (!u || !BYUID[u]) continue;
     let p = pets.get(u);
     if (!p) { p = makePet(u, BYUID[u].pet); pets.set(u, p); world.add(p.obj); const [hx, hz] = homeSpot(u), [x, z] = freeNear(hx, hz); p.obj.position.set(x, 0, z); }
-    const md = u === av ? 'avatar' : town.jobs[u] === 'roam' ? 'roam' : 'work';
+    const md = u === av ? 'avatar' : !town.jobs[u] ? 'visit' : town.jobs[u] === 'roam' ? 'roam' : 'work';
     if (p.mode !== md || p.home !== town.jobs[u]) { resetPet(p); p.mode = md; p.home = town.jobs[u]; }
     if (!p.nav) p.nav = OUT;
   }
@@ -679,11 +734,16 @@ function homeSpot(u) {
 // blocks (its paved pad is walkable); fences have gates; trees, props and the pond block too, but the dock is walkable.
 // Pets are circles of radius PR that get pushed out of boxes and circles, so they slide along walls and round corners.
 const PR = 0.32, BODY = { hall: [0.76, 0.7], bank: [0.8, 0.78], workshop: [0.86, 0.72], house: [0.74, 0.66] };   // width, depth of the drawn body (roof)
-const ISL = () => W() * CELL * 1.1;   // the island's radius
+const ISL = () => (W() / 2 + 13) * CELL;   // the island's radius: room for the whole town plus the places round it
 let AREA = [0, 0, 0, 0];   // the fenced town
 let STATIC = { boxes: [], circles: [], bridges: [] };   // fences, trees and the places' props (rebuilt with the land)
 const OUT = { sig: '', grid: null, boxes: [], circles: [], bridges: [], bbox: [0, 0, 0, 0], R: 0 };
-function bodyBox(b) { const [bx, bz] = bCenter(b), k = V.buildings[b.type].size * CELL / 2 * (0.86 + Math.max(1, b.lvl) * 0.03), [fw, fd] = BODY[b.type] || [0.8, 0.8]; return { x: bx, z: bz, hx: k * fw, hz: k * fd }; }
+function bodyBox(b) { return bodyBoxes(b)[0] || { x: bCenter(b)[0], z: bCenter(b)[1], hx: 0.2, hz: 0.2 }; }
+function bodyBoxes(b) {
+  const [bx, bz] = bCenter(b), k = V.buildings[b.type].size * CELL / 2 * (isDeco(b.type) ? 1 : 0.86 + Math.max(1, b.lvl) * 0.03);
+  if (COLLIDERS[b.type]) return COLLIDERS[b.type].map(([x, z, w, d]) => ({ x: bx + x * k, z: bz + z * k, hx: w * k, hz: d * k }));
+  const [fw, fd] = BODY[b.type] || [0.8, 0.8]; return [{ x: bx, z: bz, hx: k * fw, hz: k * fd }];
+}
 function navSync() {
   const list = town?.founded ? S.list(town) : [];
   const sig = areaSig + '|' + STATIC.v + '|' + list.map(b => [b.id, b.type, b.x, b.y, b.lvl].join()).join(';');
@@ -691,28 +751,39 @@ function navSync() {
   const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1);
   AREA = [cx(x0), cx(y0), cx(x1), cx(y1)];
   OUT.R = ISL() - 0.9; OUT.bbox = [-OUT.R, -OUT.R, OUT.R, OUT.R];
-  OUT.boxes = list.map(bodyBox).concat(STATIC.boxes); OUT.circles = STATIC.circles; OUT.bridges = STATIC.bridges;
-  OUT.grid = null; spotCache.clear();
+  OUT.boxes = list.flatMap(bodyBoxes).concat(STATIC.boxes); OUT.circles = STATIC.circles; OUT.bridges = STATIC.bridges;
+  OUT.grid = null; spotCache.clear(); hashNav(OUT);
 }
+// a coarse grid of buckets, so collision checks only look at what's nearby (the island has a lot of trees)
+const HB = 6, EMPTYB = { boxes: [], circles: [] };
+function hashNav(nav) {
+  const h = new Map(), put = (x0, z0, x1, z1, k, o) => { for (let i = Math.floor(x0 / HB); i <= Math.floor(x1 / HB); i++) for (let j = Math.floor(z0 / HB); j <= Math.floor(z1 / HB); j++) { const key = i * 4096 + j; let c = h.get(key); if (!c) h.set(key, c = { boxes: [], circles: [] }); c[k].push(o); } };
+  for (const q of nav.boxes) put(q.x - q.hx - 1, q.z - q.hz - 1, q.x + q.hx + 1, q.z + q.hz + 1, 'boxes', q);
+  for (const c of nav.circles) put(c.x - c.r - 1, c.z - c.r - 1, c.x + c.r + 1, c.z + c.r + 1, 'circles', c);
+  nav.hash = h;
+}
+const near = (nav, x, z) => nav.hash ? (nav.hash.get(Math.floor(x / HB) * 4096 + Math.floor(z / HB)) || EMPTYB) : nav;
 const inRect = (x, z, q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1;
 const onBridge = (x, z, nav) => nav.bridges.some(q => inRect(x, z, q));
 function blocked(x, z, r = PR, nav = OUT) {
   if (nav === OUT) navSync();
   if (nav.R) { if (x * x + z * z > (nav.R - r) ** 2) return true; }
   else if (x < nav.bbox[0] + r || x > nav.bbox[2] - r || z < nav.bbox[1] + r || z > nav.bbox[3] - r) return true;
-  for (const q of nav.boxes) if (Math.abs(x - q.x) < q.hx + r && Math.abs(z - q.z) < q.hz + r) {
+  const nb = near(nav, x, z);
+  for (const q of nb.boxes) if (Math.abs(x - q.x) < q.hx + r && Math.abs(z - q.z) < q.hz + r) {
     const ex = Math.max(Math.abs(x - q.x) - q.hx, 0), ez = Math.max(Math.abs(z - q.z) - q.hz, 0);
     if (ex * ex + ez * ez < r * r) return true;
   }
-  for (const c of nav.circles) { const dx = x - c.x, dz = z - c.z, rr = c.r + r; if (dx * dx + dz * dz < rr * rr && !(c.water && onBridge(x, z, nav))) return true; }
+  for (const c of nb.circles) { const dx = x - c.x, dz = z - c.z, rr = c.r + r; if (dx * dx + dz * dz < rr * rr && !(c.water && onBridge(x, z, nav))) return true; }
   return false;
 }
 // push a point out of everything (circle vs box / circle), so movement slides; (px, pz) is where it came from
 function resolve(x, z, r = PR, nav = OUT, px = x, pz = z) {
   if (nav === OUT) navSync();
   const br = nav.bridges.find(q => inRect(px, pz, q));
+  const nb = near(nav, x, z);
   for (let it = 0; it < 3; it++) {
-    for (const q of nav.boxes) {
+    for (const q of nb.boxes) {
       const dx = x - q.x, dz = z - q.z, ex = Math.abs(dx) - q.hx, ez = Math.abs(dz) - q.hz;
       if (ex >= r || ez >= r) continue;
       if (ex > 0 && ez > 0) {   // near a corner: push out radially from it
@@ -721,7 +792,7 @@ function resolve(x, z, r = PR, nav = OUT, px = x, pz = z) {
       } else if (ex > ez) x = q.x + Math.sign(dx || 1) * (q.hx + r);   // push out the short way
       else z = q.z + Math.sign(dz || 1) * (q.hz + r);
     }
-    for (const c of nav.circles) {
+    for (const c of nb.circles) {
       const dx = x - c.x, dz = z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr) continue;
       if (c.water && (br || onBridge(x, z, nav))) continue;
@@ -740,8 +811,14 @@ const NG = 0.5;
 function navGrid(nav) {
   if (nav === OUT) navSync();
   if (nav.grid) return nav.grid;
-  const [bx0, bz0, bx1, bz1] = nav.bbox, w = Math.ceil((bx1 - bx0) / NG), h = Math.ceil((bz1 - bz0) / NG), free = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) free[j * w + i] = blocked(bx0 + (i + 0.5) * NG, bz0 + (j + 0.5) * NG, PR, nav) ? 0 : 1;
+  const [bx0, bz0, bx1, bz1] = nav.bbox, w = Math.ceil((bx1 - bx0) / NG), h = Math.ceil((bz1 - bz0) / NG), free = new Uint8Array(w * h).fill(1), r = PR;
+  // mark what each obstacle covers (only the cells near it), with the same tests as blocked()
+  const span = (a0, a1, o, mx) => [Math.max(0, Math.floor((a0 - o) / NG)), Math.min(mx - 1, Math.floor((a1 - o) / NG))];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = bx0 + (i + 0.5) * NG, z = bz0 + (j + 0.5) * NG; if (nav.R ? x * x + z * z > (nav.R - r) ** 2 : (x < bx0 + r || x > bx1 - r || z < bz0 + r || z > bz1 - r)) free[j * w + i] = 0; }
+  for (const q of nav.boxes) { const [i0, i1] = span(q.x - q.hx - r, q.x + q.hx + r, bx0, w), [j0, j1] = span(q.z - q.hz - r, q.z + q.hz + r, bz0, h);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = bx0 + (i + 0.5) * NG, z = bz0 + (j + 0.5) * NG, ex = Math.max(Math.abs(x - q.x) - q.hx, 0), ez = Math.max(Math.abs(z - q.z) - q.hz, 0); if (ex * ex + ez * ez < r * r) free[j * w + i] = 0; } }
+  for (const c of nav.circles) { const rr = c.r + r, [i0, i1] = span(c.x - rr, c.x + rr, bx0, w), [j0, j1] = span(c.z - rr, c.z + rr, bz0, h);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = bx0 + (i + 0.5) * NG, z = bz0 + (j + 0.5) * NG, dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < rr * rr && !(c.water && onBridge(x, z, nav))) free[j * w + i] = 0; } }
   return nav.grid = { w, h, free, x0: bx0, z0: bz0 };
 }
 const cellOf = (g, x, z) => [Math.max(0, Math.min(g.w - 1, Math.floor((x - g.x0) / NG))), Math.max(0, Math.min(g.h - 1, Math.floor((z - g.z0) / NG)))];
@@ -912,12 +989,13 @@ function initInput() {
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     keys.add(e.key.toLowerCase());
-    const free = mode === 'walk' && $('sheet').hidden && $('modal').hidden;
+    const free = mode === 'walk' && $('sheet').hidden && $('modal').hidden && !GAME;
+    if (e.key === 'm' && free && !e.repeat) openSheet({ map: true });
     if (camTour && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'escape'].includes(e.key.toLowerCase())) endTour();
     if (FISHING && free && (e.key === ' ' || e.key === 'e' || e.key === 'Enter')) { e.preventDefault(); fishMain(); return; }
     if ((e.key === 'e' || e.key === 'Enter') && free && !e.repeat) NEAR[0]?.run();
     if (e.key === 'f' && free && !e.repeat) NEAR[1]?.run();
-    if (e.key === 'Escape') { if (!$('sheet').hidden) closeSheet(); else if (placing) cancelPlace(); else if (FISHING) endFishing(); }
+    if (e.key === 'Escape') { if (GAME) endGame(); else if (!$('sheet').hidden) closeSheet(); else if (placing) cancelPlace(); else if (FISHING) endFishing(); }
     if (e.key === 'b' && $('sheet').hidden) setMode(mode === 'build' ? 'walk' : 'build');
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -981,7 +1059,7 @@ function startPlace(p) {
   const hi = new THREE.Mesh(new THREE.PlaneGeometry(n * CELL, n * CELL), new THREE.MeshBasicMaterial({ color: 0x5fe39a, transparent: true, opacity: .45, depthWrite: false })); hi.rotation.x = -Math.PI / 2; hi.position.y = 0.03; ghost.add(hi); ghost.userData.hi = hi;
   world.add(ghost);
   if (p.id) { const b = town.b[p.id]; bObjs.get(p.id).obj.visible = false; setGhost(b.x, b.y); }
-  else { const t = controls.target, x = Math.round(t.x / CELL + W() / 2 - n / 2), y = Math.round(t.z / CELL + W() / 2 - n / 2); setGhost(x, y); }
+  else { const t = controls.target, x = Math.round(toPlot(t.x) - n / 2), y = Math.round(toPlot(t.z) - n / 2); setGhost(x, y); }
   renderPlaceBar(); bbSig = ''; renderBuildbar();
 }
 function setGhost(x, y) {
@@ -991,7 +1069,7 @@ function setGhost(x, y) {
   ghost.userData.hi.material.color.set(ok ? 0x5fe39a : 0xff5d6c); ghostCell.ok = ok;
   renderPlaceBar();
 }
-function moveGhost(e) { const g = groundAt(e); if (!g) return; const n = V.buildings[placing.type].size; setGhost(Math.round(g.x / CELL + W() / 2 - n / 2), Math.round(g.z / CELL + W() / 2 - n / 2)); }
+function moveGhost(e) { const g = groundAt(e); if (!g) return; const n = V.buildings[placing.type].size; setGhost(Math.round(toPlot(g.x) - n / 2), Math.round(toPlot(g.z) - n / 2)); }
 function renderPlaceBar() {
   const el = $('place'); if (!placing) { el.hidden = true; el.dataset.for = ''; return; }
   const d = V.buildings[placing.type], c = S.costOf(V, placing.type, 1), key = placing.type + (placing.id || '');
@@ -1039,6 +1117,7 @@ function frame(tms) {
       if (g.userData.spin) g.userData.spin.rotation.z = t * 1.5;
       if (g.userData.gear) g.userData.gear.rotation.z = t * 1.2;
       if (g.userData.flag) g.userData.flag.rotation.y = Math.sin(t * 2) * 0.25;
+      if (g.userData.tick && !inside && Math.abs(o.obj.position.x - camera.position.x) < 90 && Math.abs(o.obj.position.z - camera.position.z) < 90) g.userData.tick(t, dt);
       if (o.bubble) { o.bubble.position.y = o.bubble.userData.y0 ??= o.bubble.position.y; o.bubble.position.y += Math.sin(t * 3) * 0.12; const s = o.bubble.userData.full ? 1.3 + Math.sin(t * 6) * 0.1 : 1.15; o.bubble.scale.set(s, s, 1); }
     }
     placesTick(t, dt); ballTick(dt); fishTick(dt, t);
@@ -1049,13 +1128,13 @@ function frame(tms) {
   const sc = mode === 'build' ? controls.target : avatar ? avatar.obj.position : null;
   if (sc) { sun.target.position.set(sc.x, 0, sc.z); sun.position.set(sc.x + sunOff.x, sunOff.y, sc.z + sunOff.z); sun.target.updateMatrixWorld(); }
   if (camTour && t - camTour.t0 > camTour.dur) endTour();
-  if (camTour) { const a = (t - camTour.t0) * 0.3 + camYaw; camera.position.set(Math.sin(a) * 52, 34, Math.cos(a) * 52); camera.lookAt(0, 0, 0); }
+  if (camTour) { const a = (t - camTour.t0) * 0.25 + camYaw, rr = Math.max(40, AREA[2] - AREA[0] + 26); camera.position.set(Math.sin(a) * rr, rr * 0.62, Math.cos(a) * rr); camera.lookAt(0, 0, 0); }
   else if (mode === 'build') controls.update();
   else if (avatar) {
-    const p = avatar.obj.position, dist = inside ? Math.min(camDist, 11) : camDist;
-    tmpV.set(p.x + Math.sin(camYaw) * dist, dist * 0.85, p.z + Math.cos(camYaw) * dist);
+    const p = avatar.obj.position, dist = inside ? Math.min(camDist, 11) : camDist, yb = Math.max(0, avatar.p.body.position.y);
+    tmpV.set(p.x + Math.sin(camYaw) * dist, dist * 0.85 + yb * 0.8, p.z + Math.cos(camYaw) * dist);
     if (camera.position.distanceTo(tmpV) > 60) camera.position.copy(tmpV); else camera.position.lerp(tmpV, Math.min(1, dt * 5));
-    camera.lookAt(p.x, 1, p.z);
+    camera.lookAt(p.x, 1 + yb, p.z);
   } else { camera.position.set(0, 34, 30); camera.lookAt(0, 0, 0); }
   renderer.render(scene, camera);
 }
@@ -1075,7 +1154,7 @@ function moveAvatar(dt, t) {
   if (!avatar) return;
   const p = avatar.p, o = p.obj.position, nav = p.nav || OUT;
   let mx = 0, mz = 0;
-  const free = mode === 'walk' && $('sheet').hidden && $('modal').hidden && !camTour && !FISHING;
+  const free = mode === 'walk' && $('sheet').hidden && $('modal').hidden && !camTour && !FISHING && !GAME;
   if (free) {
     if (keys.has('w') || keys.has('arrowup')) mz -= 1; if (keys.has('s') || keys.has('arrowdown')) mz += 1;
     if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
@@ -1092,7 +1171,7 @@ function moveAvatar(dt, t) {
     if (!walkTo.length) walkTo = null;
     else { const dx = walkTo[0][0] - o.x, dz = walkTo[0][1] - o.z, d = Math.hypot(dx, dz), c = Math.cos(-camYaw), s = Math.sin(-camYaw); mx = (dx * c - dz * s) / d; mz = (dx * s + dz * c) / d; }
   }
-  const len = Math.hypot(mx, mz), sp = 5.5;
+  const len = Math.hypot(mx, mz), sp = keys.has('shift') || (walkTo && walkTo.length && Math.hypot(walkTo[walkTo.length - 1][0] - o.x, walkTo[walkTo.length - 1][1] - o.z) > 14) ? 9.5 : 5.5;
   if (len > 0.05) {
     const k = Math.min(1, len), nx = mx / len, nz = mz / len, c = Math.cos(camYaw), s = Math.sin(camYaw);
     const wx = nx * c + nz * s, wz = -nx * s + nz * c;   // camera-relative
@@ -1175,6 +1254,10 @@ const PROPS = {
   rod: p => { const g = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 1.7, 6), M(0x8a5a2b)); st.position.set(0, 0.8, 0.75); st.rotation.x = 1.0; const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.3, 3), M(0xffffff)); ln.position.set(0, 0.95, 1.45); g.add(st, ln); g.position.set(0.22 * p.h, 0.35 * p.h, 0); return g; },
   brick: p => { const g = new THREE.Group(); g.add(box(0.42, 0.2, 0.26, M(0xc0583c), 0, 0, 0), box(0.42, 0.2, 0.26, M(0xb04a30), 0, 0.21, 0)); g.position.y = p.h + 0.15; return g; },
   bag: p => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), M(0xe8b04a, { metalness: .3, roughness: .5 })); s.scale.y = 0.85; const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.12, 8), M(0xa07020)); tie.position.y = 0.22; g.add(s, tie); g.position.y = p.h + 0.22; return g; },
+  balloon: p => { const g = new THREE.Group(); g.add(box(0.01, 1.2, 0.01, M(0xffffff), 0, 0.6, 0)); const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), M(pickOne([0xff3b3b, 0xffd75e, 0x5cc8ff, 0xb57bff, 0x5fe39a]), { roughness: .3 })); b.scale.y = 1.2; b.position.y = 1.35; g.add(b); g.position.set(0.25 * p.h, 0.4 * p.h, 0); return g; },
+  can: p => { const g = new THREE.Group(); g.add(cyl(0.12, 0.14, 0.22, M(0x5fa8e0), 0.11, 10)); const sp = box(0.04, 0.04, 0.3, M(0x5fa8e0), 0, 0.15, 0.2); sp.rotation.x = -0.6; g.add(sp); g.position.set(0.25 * p.h, 0.3 * p.h, 0.15); return g; },
+  cup: p => { const g = new THREE.Group(); g.add(cyl(0.08, 0.06, 0.16, M(0xffffff), 0.08, 10), cyl(0.07, 0.07, 0.02, M(0x6b4226), 0.16, 10)); g.position.set(0.25 * p.h, 0.45 * p.h, 0.1); return g; },
+  book: p => { const g = new THREE.Group(); g.add(box(0.3, 0.04, 0.22, M(pickOne([0xd9534f, 0x3f7fd9, 0x2eaa6a])), 0, 0, 0)); g.position.set(0, 0.55 * p.h, 0.28); g.rotation.x = -0.6; return g; },
   hammer: p => { const g = new THREE.Group(); g.add(box(0.06, 0.5, 0.06, M(0x8a5a2b), 0, 0, 0), box(0.24, 0.12, 0.12, M(0x777788, { metalness: .6 }), 0, 0.25, 0)); g.position.set(0.3 * p.h, 0.5 * p.h, 0.15); g.rotation.z = -0.5; return g; },
 };
 function setProp(p, kind) { if (p.prop) { p.prop.removeFromParent(); p.prop = null; } if (kind && PROPS[kind]) { p.prop = PROPS[kind](p); p.body.add(p.prop); } }
@@ -1191,8 +1274,12 @@ function chooseAct(p) {
   const h = hourNow();
   if (isNight(h) && Math.random() < 0.85) return 'sleep';
   if (p.mode === 'work' && Math.random() < 0.6) { const t = town.b[p.home]?.type; return (t === 'workshop' || t === 'bank') && Math.random() < 0.4 ? 'carry' : 'work'; }
-  const opts = [['sit', 12], ['fish', 13], ['play', 10], ['swing', 7], ['chat', 15], ['wander', 14], ['fountain', 9], ['sand', 5], ['slide', 5]];
-  if (isEve(h) || isNight(h)) opts.push(['camp', 35]);
+  const opts = [['sit', 12], ['fish', 11], ['play', 9], ['swing', 6], ['chat', 15], ['wander', 14], ['fountain', 7], ['sand', 4], ['slide', 4]];
+  if (isEve(h) || isNight(h)) opts.push(['camp', 30]);
+  const has = t => S.ofType(town, t).some(b => b.lvl >= 1);
+  if (has('cafe')) opts.push(['cafe', 12]); if (has('museum')) opts.push(['museum', 7]); if (has('library')) opts.push(['library', 6]); if (has('arcade')) opts.push(['arcade', 7]);
+  if (RIDES.some(r => r.kind === 'carousel' || r.kind === 'wheel')) opts.push(['ride', 12]); if (has('pool')) opts.push(['swim', 10]); if (has('garden')) opts.push(['garden', 7]);
+  if (has('theater')) opts.push(['show', isEve(h) ? 40 : 6]); if (S.list(town).some(b => isDeco(b.type))) opts.push(['decor', 8]);
   let r = Math.random() * opts.reduce((a, o) => a + o[1], 0);
   for (const [k, w] of opts) if ((r -= w) < 0) return k;
   return 'wander';
@@ -1215,8 +1302,46 @@ function planAct(p, type) {
       go(hx, hz);
       break;
     }
+    case 'cafe': case 'museum': case 'library': case 'arcade': {   // pop inside for a while (and sometimes sit at a café table)
+      if (type === 'cafe' && Math.random() < 0.5) { const st = freeSpot(CSEATS.filter(x => x.place === 'cafe')); if (st) { reserve(st); go(st.x, st.z); q.push({ fn: p => setProp(p, 'cup') }, { do: rnd(10, 20), anim: 'sit', face: st.face, y: st.y, spot: st, at: [st.x, st.z], prop: true, emos: ['☕', '🍰', '😋', '💬'] }); break; } }
+      const b = pickOne(S.ofType(town, type).filter(x => x.lvl >= 1)); if (!b) return planAct(p, 'wander');
+      go(...doorOf(b)); q.push({ do: rnd(12, 30), anim: 'hide' }, { fn: p => { if (type === 'cafe') setProp(p, 'cup'); emote(p, { cafe: '☕', museum: '🖼️', library: '📖', arcade: '🕹️' }[type], 2); } }, { go: freeNear(doorOf(b)[0] + rnd(-2, 2), doorOf(b)[1] + rnd(1, 3)) }, { do: 3, anim: 'look', prop: type === 'cafe' });
+      break;
+    }
+    case 'ride': {
+      const r = pickOne(RIDES.filter(x => x.seats)), st = r && freeSeat(r); if (!st) return planAct(p, 'wander');
+      const n = V.buildings[r.b.type].size * CELL, [bx, bz] = bCenter(r.b); st.user = p;
+      go(...freeNear(bx + rnd(-1, 1), bz + n / 2 + 0.5)); q.push({ do: rnd(25, 45), anim: 'ride', seat: st, spot: st, emos: ['😆', '🎵', '✨', '🙌', '📸'] });
+      break;
+    }
+    case 'swim': {
+      const r = pickOne(RIDES.filter(x => x.kind === 'pool')); if (!r) return planAct(p, 'wander');
+      const u2 = bObjs.get(r.b.id)?.obj.userData.inner.userData, wt = u2.water, k = innerScale(r.b), [cx2, cz2] = loc(r.b, wt.x, wt.z), n = V.buildings.pool.size * CELL, [bx, bz] = bCenter(r.b);
+      go(...freeNear(bx + rnd(-1.5, 1.5), bz + n / 2 + 0.3)); q.push({ do: rnd(15, 30), anim: 'swim', pool: { cx: cx2, cz: cz2, hw: wt.w / 2 * k - 0.4, lane: rnd(-1, 1) * (wt.d / 2 * k - 0.4), ph: rnd(0, 6) }, emos: ['💦', '😎', '🏊', '🐬'] });
+      break;
+    }
+    case 'garden': {
+      const r = pickOne(RIDES.filter(x => x.kind === 'garden')); if (!r?.beds?.length) return planAct(p, 'wander');
+      const [x, z] = pickOne(r.beds), [gx, gz] = freeNear(x, z + 0.9); go(gx, gz); q.push({ fn: p => setProp(p, 'can') }, { do: rnd(5, 9), anim: 'work', face: [x, z], prop: true, emos: ['💧', '🌷', '🌼', '😊'] });
+      break;
+    }
+    case 'show': {   // evenings: up to 3 pets put on a show, the rest watch
+      const r = pickOne(RIDES.filter(x => x.kind === 'stage')); if (!r) return planAct(p, 'wander');
+      const u2 = bObjs.get(r.b.id)?.obj.userData.inner.userData, actors = [...pets.values()].filter(m => m.q?.[0]?.anim === 'dance').length;
+      if (actors < 3 && Math.random() < 0.5) { const [x, z] = loc(r.b, rnd(-1.6, 1.6), u2.stage.z + rnd(-0.2, 0.4)); go(...freeNear(x, z + 2.2)); q.push({ do: rnd(15, 25), anim: 'dance', at: [x, z], y: 0.55, emos: ['🎵', '💃', '🎤', '✨', '🎶'] }); break; }
+      const st = freeSpot(CSEATS.filter(x => x.place === 'theater')); if (!st) return planAct(p, 'wander');
+      reserve(st); go(st.x, st.z); q.push({ do: rnd(15, 30), anim: 'sit', face: st.face, y: st.y, spot: st, at: [st.x, st.z], emos: ['👏', '😍', '🍿', '😂'] });
+      break;
+    }
+    case 'decor': {
+      const b = pickOne(S.list(town).filter(x => isDeco(x.type))); if (!b) return planAct(p, 'wander');
+      if (b.type === 'bench') return planAct(p, 'sit');
+      const [bx, bz] = bCenter(b), a = Math.random() * Math.PI * 2, [x, z] = freeNear(bx + Math.cos(a) * 1.3, bz + Math.sin(a) * 1.3);
+      go(x, z); q.push({ do: rnd(3, 6), anim: 'look', face: [bx, bz], emos: { statue: ['😍', '🏆', '✨'], fountain: ['✨', '💧', '🪙'], balloons: ['🎈', '😆'], tree: ['🌳', '🐦', '😌'], flowers: ['🌼', '🐝', '😍'] }[b.type] || ['😊', '👀'] });
+      break;
+    }
     case 'sit': case 'camp': {
-      const s = freeSpot(SEATS.filter(s => type === 'camp' ? s.place === 'camp' : s.place !== 'camp')); if (!s) return planAct(p, 'wander');
+      const s = freeSpot(SEATS.concat(CSEATS.filter(s => s.place === 'town')).filter(s => type === 'camp' ? s.place === 'camp' : s.place !== 'camp')); if (!s) return planAct(p, 'wander');
       reserve(s); go(s.x, s.z);
       q.push({ do: type === 'camp' ? rnd(15, 30) : rnd(8, 18), anim: 'sit', face: s.face, y: s.y, spot: s, at: [s.x, s.z], emos: type === 'camp' ? ['🍡', '🔥', '🎵', '😌', '🌙'] : ['💭', '😊', '🎵', '😌', '☀️'] });
       break;
@@ -1277,8 +1402,8 @@ function planAct(p, type) {
   return q;
 }
 function resetPet(p) {
-  if (p.q) { for (const k of p.q) if (k.spot) { k.spot.busy = 0; if (k.spot.user === p) k.spot.user = null; } }
-  p.q = null; p.path = null; setProp(p, null); p.obj.visible = true; p.body.position.y = 0; p.body.scale.set(1, 1, 1);
+  if (p.q) { for (const k of p.q) { if (k.spot) { k.spot.busy = 0; if (k.spot.user === p) k.spot.user = null; } if (k.seat && k.seat.user === p) k.seat.user = null; } }
+  p.q = null; p.path = null; setProp(p, null); p.obj.visible = true; p.body.position.y = 0; p.body.scale.set(1, 1, 1); p.body.rotation.x = 0;
 }
 function startAnim(p, task) {
   const o = p.obj.position;
@@ -1286,6 +1411,8 @@ function startAnim(p, task) {
   if (task.anim === 'fish') setProp(p, 'rod');
   if (task.anim === 'hide') p.obj.visible = false;
   if (task.anim === 'swing') task.spot.user = p;
+  if (task.anim === 'swim') { const P2 = task.pool; o.set(P2.cx, 0, P2.cz + P2.lane); burst(o.x, 0.2, o.z, [0xbfeaff, 0xffffff], 20, 2, 0.8, 1.5); }
+  if (task.anim === 'dance' && task.at) { o.set(task.at[0], 0, task.at[1]); }
   if (task.anim === 'slide') task.t0 = 0;
   if (task.emo) emote(p, task.emo);
 }
@@ -1293,7 +1420,9 @@ function endAnim(p, task) {
   p.obj.visible = true; p.body.scale.set(1, 1, 1);
   if (task.prop || task.anim === 'fish') setProp(p, null);
   if (task.spot) { task.spot.busy = 0; if (task.spot.user === p) task.spot.user = null; }
-  if (task.anim === 'swing' || task.anim === 'slide') { const [x, z] = freeNear(p.obj.position.x, p.obj.position.z, 0, p.nav || OUT); p.obj.position.set(x, 0, z); }
+  if (task.anim === 'ride' && task.seat) task.seat.user = null;
+  if (task.anim === 'swim') p.body.rotation.x = 0;
+  if (task.anim === 'swing' || task.anim === 'slide' || task.anim === 'ride' || task.anim === 'swim' || task.anim === 'dance') { p.body.position.y = 0; const [x, z] = freeNear(p.obj.position.x, p.obj.position.z + (task.anim === 'dance' ? 2.2 : 0), 0.5, p.nav || OUT); p.obj.position.set(x, 0, z); }
 }
 function animDo(p, task, t, dt) {
   const o = p.obj.position, f = task.face, a = task.anim;
@@ -1316,6 +1445,9 @@ function animDo(p, task, t, dt) {
     else { const f2 = Math.min(1, (k - 0.45) / 0.55); o.set(s.lx, 0, s.cz0 + (s.cz1 - s.cz0) * f2); p.body.position.y = s.top * (1 - f2) + 0.1 * f2; turnTo(p, s.face, dt); if (f2 > 0.2 && !p.emo) emote(p, '😆', 1.2); }
     return;
   }
+  if (a === 'ride') { const st = task.seat; st.user = p; st.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = st.face(); p.body.scale.set(1, 0.94, 1); return; }
+  if (a === 'swim') { const P2 = task.pool, k = (task.do - task.left) * 0.45 + P2.ph; o.set(P2.cx + Math.sin(k) * P2.hw, 0, P2.cz + P2.lane); turnTo(p, Math.cos(k) > 0 ? Math.PI / 2 : -Math.PI / 2, dt); p.body.position.y = -0.18 + Math.sin(t * 6 + p.phase) * 0.05; p.body.rotation.x = 0.9; return; }
+  if (a === 'dance') { p.obj.rotation.y += dt * 2; p.body.position.y = (task.y || 0) + Math.abs(Math.sin(t * 6 + p.phase)) * 0.25 * p.h; p.body.rotation.z = Math.sin(t * 6 + p.phase) * 0.15; return; }
   if (a === 'work' && p.hop <= 0 && Math.random() < dt * 0.9) p.hop = 1;
   if (a === 'fish' && p.prop) {
     p.prop.rotation.x = Math.sin(t * 1.7 + p.phase) * 0.06;
@@ -1369,8 +1501,16 @@ function dayNight() {
   if (h > 5 && h < 8 || h > 17 && h < 20) sky.lerp(new THREE.Color(0xffa070), 0.25 * (1 - Math.abs(day - 0.5) * 2));
   if (!inside || camTour) { scene.background.copy(sky); scene.fog.color.copy(sky); }
   const night = 1 - day;
-  for (const l of lampLights.concat(placeLamps)) { l.light.intensity = night > 0.4 ? 18 * night : 0; l.bulb.material.emissiveIntensity = night > 0.4 ? 2 * night : 0; }
-  for (const o of bObjs.values()) { const w = o.obj.userData.inner.userData.win; if (w) w.material.emissive.setHex(night > 0.4 ? 0xffb040 : 0x000000); }
+  for (const l of lampLights.concat(placeLamps)) { if (l.light) l.light.intensity = night > 0.4 ? 18 * night : 0; l.bulb.material.emissiveIntensity = night > 0.4 ? 2 * night : 0; }
+  for (const o of bObjs.values()) {
+    const u = o.obj.userData.inner.userData, lit = night > 0.4;
+    if (u.win) u.win.material.emissive.setHex(lit ? 0xffb040 : 0x000000);
+    for (const w of u.wins || []) w.material.emissive?.setHex(lit ? 0xffb040 : 0x000000);
+    for (const b of u.glow || []) b.material.emissiveIntensity = lit ? 1.6 : 0.15;
+    if (u.pool) u.pool.material.opacity = lit ? 0.22 * night : 0;
+    if (u.spots && avatar?.act?.type !== 'stage') for (const sp of u.spots) sp.intensity = isEve(h) || isNight(h) ? 25 : 0;
+  }
+  NIGHT_SHOW = isEve() || isNight();
 }
 
 // ---------- the places outside the fence ----------
@@ -1388,7 +1528,7 @@ function textPlane(text, w = 2, h = 0.6, bg = '#7a5230', fg = '#fff3d6') {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: .9 }));
 }
 function placesDef() {
-  const R = W() * CELL * 0.8 + 0.4;
+  const R = (W() / 2 + 6) * CELL;
   return {
     plaza: { id: 'plaza', x: 0, z: R, r: 6.5, name: 'Plaza', icon: '⛲' },
     pond: { id: 'pond', x: R, z: 0, r: 6.2, name: 'Pond', icon: '🎣' },
@@ -1430,7 +1570,7 @@ function buildPlaces() {
     for (let i = 0; i < n; i++) { vel.push([0, 0, 0, Math.random() * 1.2]); pos[i * 3 + 1] = -10; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     FX.jets = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfeaff, size: 0.12, transparent: true, opacity: .9 })); FX.jets.userData = { vel, x: P.x, z: P.z }; add(FX.jets);
-    SPOTS.push({ id: 'wish', label: '🪙 Make a wish', x: P.x, z: P.z, r: 2.7, run: wish });
+    SPOTS.push({ id: 'wish', label: '🪙 Make a wish', x: P.x, z: P.z, r: 2.7, run: () => wish() });
     for (const deg of [20, 160, 200, 340]) { const a = deg * Math.PI / 180, bx = P.x + Math.cos(a) * 4.2, bz = P.z + Math.sin(a) * 4.2; add(bench(bx, bz, Math.atan2(P.x - bx, P.z - bz), 'plaza')); }
     // the notice board, facing the town
     { const g = new THREE.Group(), x = P.x + 2.6, z = P.z - 4.7; g.position.set(x, 0, z); g.rotation.y = Math.PI;
@@ -1555,12 +1695,22 @@ function flowers(x, z, col, add) {
   for (let i = 0; i < 6; i++) { const a = i * 1.05, d = 0.25 + (i % 2) * 0.25, s = cyl(0.02, 0.02, 0.35, stem, 0.17, 4); s.position.x = Math.cos(a) * d; s.position.z = Math.sin(a) * d; const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), pet); f.position.set(s.position.x, 0.38, s.position.z); const c = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), mid); c.position.set(f.position.x, 0.42, f.position.z); g.add(s, f, c); }
   g.position.set(x, 0, z); add(g);
 }
-// the gates, paths and signposts depend on how big the town is
+// the gates, the avenues out to the places (paved, with street lamps) and signposts depend on how big the town is
+let roadTex = null;
 function syncGates() {
   gateGroup.clear();
-  const [x0, z0, x1, z1] = AREA, dirt = new THREE.MeshStandardMaterial({ color: 0xcdb07a, roughness: 1 });
-  const P = PLACES, half = 1.3;
-  const strip = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), m = flat(new THREE.PlaneGeometry(half * 2, len), dirt, (ax + bx) / 2, 0.011, (az + bz) / 2); m.rotation.z = Math.atan2(bx - ax, bz - az); gateGroup.add(m); };
+  const [x0, z0, x1, z1] = AREA, P = PLACES, half = 1.5;
+  roadTex ||= canvasTex(64, 128, (x, w, h) => { x.fillStyle = '#cfc4ae'; x.fillRect(0, 0, w, h); x.fillStyle = '#bdb29a'; for (let r = 0; r < 8; r++) for (let c = 0; c < 3; c++) { x.fillRect(c * 22 + (r % 2) * 11 - 10, r * 16 + 1, 20, 14); } x.fillStyle = '#e2d8c2'; for (let r = 0; r < 8; r++) for (let c = 0; c < 3; c++) x.fillRect(c * 22 + (r % 2) * 11 - 9, r * 16 + 2, 18, 3); });
+  const curbM = M(0xe8e2d4);
+  const strip = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az); if (len < 0.5) return;
+    const t = roadTex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, len / 4); t.needsUpdate = true;
+    const m = flat(new THREE.PlaneGeometry(half * 2, len), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), (ax + bx) / 2, 0.012, (az + bz) / 2); m.rotation.z = Math.atan2(bx - ax, bz - az); gateGroup.add(m);
+    const ang = Math.atan2(bx - ax, bz - az), nx = Math.cos(ang), nz = -Math.sin(ang);
+    for (const s of [-1, 1]) { const c = box(0.16, 0.08, len, curbM, (ax + bx) / 2 + nx * s * (half + 0.05), 0.04, (az + bz) / 2 + nz * s * (half + 0.05)); c.rotation.y = ang; c.castShadow = false; gateGroup.add(c); }
+    // street lamps along it, both sides in turn (bulbs only: the real lights stay at the corners and places)
+    for (let k = 5; k < len - 3; k += 9) { const f = k / len, s = (Math.floor(k / 9) % 2) ? 1 : -1, lx = ax + (bx - ax) * f + nx * s * (half + 0.6), lz = az + (bz - az) * f + nz * s * (half + 0.6); gateGroup.add(streetLamp(lx, lz)); }
+  };
   strip(0, z0, 0, P.camp.z + P.camp.r - 0.5); strip(0, z1, 0, P.plaza.z - P.plaza.r + 0.3);
   strip(x1, 0, P.pond.x - 4.8 - 0.9, 0); strip(x0, 0, P.park.x + P.park.r - 0.3, 0);
   // arches over the gates, with the way to each place
@@ -1572,6 +1722,14 @@ function syncGates() {
     gateGroup.add(g);
   };
   arch(0, z0, 0, P.camp); arch(0, z1, 0, P.plaza); arch(x1, 0, Math.PI / 2, P.pond); arch(x0, 0, Math.PI / 2, P.park);
+}
+const streetLampGeo = {};
+function streetLamp(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  streetLampGeo.pole ||= new THREE.CylinderGeometry(0.05, 0.07, 2.3, 6); streetLampGeo.bulb ||= new THREE.SphereGeometry(0.18, 10, 8);
+  const pole = new THREE.Mesh(streetLampGeo.pole, M(0x333344)); pole.position.y = 1.15;
+  const bulb = new THREE.Mesh(streetLampGeo.bulb, new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffc860, emissiveIntensity: 0 })); bulb.position.y = 2.35;
+  g.add(pole, bulb); lampLights.push({ bulb, light: null }); return g;
 }
 
 // ---------- particles: sparkles, confetti, fireworks ----------
@@ -1642,12 +1800,13 @@ function avatarSwing(sw) { if (sw.user && sw.user !== 'me') { toast('Someone is 
 function avatarSlide() { avatar.act = { type: 'slide', t: 0, cancel: false }; walkTo = null; }
 function endAvatarAct() {
   const a = avatar?.act; if (!a) return;
-  avatar.act = null; const p = avatar.p; p.body.scale.set(1, 1, 1);
+  avatar.act = null; const p = avatar.p; p.body.scale.set(1, 1, 1); cityActEnd(a);
   if (a.type === 'swing') { a.sw.user = null; const [x, z] = freeNear(a.sw.x, a.sw.z); avatar.obj.position.set(x, 0, z); }
   if (a.type === 'hammer') setProp(p, null);
 }
 function avatarActTick(dt, t) {
   const a = avatar.act, p = avatar.p, o = p.obj.position;
+  if (cityActTick(a, dt, t)) return;
   if (a.type === 'sit') { p.body.position.y += (a.seat.y - p.body.position.y) * Math.min(1, dt * 8); turnTo(p, a.seat.face, dt); p.body.scale.set(1, 0.94, 1); return; }
   if (a.type === 'swing') { a.sw.seat.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = Math.max(0, tmpV.y - 0.05); turnTo(p, a.sw.face, dt); return; }
   if (a.type === 'slide') {
@@ -1662,9 +1821,9 @@ function avatarActTick(dt, t) {
   walkAnim(p, false, t, dt);
 }
 const FORTUNES = ['A rare fish is close. Very close.', 'Your pets think you are great.', 'Someone in the valley is humming your song.', 'Tomorrow brings a gift.', 'A goal is in your future.', 'The ducks approve of you.', 'Good things come to those who collect on time.', 'The campfire will be extra cosy tonight.', 'A golden koi swims when the moon is up.'];
-function wish() {
-  const o = avatar.obj.position, F = FOUNTAIN;
-  burst(F.x, 1.9, F.z, [0xffd75e, 0xffffff, 0x7ad9ff], 50, 3); emote(avatar.p, '✨');
+function wish(fx = FOUNTAIN.x, fz = FOUNTAIN.z) {
+  const o = avatar.obj.position;
+  burst(fx, 1.9, fz, [0xffd75e, 0xffffff, 0x7ad9ff], 50, 3); emote(avatar.p, '✨');
   for (const p of pets.values()) if (p.mode !== 'avatar' && p.obj.visible && Math.hypot(p.obj.position.x - o.x, p.obj.position.z - o.z) < 9) { emote(p, pickOne(['😍', '✨', '👏'])); p.hop = 1; }
   toast('🪙 ' + pickOne(FORTUNES), 3500); todo('wish');
 }
@@ -1685,7 +1844,7 @@ function tour(sec) { camTour = { t0: lastT, dur: sec }; applyFog(); toast('Tap a
 function endTour() { if (!camTour) return; camTour = null; applyFog(); }
 function applyFog() {
   if (inside && !camTour) { scene.background.setHex(0x2a1f18); scene.fog.color.setHex(0x2a1f18); scene.fog.near = 30; scene.fog.far = 70; }
-  else { scene.fog.near = 60; scene.fog.far = 140; dnLast = -1; }
+  else { scene.fog.near = 70; scene.fog.far = 190; dnLast = -1; }
 }
 
 // ---------- fishing ----------
@@ -1759,12 +1918,15 @@ function fishUI() {
 }
 
 // ---------- today's to-dos ----------
-const TODO_ALL = { collect: ['🪙', 'Collect from a building'], fish: ['🎣', 'Catch a fish at the Pond'], goal: ['⚽', 'Score a goal in the Park'], wish: ['⛲', 'Make a wish at the fountain'], inside: ['🚪', 'Go inside a building'], camp: ['🍡', 'Roast a marshmallow at the campfire'], look: ['🔭', 'Look through the telescope'], swing: ['🎠', 'Have a go on the swings'], slide: ['🛝', 'Go down the slide'] };
+const TODO_NEEDS = { ride: ['carousel', 'wheel'], cafe: ['cafe'], arcade: ['arcade'], museum: ['museum'], swim: ['pool'], show: ['theater'], garden: ['garden'], library: ['library'] };
+const TODO_ALL = { ride: ['🎡', 'Ride the Carousel or the Ferris Wheel'], cafe: ['☕', 'Have a drink at the Paw Café'], arcade: ['🕹️', 'Play Treat Catch in the Arcade'], museum: ['🖼️', 'Visit the Collection Museum'], swim: ['🏊', 'Go for a swim'], show: ['🎤', 'Get up on stage at the Theater'], garden: ['💧', 'Water the flowers in a garden'], library: ['📚', 'Read a book at the Library'],
+  collect: ['🪙', 'Collect from a building'], fish: ['🎣', 'Catch a fish at the Pond'], goal: ['⚽', 'Score a goal in the Park'], wish: ['⛲', 'Make a wish at the fountain'], inside: ['🚪', 'Go inside a building'], camp: ['🍡', 'Roast a marshmallow at the campfire'], look: ['🔭', 'Look through the telescope'], swing: ['🎠', 'Have a go on the swings'], slide: ['🛝', 'Go down the slide'] };
 function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function todos() {
   const day = todayKey(); let st = LSV.get('todo_' + KEY, null);
   if (!st || st.day !== day) {
-    const R = S.makeRng(hash(day + KEY)), pool = Object.keys(TODO_ALL).filter(k => k !== 'collect'), list = ['collect'];
+    const have = k => !TODO_NEEDS[k] || TODO_NEEDS[k].some(t => S.ofType(town, t).some(b => b.lvl >= 1));
+    const R = S.makeRng(hash(day + KEY)), pool = Object.keys(TODO_ALL).filter(k => k !== 'collect' && have(k)), list = ['collect'];
     while (list.length < 4) { const k = pool.splice(Math.floor(R() * pool.length), 1)[0]; list.push(k); }
     st = { day, list, done: [] }; LSV.set('todo_' + KEY, st);
   }
@@ -1794,6 +1956,8 @@ function boardHTML() {
     <ul class="pts">
       <li>🎣 Fish: ${RW().fish.map((m, i) => `<span style="color:${RAR[i].c}">${RAR[i].n}</span> ${m}`).join(' · ')} ${MAT().icon} (up to ${RW().cap.fish} fish a day, ${S.rewardsToday(town, 'fish', now()).n} so far)</li>
       <li>⚽ Goals: ${RW().goal} ${MAT().icon} each (up to ${RW().cap.goal} a day, ${S.rewardsToday(town, 'goal', now()).n} so far)</li>
+      ${RW().game ? `<li>🕹️ Arcade: score 30+ in Treat Catch for ${RW().game} ${MAT().icon} (up to ${RW().cap.game} a day, ${S.rewardsToday(town, 'game', now()).n} so far)</li>` : ''}
+      ${V.museum ? `<li>🖼️ Museum milestones: ${MAT().icon} for every ${V.museum.need.slice(0, 3).join(', ')}… different pets you own</li>` : ''}
     </ul>` : ''}
     <h3>Places to go</h3>
     <ul class="pts">
@@ -1801,7 +1965,8 @@ function boardHTML() {
       <li>🎣 <b>Pond</b> (east gate): fish from the dock. Rarer fish bite in the evening and at night.</li>
       <li>⚽ <b>Park</b> (west gate): kick the ball into a goal, swings, the slide and the sandbox.</li>
       <li>🔥 <b>Campfire Hill</b> (north gate): marshmallows, log seats and a telescope. Pets gather there in the evening.</li>
-      <li>🚪 Walk up to a building's door to go inside.</li>
+      <li>🚪 Walk up to a building's door to go inside. Build 🎡 fun buildings in Build mode for more to do.</li>
+      <li>🗺️ The map button (or M) fast-travels anywhere in the city.</li>
     </ul>
     <p class="note">Your pets keep their own day: they work, take breaks, play, chat with each other and go home to bed at night (your clock).</p></div>`;
 }
@@ -1832,11 +1997,12 @@ function residentsOf(b) {
 }
 function buildRoom(b) {
   const lvl = Math.max(1, b.lvl), beds = V.buildings.house.beds?.[lvl - 1] || 4;
-  const [w, d] = { hall: [14, 10], bank: [11, 9], workshop: [12, 9], house: [8 + Math.ceil(beds / 2) * 1.2, 8] }[b.type] || [10, 8];
+  const [w, d] = b.type === 'museum' ? museumSize() : { hall: [14, 10], bank: [11, 9], workshop: [12, 9], house: [8 + Math.ceil(beds / 2) * 1.2, 8], cafe: [11, 9], arcade: [12, 10], library: [12, 9] }[b.type] || [12, 9];
   const g = new THREE.Group(), boxes = [], spots = [], stations = [], X = IX, Z = IZ, roomPets = [];
   const at = (m, x, y, z) => { m.position.set(X + x, y, Z + z); g.add(m); return m; };
   const furn = (bw, bh, bd, color, x, z, y0 = 0, solid = true) => { const m = at(box(bw, bh, bd, M(color)), x, y0 + bh / 2, z); if (solid) boxes.push({ x: X + x, z: Z + z, hx: bw / 2, hz: bd / 2 }); return m; };
-  const wallC = { hall: 0xf3e6c8, bank: 0xdfeee6, workshop: 0xd9b48a, house: 0xfbe7d0 }[b.type], floorC = { hall: ['#b07a4a', '#94643a'], bank: ['#cfc8b8', '#b8b0a0'], workshop: ['#9a7a5a', '#7a5a3c'], house: ['#c8945a', '#a87a48'] }[b.type];
+  const wallC = { hall: 0xf3e6c8, bank: 0xdfeee6, workshop: 0xd9b48a, house: 0xfbe7d0, museum: 0xeee6d6, cafe: 0xf3d9b1, arcade: 0x2a1a44, library: 0x8a5a3a, candy: 0xffd6e6, farm: 0xe8c89a, toys: 0xcfe0ff, gym: 0xc8ccd4, temple: 0xf5f1e6, festival: 0xfff0d8, quarry: 0xb8aa98 }[b.type] ?? 0xe8dcc0;
+  const floorC = { hall: ['#b07a4a', '#94643a'], bank: ['#cfc8b8', '#b8b0a0'], workshop: ['#9a7a5a', '#7a5a3c'], house: ['#c8945a', '#a87a48'], museum: ['#e8e2d4', '#d0c8b4'], cafe: ['#b07a4a', '#8a5a3a'], arcade: ['#1a1030', '#2a1a50'], library: ['#7a4a2a', '#5a3a1c'], temple: ['#f0ead8', '#d8d0bc'], gym: ['#5a6270', '#4a5260'] }[b.type] || ['#9a7a5a', '#7a5a3c'];
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: floorTex(...floorC), roughness: .9 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; at(fl, 0, 0, 0);
   at(box(w + 0.4, 3.2, 0.2, M(wallC)), 0, 1.6, -d / 2 - 0.1); at(box(0.2, 3.2, d + 0.2, M(wallC)), -w / 2 - 0.1, 1.6, 0); at(box(0.2, 3.2, d + 0.2, M(wallC)), w / 2 + 0.1, 1.6, 0);
   at(box(w + 0.4, 0.2, 0.24, M(0x7a5230)), 0, 0.1, -d / 2 + 0.02);
@@ -1908,7 +2074,7 @@ function buildRoom(b) {
     for (const u of visitors) { const p = makePet(u, BYUID[u].pet); p.nav = room.nav; p.mode = 'room'; p.planner = roomPlanner(room); const [x, z] = freeNear(X + rnd(-3, 3), Z + rnd(0, 3), 0, room.nav); p.obj.position.set(x, 0, z); g.add(p.obj); roomPets.push(p); }
     room.anims.push(t => { bell.rotation.z = Math.sin(t * 2) * 0.05; });
   }
-  if (b.type === 'bank' || b.type === 'workshop') {
+  if (S.resOf(b)) {
     const st = S.storage(V, ctx, town, b), fill = st.cap > 0 ? Math.min(1, st.st / st.cap) : 0, coin = b.type === 'bank';
     const res = coin ? '🪙' : MAT().icon;
     const collectSpot = (x, z) => spots.push({ id: 'collect', label: () => { const s2 = S.storage(V, ctx, town, town.b[b.id] || b); return s2.st >= 1 ? `${res} Collect ${fmt(s2.st)}` : coin ? '🧮 The teller' : '🧱 The brick stack'; }, x: X + x, z: Z + z, r: 1.5, run: async () => { const bb = town.b[b.id], s2 = S.storage(V, ctx, town, bb); if (s2.st < 1) return openSheet({ bid: b.id }); const pre = coin ? town.coinsIn : town.mats; if (await save({ a: 'collect', id: b.id })) { toast(`+${fmt((coin ? town.coinsIn : town.mats) - pre)} ${res}`); burst(X + x, 1.2, Z + z, coin ? [0xffd75e, 0xffe9a0] : [0xc0583c, 0xffd75e], 40, 3); room.refill?.(); } } });
@@ -1946,14 +2112,17 @@ function buildRoom(b) {
         stations.push({ x: X + w / 2 - 1.75, z: Z + bz, face: Math.PI / 2, anim: 'work', emos: ['🔨', '💪', '🧱'], dur: [3, 6] });
         if (i === 0) spots.push({ id: 'help', label: '🔨 Help out', x: X + w / 2 - 1.8, z: Z + bz, r: 1.3, run: () => { avatar.act = { type: 'hammer', t: 2.2, cancel: true }; setProp(avatar.p, 'hammer'); turnTo(avatar.p, Math.PI / 2, 1); emote(avatar.p, '🔨'); } });
       }
-      const anvil = new THREE.Group(); anvil.add(box(0.5, 0.5, 0.4, M(0x555566), 0, 0.25, 0), box(0.9, 0.22, 0.4, M(0x666677, { metalness: .6 }), 0, 0.6, 0)); at(anvil, 0.3, 0, -0.6); boxes.push({ x: X + 0.3, z: Z - 0.6, hx: 0.45, hz: 0.22 });
-      stations.push({ x: X + 0.3, z: Z + 0.05, face: Math.PI, anim: 'work', emos: ['🔨', '✨', '💥'], dur: [3, 6] }, { x: X - w / 2 + 1.6, z: Z - d / 2 + 2.3, face: Math.PI, anim: 'work', emos: ['🔥', '🧱', '🥵'], dur: [3, 6] });
+      if (b.type === 'workshop') { const anvil = new THREE.Group(); anvil.add(box(0.5, 0.5, 0.4, M(0x555566), 0, 0.25, 0), box(0.9, 0.22, 0.4, M(0x666677, { metalness: .6 }), 0, 0.6, 0)); at(anvil, 0.3, 0, -0.6); boxes.push({ x: X + 0.3, z: Z - 0.6, hx: 0.45, hz: 0.22 });
+        stations.push({ x: X + 0.3, z: Z + 0.05, face: Math.PI, anim: 'work', emos: ['🔨', '✨', '💥'], dur: [3, 6] }); }
+      else stations.push({ x: X, z: Z + 0.9, face: Math.PI, anim: 'work', emos: [V.buildings[b.type].icon, '💪', '✨'], dur: [3, 6] });
+      stations.push({ x: X - w / 2 + 1.6, z: Z - d / 2 + 2.3, face: Math.PI, anim: 'work', emos: ['🔥', '🧱', '🥵'], dur: [3, 6] });
       collectSpot(-w / 2 + 2.2, d / 2 - 2.2);
       stations.push({ carry: [[X - w / 2 + 1.6, Z - d / 2 + 2.3], [X - w / 2 + 2.2, Z + d / 2 - 2.6], 'brick'] });
     }
     const workers = S.jobsIn(town, b.id).filter(u => BYUID[u]).slice(0, 6);
     for (const u of workers) { const p = makePet(u, BYUID[u].pet); p.nav = room.nav; p.mode = 'room'; p.planner = roomPlanner(room); const st2 = pickOne(stations.filter(s => !s.carry)); const [x, z] = freeNear(st2.x, st2.z, 0, room.nav); p.obj.position.set(x, 0, z); g.add(p.obj); roomPets.push(p); }
   }
+  CITY_ROOM[b.type]?.({ b, g, at, furn, boxes, spots, stations, roomPets, room, w, d, X, Z, lvl });
   room.tick = (t, dt) => { for (const f of room.anims) f(t, dt); };
   return room;
 }
@@ -1990,16 +2159,16 @@ let NEAR = [], nearSig = '';
 function nearActions() {
   const o = avatar.obj.position, acts = [];
   if (avatar.act) { if (avatar.act.cancel !== false && avatar.act.type !== 'hammer') acts.push({ key: 'up', label: '⬆️ Get up', run: endAvatarAct }); return acts; }
-  const list = inside ? inside.spots : SPOTS;
+  const list = inside ? inside.spots : SPOTS.concat(CSPOTS);
   let best = null, bd = 1e9;
   for (const s of list) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < s.r && d < bd) { bd = d; best = s; } }
   if (best) acts.push({ key: best.id, label: typeof best.label === 'function' ? best.label() : best.label, run: best.run });
   if (inside) { if (Math.hypot(o.x - inside.door[0], o.z - inside.door[1]) < 1.8) acts.push({ key: 'out', label: '🚪 Go outside', run: leaveBuilding }); }
   else {
     let bb = null, bdd = 1e9;
-    for (const b of S.list(town)) { const [bx, bz] = bCenter(b), n = V.buildings[b.type].size * CELL / 2, d = Math.max(Math.abs(o.x - bx), Math.abs(o.z - bz)) - n; if (d < 1.4 && d < bdd) { bdd = d; bb = b; } }
+    for (const b of S.list(town)) { if (isDeco(b.type) && best) continue; const [bx, bz] = bCenter(b), n = V.buildings[b.type].size * CELL / 2, d = Math.max(Math.abs(o.x - bx), Math.abs(o.z - bz)) - n; if (d < (isDeco(b.type) ? 0.6 : 1.4) && d < bdd) { bdd = d; bb = b; } }
     if (bb) {
-      const [dx, dz] = doorOf(bb), atDoor = Math.hypot(o.x - dx, o.z - dz) < 1.7 && bb.lvl >= 1;
+      const [dx, dz] = doorOf(bb), atDoor = ROOMS.has(bb.type) && Math.hypot(o.x - dx, o.z - dz) < 1.7 && bb.lvl >= 1;
       const open = { key: 'open' + bb.id, label: `${bicon(bb.type)} Open ${bname(bb)}`, run: () => openSheet({ bid: bb.id }) };
       if (atDoor) acts.unshift({ key: 'in' + bb.id, label: '🚪 Go inside', run: () => enterBuilding(bb) });
       acts.push(open);
@@ -2013,6 +2182,280 @@ function updateNear() {
   NEAR = acts; if (sig === nearSig) return; nearSig = sig;
   const el = $('near'); el.hidden = !acts.length;
   el.innerHTML = acts.map((a, i) => `<button class="nb${i ? ' alt' : ''}" data-i="${i}">${esc(a.label)}${TOUCH ? '' : ` <kbd>${i ? 'F' : 'E'}</kbd>`}</button>`).join('');
+}
+
+// ---------- the city: spots, rides and things to do at the city buildings ----------
+let CSPOTS = [], CSEATS = [], RIDES = [], NIGHT_SHOW = false, citySig = '';
+const FUN_UP = {
+  museum: { 2: 'a grander hall, a bigger dome', 3: 'the grandest museum in the land' }, garden: { 2: 'another flower bed', 3: 'four flower beds' },
+  cafe: { 2: 'a bigger café', 3: 'the cosiest café in town' }, carousel: { 2: 'brighter lights', 3: 'the full fairground look' }, arcade: { 2: 'more neon', 3: 'a giant marquee' },
+  library: { 2: 'more shelves', 3: 'a grand reading room' }, wheel: { 2: 'a bigger wheel', 3: 'the biggest wheel: see the whole city' },
+  theater: { 2: 'a taller stage', 3: 'a grand stage' }, pool: { 2: 'a fancier pool', 3: 'an olympic pool' },
+};
+const innerScale = b => isDeco(b.type) ? 1 : 0.86 + Math.max(1, b.lvl) * 0.03;
+function loc(b, x, z) { const [bx, bz] = bCenter(b), k = innerScale(b); return [bx + x * k, bz + z * k]; }
+function citySync() {
+  const sig = S.list(town).map(b => [b.id, b.type, b.x, b.y, b.lvl].join()).join(';');
+  if (sig === citySig) return; citySig = sig;
+  for (const s2 of CSEATS) s2.busy = 0;
+  CSPOTS = []; CSEATS = []; RIDES = [];
+  for (const b of S.list(town)) {
+    if (b.lvl < 1) continue;
+    const o = bObjs.get(b.id), u = o?.obj.userData.inner.userData || {}, n = V.buildings[b.type].size * CELL, [bx, bz] = bCenter(b), front = bz + n / 2 + 0.2;
+    const seat = (x, z, face, y, place, label = '🪑 Sit down') => { const st = { x, z, face, y, place }; CSEATS.push(st); CSPOTS.push({ id: 'sit' + b.id + CSEATS.length, label, x, z, r: 1.0, run: () => avatarSit(st) }); };
+    if (b.type === 'bench') { const [x, z] = loc(b, 0, 0.05); seat(x, z, 0, 0.32, 'town'); }
+    if (b.type === 'cafe') for (const [tx, tz] of u.tables || []) for (const c of [-1, 1]) { const [x, z] = loc(b, tx + c * 0.55, tz); seat(x, z, c < 0 ? Math.PI / 2 : -Math.PI / 2, 0.3, 'cafe', '☕ Sit at a table'); }
+    if (b.type === 'theater') { for (const st of u.seats2 || []) { const [x, z] = loc(b, st.x, st.z); seat(x, z, Math.PI, 0.3, 'theater', '🎭 Watch the show'); } const [sx, sz] = loc(b, 0, u.stage.z + 0.9); CSPOTS.push({ id: 'stage' + b.id, label: '🎤 Get up on stage', x: sx, z: sz + 1.2, r: 1.6, run: () => avatarStage(b) }); RIDES.push({ b, kind: 'stage' }); }
+    if (b.type === 'carousel' || b.type === 'wheel') { RIDES.push({ b, kind: b.type, seats: u.seats }); CSPOTS.push({ id: 'ride' + b.id, label: b.type === 'wheel' ? '🎡 Ride the Ferris Wheel' : '🎠 Ride the carousel', x: bx, z: front, r: 1.8, run: () => avatarRide(b) }); }
+    if (b.type === 'pool') { RIDES.push({ b, kind: 'pool' }); CSPOTS.push({ id: 'swim' + b.id, label: '🏊 Go for a swim', x: bx, z: front - 0.6, r: 1.8, run: () => avatarSwim(b, false) }); const [dx, dz] = loc(b, u.board[0] - 1.0, u.board[1]); CSPOTS.push({ id: 'dive' + b.id, label: '🤿 Dive in', x: dx - 0.4, z: dz, r: 1.2, run: () => avatarSwim(b, true) }); }
+    if (b.type === 'garden') { RIDES.push({ b, kind: 'garden', beds: (u.beds || []).map(([x, z]) => loc(b, x, z)) }); CSPOTS.push({ id: 'water' + b.id, label: '💧 Water the flowers', x: bx, z: bz + n * 0.3, r: 1.6, run: () => avatarWater(b) }); }
+    if (b.type === 'fountain') CSPOTS.push({ id: 'wish' + b.id, label: '🪙 Make a wish', x: bx, z: bz, r: 1.8, run: () => wish(bx, bz) });
+    if (b.type === 'statue') CSPOTS.push({ id: 'statue' + b.id, label: '🗿 Admire the statue', x: bx, z: bz + 1, r: 1.6, run: () => { emote(avatar.p, pickOne(['😍', '✨', '🏆'])); avatar.p.hop = 1; toast(pickOne(['What a handsome statue.', 'Pure gold. Probably.', 'A hero of the valley!'])); } });
+    if (b.type === 'balloons') CSPOTS.push({ id: 'bal' + b.id, label: '🎈 Get a balloon', x: bx, z: bz + 1, r: 1.6, run: () => { setProp(avatar.p, 'balloon'); avatar.p.balloon = true; emote(avatar.p, '🎈'); toast('🎈 Up, up and away… well, not quite.'); } });
+  }
+}
+// moving about: fast travel with a quick fade
+function travelTo(x, z, after) {
+  const f = $('fade'); f.hidden = false; f.classList.add('on');
+  setTimeout(() => {
+    if (inside) leaveBuilding(); if (FISHING) endFishing(); endAvatarAct(); endTour();
+    if (avatar) { avatar.p.nav = OUT; const [ax, az] = freeNear(x, z); avatar.obj.position.set(ax, 0, az); walkTo = null; }
+    f.classList.remove('on'); setTimeout(() => { f.hidden = true; }, 450);
+    after?.();
+  }, 350);
+}
+function mapHTML() {
+  const P = Object.values(PLACES), here = avatar?.obj.position, groups = {};
+  for (const b of S.list(town)) { const d = V.buildings[b.type]; if (d.deco) continue; (groups[d.group || (b.type === 'hall' || b.type === 'bank' ? 'main' : 'jobs')] ||= []).push(b); }
+  const card = (icon, name, x, z, sub = '') => `<button data-act="go" data-at="${x.toFixed(1)},${z.toFixed(1)}"><i>${icon}</i>${esc(name)}<small>${sub || (here ? `${Math.round(Math.hypot(here.x - x, here.z - z))} m away` : '')}</small></button>`;
+  const bcard = b => { const [dx, dz] = doorOf(b); return card(bicon(b.type), bname(b), dx, dz + 0.8, b.lvl >= 1 ? `Level ${b.lvl}` : '🏗️ being built'); };
+  const sec = (title, list) => list.length ? `<h3>${title}</h3><div class="cards">${list.join('')}</div>` : '';
+  return head('🗺️ City map', 'Tap somewhere to go there') + `<div class="sbody">
+    ${sec('Places', P.map(pl => card(pl.icon, pl.name, pl.x, pl.z + pl.r * 0.5)))}
+    ${sec('Main', (groups.main || []).map(bcard))}${sec('Fun', (groups.fun || []).map(bcard))}${sec('Jobs', (groups.jobs || []).map(bcard))}${sec('Homes', (groups.homes || []).map(bcard))}
+    <p class="note">The city is ${S.area(V, S.hallLvl(town))[2] - S.area(V, S.hallLvl(town))[0]}×${S.area(V, S.hallLvl(town))[2] - S.area(V, S.hallLvl(town))[0]} plots now and grows to ${V.world}×${V.world} at Town Hall ${V.buildings.hall.max}.</p></div>`;
+}
+
+// ---------- the Collection Museum ----------
+const KIND_ORDER = ['olympian', 'kaiju', 'event', 'plush', 'candy', 'fruit', 'artist', 'brawler'];
+const KIND_NAME = { olympian: 'Olympians', kaiju: 'Kaiju', event: 'Event pets', plush: 'Plushies', candy: 'Candy pets', fruit: 'Fruit pets', artist: 'Artists', brawler: 'Brawlers' };
+function ownedSpecies() { const m = new Map(); for (const x of MYPETS) { const c = m.get(x.pet.id); if (!c || BP.petRate(x.pet) > BP.petRate(c.pet)) m.set(x.pet.id, x); } return m; }
+function museumHTML() {
+  const own = ownedSpecies(), all = Object.values(BYID), M2 = V.museum, built = S.ofType(town, 'museum').some(b => b.lvl >= 1);
+  const wings = KIND_ORDER.map(k => { const list = all.filter(p => p.kind === k); return { k, n: list.filter(p => own.has(p.id)).length, of: list.length }; });
+  let h = `<div class="stats"><div><b>${own.size}/${all.length}</b><span>different pets</span></div><div><b>${Math.round(own.size / Math.max(1, all.length) * 100)}%</b><span>of the collection</span></div></div>
+    <div class="kbar"><i style="width:${own.size / Math.max(1, all.length) * 100}%"></i></div>
+    <div class="wings">${wings.map(x => `<div>${KIND_ICON[x.k] || ''} ${KIND_NAME[x.k]}<b>${x.n}/${x.of}</b></div>`).join('')}</div>`;
+  if (M2) h += `<h3>Milestones</h3><div class="miles">${M2.need.map((need, r) => { const got = town.museum.includes(r), ok = own.size >= need; return `<div class="mile${got ? ' on' : ''}"><span>${got ? '✅' : ok ? '🎁' : '🔒'}</span><b>${need} different pets</b><span>${MAT().icon} ${fmt(M2.mats[r])}</span>${!got && ok && built ? `<button class="btn gold" data-act="mile" data-r="${r}">Collect</button>` : ''}</div>`; }).join('')}</div>
+    ${built ? '' : '<p class="note">Build the Collection Museum (🎡 Fun, Town Hall 2) to collect milestone rewards.</p>'}`;
+  return h;
+}
+
+// ---------- rides and things to do (you) ----------
+function freeSeat(r) { const f = (r.seats || []).filter(st => !st.user); return f.length ? pickOne(f) : null; }
+function avatarRide(b) {
+  const r = RIDES.find(x => x.b.id === b.id), st = r && freeSeat(r); if (!st) { toast('Every seat is taken. Wait for the next go!'); return; }
+  st.user = 'me'; avatar.act = { type: 'ride', seat: st, b, cancel: true }; walkTo = null; todo('ride'); emote(avatar.p, b.type === 'wheel' ? '🎡' : '🎠');
+  toast(b.type === 'wheel' ? '🎡 Up you go! Move to hop off.' : '🎠 Round and round! Move to hop off.', 3000);
+}
+function avatarStage(b) {
+  const u = bObjs.get(b.id)?.obj.userData.inner.userData, [x, z] = loc(b, rnd(-0.8, 0.8), u.stage.z + 0.2);
+  avatar.obj.position.set(x, 0, z); avatar.act = { type: 'stage', t: 8, cancel: true, b }; walkTo = null; todo('show');
+  for (const sp of u.spots || []) sp.intensity = 40;
+  toast('🎤 You’re on! Everyone’s watching.', 2500);
+  for (const p of pets.values()) if (p.mode !== 'avatar' && Math.hypot(p.obj.position.x - x, p.obj.position.z - z) < 14) { emote(p, pickOne(['👏', '😍', '🎉', '📸'])); p.hop = 1; }
+}
+function avatarSwim(b, dive) {
+  const u = bObjs.get(b.id)?.obj.userData.inner.userData, wt = u.water, k = innerScale(b), [cx2, cz2] = loc(b, wt.x, wt.z);
+  avatar.act = { type: 'swim', t: 0, cancel: true, b, cx: cx2, cz: cz2, hw: wt.w / 2 * k - 0.4, hd: wt.d / 2 * k - 0.3, dive, lane: rnd(-0.6, 0.6) };
+  if (dive) { const [bx2, bz2] = loc(b, u.board[0] + 0.3, u.board[1]); avatar.act.from = [bx2, bz2]; }
+  walkTo = null; todo('swim');
+}
+function avatarWater(b) { avatar.act = { type: 'water', t: 3, cancel: true, b }; setProp(avatar.p, 'can'); walkTo = null; todo('garden'); emote(avatar.p, '💧'); }
+function cityActTick(a, dt, t) {   // returns true if it handled the act
+  const p = avatar.p, o = p.obj.position;
+  if (a.type === 'ride') { a.seat.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = a.seat.face(); p.body.scale.set(1, 0.94, 1); if (!p.emo && Math.random() < dt * 0.2) emote(p, pickOne(['😆', '🎵', '✨', '🙌'])); return true; }
+  if (a.type === 'stage') { a.t -= dt; p.obj.rotation.y += dt * 2.5; if (p.hop <= 0) p.hop = 1; walkAnim(p, false, t, dt); if (Math.random() < dt * 1.2) burst(o.x + rnd(-1, 1), 2.5, o.z + rnd(-1, 1), undefined, 20, 2, 1.0, 1); if (a.t <= 0) { endAvatarAct(); toast(pickOne(['🎤 Standing ovation!', '🌹 They threw flowers!', '🎉 Encore! Encore!'])); fireworks(o.x, o.z); } return true; }
+  if (a.type === 'swim') {
+    a.t += dt;
+    if (a.dive && a.t < 1.1) { const f = a.t / 1.1, [fx, fz] = a.from; o.set(fx + (a.cx - fx) * f * 0.6, 0, fz + (a.cz - fz) * f * 0.6); p.body.position.y = 0.6 + Math.sin(f * Math.PI) * 1.6 - f * 0.9; p.body.rotation.x = f * 2.5; if (a.t + dt >= 1.1) burst(o.x, 0.2, o.z, [0xbfeaff, 0xffffff, 0x5cc8ff], 50, 3, 1.2, 2); return true; }
+    p.body.rotation.x = 0.9; const lap = Math.sin(a.t * 0.45), nx = a.cx + lap * a.hw, nz = a.cz + a.lane * a.hd;
+    turnTo(p, Math.cos(a.t * 0.45) > 0 ? Math.PI / 2 : -Math.PI / 2, dt); o.set(nx, 0, nz); p.body.position.y = -0.18 + Math.sin(a.t * 6) * 0.05;
+    if (Math.random() < dt * 2) burst(o.x, 0.15, o.z, [0xbfeaff, 0xffffff], 6, 1, 0.5, 1);
+    return true;
+  }
+  if (a.type === 'water') { a.t -= dt; walkAnim(p, false, t, dt); if (Math.random() < dt * 6) burst(o.x + Math.sin(p.obj.rotation.y) * 0.7, 0.6, o.z + Math.cos(p.obj.rotation.y) * 0.7, [0x7ad9ff, 0xbfeaff], 5, 1, 0.6, 0.5); if (a.t <= 0) { endAvatarAct(); toast(pickOne(['🌷 The flowers perk right up.', '🌼 Blooming lovely.', '💧 Nice and fresh.'])); } return true; }
+  return false;
+}
+function cityActEnd(a) {
+  const p = avatar.p;
+  if (a.type === 'ride') { a.seat.user = null; const n = V.buildings[a.b.type].size * CELL, [bx, bz] = bCenter(a.b), [x, z] = freeNear(bx, bz + n / 2 + 0.6); avatar.obj.position.set(x, 0, z); p.body.position.y = 0; p.body.scale.set(1, 1, 1); }
+  if (a.type === 'stage') { const u = bObjs.get(a.b.id)?.obj.userData.inner.userData; for (const sp of u?.spots || []) sp.intensity = NIGHT_SHOW ? 25 : 0; const [x, z] = freeNear(avatar.obj.position.x, avatar.obj.position.z + 2.5); avatar.obj.position.set(x, 0, z); }
+  if (a.type === 'swim') { p.body.rotation.x = 0; p.body.position.y = 0; const n = V.buildings[a.b.type].size * CELL, [bx, bz] = bCenter(a.b), [x, z] = freeNear(bx, bz + n / 2 + 0.4); avatar.obj.position.set(x, 0, z); }
+  if (a.type === 'water') setProp(p, avatar.p.balloon ? 'balloon' : null);
+}
+
+// ---------- the Arcade: Treat Catch ----------
+let GAME = null;
+function startGame() {
+  const el = $('game'); el.hidden = false;
+  el.innerHTML = `<div class="gbox"><h3>🕹️ Treat Catch</h3><div class="gtop"><span>⭐ <b id="g-sc">0</b></span><span>❤️ <b id="g-lv">3</b></span><span>⏱ <b id="g-t">40</b></span></div><canvas id="g-cv" width="300" height="400"></canvas>
+    <p class="note" id="g-msg">Catch treats 🍪, golden bones are worth 5. Dodge the 💣! ${TOUCH ? 'Drag' : 'Move the mouse or use ← →'} to move.${RW()?.game ? ` Score 30+ for ${MAT().icon} ${RW().game} (up to ${RW().cap.game} a day).` : ''}</p><div class="btnrow" style="justify-content:center"><button class="btn" id="g-x">Leave</button></div></div>`;
+  const cv = $('g-cv'), x = cv.getContext('2d');
+  GAME = { x: 150, items: [], score: 0, lives: 3, t: 40, spawn: 0, over: false };
+  const setX = e => { const r = cv.getBoundingClientRect(); GAME.x = Math.max(25, Math.min(275, (e.clientX - r.left) / r.width * 300)); };
+  cv.addEventListener('pointermove', setX); cv.addEventListener('pointerdown', setX);
+  $('g-x').onclick = endGame;
+  let last = performance.now();
+  const loop = now => {
+    if (!GAME || GAME.over) return;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; const G = GAME;
+    if (keys.has('arrowleft') || keys.has('a')) G.x = Math.max(25, G.x - 320 * dt); if (keys.has('arrowright') || keys.has('d')) G.x = Math.min(275, G.x + 320 * dt);
+    G.t -= dt; G.spawn -= dt;
+    if (G.spawn <= 0) { const r = Math.random(); G.items.push({ x: 20 + Math.random() * 260, y: -20, v: 120 + (40 - G.t) * 4 + Math.random() * 60, e: r < 0.12 ? '💣' : r < 0.2 ? '🦴' : pickOne(['🍪', '🍩', '🍬', '🍓']) }); G.spawn = Math.max(0.28, 0.7 - (40 - G.t) * 0.01); }
+    x.fillStyle = '#0c0820'; x.fillRect(0, 0, 300, 400);
+    for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${0.15 + (i % 3) * 0.1})`; x.fillRect((i * 97) % 300, (i * 53 + now / 40 * (1 + i % 3)) % 400, 2, 2); }
+    x.font = '28px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let i = G.items.length - 1; i >= 0; i--) {
+      const it = G.items[i]; it.y += it.v * dt; x.fillText(it.e, it.x, it.y);
+      if (it.y > 350 && it.y < 385 && Math.abs(it.x - G.x) < 34) { G.items.splice(i, 1); if (it.e === '💣') { G.lives--; flash('#ff3b3b'); } else { G.score += it.e === '🦴' ? 5 : 1; flash(it.e === '🦴' ? '#ffd75e' : '#5fe39a'); } continue; }
+      if (it.y > 420) G.items.splice(i, 1);
+    }
+    x.font = '44px system-ui'; x.fillText('🧺', G.x, 368);
+    if (G.fl > 0) { G.fl -= dt; x.fillStyle = G.flc; x.globalAlpha = G.fl * 1.5; x.fillRect(0, 0, 300, 400); x.globalAlpha = 1; }
+    $('g-sc').textContent = G.score; $('g-lv').textContent = G.lives; $('g-t').textContent = Math.max(0, Math.ceil(G.t));
+    if (G.t <= 0 || G.lives <= 0) { gameOver(); return; }
+    requestAnimationFrame(loop);
+  };
+  const flash = c => { GAME.fl = 0.25; GAME.flc = c; };
+  requestAnimationFrame(loop);
+}
+async function gameOver() {
+  const G = GAME; G.over = true; todo('arcade');
+  const best = Math.max(LSV.get('arcade_' + KEY, 0), G.score); LSV.set('arcade_' + KEY, best);
+  let msg = `Score <b>${G.score}</b> · best ${best}.`;
+  if (G.score >= 30 && RW()?.game) { const w = await claim({ k: 'game' }); msg += w ? ` 🎉 ${rewardTxt(w)}` : ' (today’s Arcade rewards are used up)'; }
+  else if (RW()?.game) msg += ` Score 30 or more for ${MAT().icon} ${RW().game}.`;
+  $('g-msg').innerHTML = msg;
+  $('g-x').parentElement.innerHTML = '<button class="btn gold" id="g-again">Play again</button><button class="btn" id="g-x">Leave</button>';
+  $('g-again').onclick = startGame; $('g-x').onclick = endGame;
+}
+function endGame() { if (GAME) GAME.over = true; GAME = null; $('game').hidden = true; $('game').innerHTML = ''; }
+
+// ---------- inside the city buildings ----------
+function roomVisitors(room, n, planner) {
+  const used = new Set([...pets.keys()]), list = MYPETS.filter(x => !used.has(x.uid)).sort((a, b) => hash(a.uid + room.b.id + todayKey()) - hash(b.uid + room.b.id + todayKey())).slice(0, n);
+  for (const x of list) { const p = makePet(x.uid, x.pet); p.nav = room.nav; p.mode = 'room'; p.planner = planner || roomPlanner(room); const [px, pz] = freeNear(IX + rnd(-2, 2), IZ + rnd(-1, 2), 0, room.nav); p.obj.position.set(px, 0, pz); room.g.add(p.obj); room.pets.push(p); }
+}
+const LORE = ['Long ago the valley was just one Town Hall and a very confused duck.', 'Kaiju pets once helped build the quarry. The rocks are still a bit scared.', 'Olympians say the Temple glows brighter when they work there.', 'Every Ferris Wheel ride is exactly as long as one good daydream.', 'Legend says a Valley Whale once swam in the pond. Nobody believes the fisherman.', 'City Charm is real: happy towns build faster.', 'The Paw Café’s secret recipe is “more sugar”.', 'Brawlers train at the Gym. Artists make Bricks at the Workshop. Everyone naps.', 'Collect the Coin Bank twice a day and you never lose a coin.', 'Museum milestones pay Bricks for every new kind of pet you find.', 'Plush pets stitch toys twice as fast at the Toy Factory.', 'Decorations count for charm up to a point. Fun buildings count more.'];
+const CITY_ROOM = {
+  cafe({ at, furn, boxes, spots, stations, room, w, d, X, Z }) {
+    furn(w - 3, 1.0, 0.8, 0x6b4226, 0, -d / 2 + 1.6); at(box(w - 2.9, 0.08, 0.9, M(0xe8d8c0)), 0, 1.04, -d / 2 + 1.6);
+    const mach = at(box(0.8, 0.7, 0.5, M(0x9aa4b0, { metalness: .7, roughness: .3 })), -1.2, 1.43, -d / 2 + 1.5); const steamL = [];
+    for (let i = 0; i < 3; i++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xffffff, { transparent: true, opacity: .5 })); at(sm, -1.2, 2, Z - Z - d / 2 + 1.5); steamL.push(sm); }
+    room.anims.push(t => steamL.forEach((sm, i) => { const k = (t * 0.6 + i / 3) % 1; sm.position.y = 1.85 + k * 0.8; sm.material.opacity = 0.5 * (1 - k); }));
+    for (let i = 0; i < 4; i++) at(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), M([0xffb3d1, 0xc08a5a, 0xfff1a0, 0xd9534f][i])), 0.8 + i * 0.4, 1.17, -d / 2 + 1.6);
+    const menu = at(textPlane('☕ Latte 🍰 Cake 🧋 Boba', 3.2, 0.6, '#2a1a10', '#ffe9c0'), 0, 2.4, -d / 2 + 0.02);
+    spots.push({ id: 'order', label: '☕ Order a drink', x: X, z: Z - d / 2 + 2.6, r: 1.6, run: () => { setProp(avatar.p, 'cup'); emote(avatar.p, pickOne(['☕', '🧋', '🍰'])); toast(pickOne(['☕ One extra-foamy latte, coming up!', '🧋 Boba! The pearls are paw-shaped.', '🍰 A slice of cake. On the house.'])); todo('cafe'); } });
+    stations.push({ x: X - 1.2, z: Z - d / 2 + 0.6, face: 0, anim: 'work', emos: ['☕', '🧁', '🎵'], dur: [4, 8] });
+    for (const [tx, tz] of [[-w / 2 + 2, 0.8], [w / 2 - 2, 0.8], [-w / 2 + 2, d / 2 - 2.3], [w / 2 - 2, d / 2 - 2.3]]) {
+      furn(0.9, 0.75, 0.9, 0xffffff, tx, tz); at(cyl(0.12, 0.08, 0.14, M(0xffffff), 0, 8), tx, 0.82, tz);
+      for (const c of [-1, 1]) { at(box(0.45, 0.45, 0.45, M(0xd9534f)), tx + c * 0.8, 0.22, tz); const seat = { x: X + tx + c * 0.8, z: Z + tz, face: -c * Math.PI / 2, y: 0.32 }; spots.push({ id: 'cs' + tx + tz + c, label: '🪑 Sit down', x: seat.x, z: seat.z, r: 0.7, run: () => avatarSit(seat) }); stations.push({ ...seat, anim: 'sit', emos: ['☕', '🍰', '😋', '💬'], dur: [6, 12], at: [seat.x, seat.z] }); }
+    }
+    roomVisitors(room, 4);
+  },
+  arcade({ at, furn, boxes, spots, stations, room, w, d, X, Z }) {
+    const screens = [];
+    for (let i = 0; i < 5; i++) for (const side of [-1, 1]) {
+      const x = side * (w / 2 - 0.6), z = -d / 2 + 1.3 + i * 1.5; if (z > d / 2 - 2) continue;
+      furn(0.8, 1.7, 0.8, [0xff3bd1, 0x3bd9ff, 0xffd75e, 0x5fe39a, 0xb57bff][i], x, z);
+      const sc = at(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x3bd9ff, emissiveIntensity: 1 })), x - side * 0.41, 1.25, z); sc.rotation.y = -side * Math.PI / 2; screens.push(sc);
+      stations.push({ x: X + x - side * 1.0, z: Z + z, face: side * Math.PI / 2, anim: 'look', emos: ['🕹️', '😤', '🎉', '👾'], dur: [5, 10] });
+      spots.push({ id: 'cab' + i + side, label: '🕹️ Play Treat Catch', x: X + x - side * 1.0, z: Z + z, r: 0.9, run: startGame });
+    }
+    room.anims.push(t => screens.forEach((sc, i) => sc.material.emissive.setHSL((t * 0.3 + i * 0.13) % 1, 0.9, 0.5)));
+    const claw = furn(1.4, 2.2, 1.4, 0xff5d8f, 0, -d / 2 + 1.4); const glass = at(box(1.2, 1.0, 1.2, M(0xaee4ff, { transparent: true, opacity: .35 })), 0, 1.6, -d / 2 + 1.4);
+    for (let i = 0; i < 6; i++) at(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), M([0xffd75e, 0x5fe39a, 0xff7aa8][i % 3])), -0.35 + (i % 3) * 0.35, 1.25, -d / 2 + 1.2 + (i >> 1) * 0.15);
+    spots.push({ id: 'claw', label: '🧸 Try the claw machine', x: X, z: Z - d / 2 + 2.6, r: 1.4, run: () => { emote(avatar.p, '🤞'); setTimeout(() => { const win = Math.random() < 0.3; emote(avatar.p, win ? '🧸' : '😩'); toast(win ? '🧸 You won a tiny plush! It looks just like you.' : 'So close! The claw just tickled it.'); }, 1400); } });
+    const pl = new THREE.PointLight(0xff3bd1, 8, 14, 1.5); at(pl, -w / 4, 2.6, 0); const pl2 = new THREE.PointLight(0x3bd9ff, 8, 14, 1.5); at(pl2, w / 4, 2.6, 0);
+    room.anims.push(t => { pl.intensity = 6 + Math.sin(t * 3) * 3; pl2.intensity = 6 + Math.cos(t * 2.3) * 3; });
+    roomVisitors(room, 4);
+  },
+  library({ at, furn, boxes, spots, stations, room, w, d, X, Z }) {
+    const cols = [0xd9534f, 0x3f7fd9, 0xffd75e, 0x2eaa6a, 0xb57bff, 0xff9a5a];
+    const shelf = (x, z, len, rot) => { const g2 = new THREE.Group(); g2.add(box(len, 2.6, 0.5, M(0x5a3a1c), 0, 1.3, 0)); for (let r = 0; r < 5; r++) for (let i = 0; i < Math.floor(len / 0.2); i++) { const bh = 0.32 + ((i * 7 + r) % 4) * 0.03; g2.add(box(0.16, bh, 0.36, M(cols[(i + r * 3) % 6]), -len / 2 + 0.12 + i * 0.2, 0.15 + r * 0.5 + bh / 2, 0.08)); } g2.rotation.y = rot; g2.position.set(X + x, 0, Z + z); room.g.add(g2); boxes.push(rot ? { x: X + x, z: Z + z, hx: 0.3, hz: len / 2 } : { x: X + x, z: Z + z, hx: len / 2, hz: 0.3 }); };
+    shelf(-w / 4, -d / 2 + 0.35, w / 2 - 1.5, 0); shelf(w / 4, -d / 2 + 0.35, w / 2 - 1.5, 0); shelf(-w / 2 + 0.35, 0, d - 3, Math.PI / 2); shelf(w / 2 - 0.35, 0, d - 3, -Math.PI / 2);
+    for (const tx of [-2, 2]) { furn(2.2, 0.78, 1.1, 0x8a5a2b, tx, 0.4); const lamp = at(cyl(0.05, 0.15, 0.4, M(0x2eaa6a), 0, 10), tx, 0.98, 0.4); const lp = new THREE.PointLight(0xffe2b0, 4, 5, 1.5); at(lp, tx, 1.4, 0.4);
+      for (const c of [-1, 1]) { const seat = { x: X + tx, z: Z + 0.4 + c * 0.95, face: c < 0 ? 0 : Math.PI, y: 0.3 }; at(box(0.5, 0.45, 0.45, M(0x7a1f2b)), tx, 0.22, 0.4 + c * 0.95); stations.push({ ...seat, anim: 'sit', emos: ['📖', '🤓', '💭', '😴'], dur: [8, 15], at: [seat.x, seat.z] }); } }
+    spots.push({ id: 'read', label: '📖 Read a book', x: X - w / 4, z: Z - d / 2 + 1.4, r: 1.6, run: () => { setProp(avatar.p, 'book'); toast('📖 ' + pickOne(LORE), 5000); todo('library'); setTimeout(() => avatar && avatar.p.prop && setProp(avatar.p, null), 5000); } });
+    spots.push({ id: 'read2', label: '📖 Read a book', x: X + w / 4, z: Z - d / 2 + 1.4, r: 1.6, run: () => { setProp(avatar.p, 'book'); toast('📖 ' + pickOne(LORE), 5000); todo('library'); setTimeout(() => avatar && avatar.p.prop && setProp(avatar.p, null), 5000); } });
+    for (const sx of [-w / 4, w / 4]) stations.push({ x: X + sx, z: Z - d / 2 + 1.3, face: Math.PI, anim: 'look', emos: ['📚', '🤔', '👀'], dur: [4, 8] });
+    roomVisitors(room, 3);
+  },
+  candy({ at, room, d }) { const vat = at(cyl(0.9, 0.8, 1.0, M(0xffb3d1), 0, 20), 0, 0.5, -0.4); at(cyl(0.8, 0.8, 0.04, M(0xff5d8f, { roughness: .2 }), 0, 20), 0, 1.0, -0.4); const paddle = at(box(0.08, 1.4, 0.08, M(0xffffff)), 0.3, 1.3, -0.4); room.nav.boxes.push({ x: IX, z: IZ - 0.4, hx: 0.9, hz: 0.9 }); room.anims.push(t => { paddle.position.x = IX + Math.cos(t * 1.5) * 0.4; paddle.position.z = IZ - 0.4 + Math.sin(t * 1.5) * 0.4; }); },
+  farm({ at, room }) { for (let i = 0; i < 6; i++) { const x = -1.5 + (i % 3) * 1.0, z = -0.6 + Math.floor(i / 3) * 0.9; at(box(0.7, 0.45, 0.6, M(0xb07a4a)), x, 0.22, z); for (let k = 0; k < 3; k++) at(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), M([0xff3b3b, 0xffd75e, 0x5fe39a][(i + k) % 3])), x - 0.2 + k * 0.2, 0.5, z); } at(box(1.2, 0.8, 0.9, M(0xe8c060)), 1.6, 0.4, -0.2); room.nav.boxes.push({ x: IX - 0.5, z: IZ - 0.15, hx: 1.5, hz: 0.75 }, { x: IX + 1.6, z: IZ - 0.2, hx: 0.6, hz: 0.45 }); },
+  toys({ at, room }) { at(box(4, 0.7, 0.8, M(0x444455)), 0, 0.35, -0.3); const balls = []; for (let i = 0; i < 6; i++) balls.push(at(new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), M([0xff9ad1, 0xaee4ff, 0xfff1a0, 0xc9a0ff, 0xb8f0c0, 0xffc08a][i])), 0, 0.88, -0.3)); room.nav.boxes.push({ x: IX, z: IZ - 0.3, hx: 2, hz: 0.4 }); room.anims.push(t => balls.forEach((b2, i) => { b2.position.x = IX - 1.9 + ((t * 0.5 + i / 6) % 1) * 3.8; b2.rotation.z = -t * 3; })); },
+  gym({ at, room }) { for (let i = 0; i < 3; i++) { const x = -1.6 + i * 1.6; at(box(0.9, 0.12, 1.6, M(0x2a2a33)), x, 0.06, -0.3); const bar = at(cyl(0.04, 0.04, 1.2, M(0x9aa4b0, { metalness: .7 }), 0, 8), x, 0.9, -0.3); bar.rotation.z = Math.PI / 2; for (const s2 of [-1, 1]) { const w2 = at(cyl(0.22, 0.22, 0.1, M(0x222228), 0, 14), x + s2 * 0.55, 0.9, -0.3); w2.rotation.z = Math.PI / 2; } } room.nav.boxes.push({ x: IX, z: IZ - 0.3, hx: 2.2, hz: 0.8 }); },
+  temple({ at, room }) { at(box(1.6, 0.8, 1.0, M(0xf5f1e6)), 0, 0.4, -0.5); const orb = at(new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), M(0xffd75e, { metalness: .8, roughness: .2, emissive: 0x664400 })), 0, 1.3, -0.5); const gl = new THREE.PointLight(0xffd75e, 6, 6, 1.5); at(gl, 0, 1.6, -0.5); room.nav.boxes.push({ x: IX, z: IZ - 0.5, hx: 0.8, hz: 0.5 }); room.anims.push(t => { orb.rotation.y = t; orb.position.y = 1.3 + Math.sin(t * 2) * 0.1; }); },
+  festival({ at, room }) { at(box(3, 0.4, 1.6, M(0x8a2a3a)), 0, 0.2, -0.6); const lights = []; for (let i = 0; i < 12; i++) lights.push(at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xffffff, { emissive: 0xffffff })), -2.2 + i * 0.4, 2.6 + Math.sin(i) * 0.1, -1.4)); room.nav.boxes.push({ x: IX, z: IZ - 0.6, hx: 1.5, hz: 0.8 }); room.anims.push(t => lights.forEach((l, i) => l.material.emissive.setHSL((t * 0.3 + i / 12) % 1, 1, 0.55))); },
+  quarry({ at, room }) { for (let i = 0; i < 5; i++) at(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + (i % 3) * 0.15), M([0x8a7a6a, 0x9a8a78, 0x6f6458][i % 3])), -1 + i * 0.5, 0.3, -0.5 + (i % 2) * 0.4); room.nav.boxes.push({ x: IX, z: IZ - 0.3, hx: 1.6, hz: 0.7 }); },
+  museum(o) { museumRoom(o); },
+};
+function museumLayout() {
+  const all = Object.values(BYID), secs = KIND_ORDER.map(k => ({ k, list: all.filter(p => p.kind === k).sort((a, b) => (a.name < b.name ? -1 : 1)) })).filter(x => x.list.length);
+  return { secs, C: 14, sx: 1.7, rg: 2.0, hg: 2.6 };
+}
+function museumSize() { const L2 = museumLayout(); let d = 6; for (const s2 of L2.secs) d += L2.hg + Math.ceil(s2.list.length / L2.C) * L2.rg; return [L2.C * L2.sx + 4.4, d + 1]; }
+function museumRoom({ g, at, boxes, spots, stations, room, w, d, X, Z }) {
+  const L2 = museumLayout(), own = ownedSpecies(), peds = [];
+  const pedGeo = new THREE.CylinderGeometry(0.5, 0.58, 0.8, 16), total = L2.secs.reduce((n, s2) => n + s2.list.length, 0);
+  const pedMesh = new THREE.InstancedMesh(pedGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), total); pedMesh.receiveShadow = true;
+  const mtx = new THREE.Matrix4(), col = new THREE.Color(), kc = { olympian: 0xffe9a0, kaiju: 0xb8d8a8, event: 0xffc8c8, plush: 0xe8d0ff, candy: 0xffd0e6, fruit: 0xffe0b8, artist: 0xd0e8ff, brawler: 0xe8e2d4 };
+  let z = d / 2 - 5, k = 0;
+  for (const sec of L2.secs) {
+    const n2 = sec.list.filter(p => own.has(p.id)).length;
+    const sign = textPlane(`${KIND_ICON[sec.k] || ''} ${KIND_NAME[sec.k]} · ${n2}/${sec.list.length}`, 5, 0.75, '#3a2a5a', '#ffe9a0'); at(sign, 0, 2.7, z - 0.2);
+    at(flat(new THREE.PlaneGeometry(w - 1, 0.25), M(kc[sec.k] || 0xffffff), 0, 0, 0), 0, 0.014, z - 0.4);
+    z -= L2.hg;
+    sec.list.forEach((p, i) => {
+      const c2 = i % L2.C, r = Math.floor(i / L2.C), side = c2 < L2.C / 2 ? -1 : 1, ci = side < 0 ? L2.C / 2 - 1 - c2 : c2 - L2.C / 2;
+      const x = side * (1.8 + 0.85 + ci * L2.sx), pz = z - r * L2.rg;
+      mtx.makeTranslation(X + x, 0.4, Z + pz); pedMesh.setMatrixAt(k, mtx); pedMesh.setColorAt(k, col.setHex(own.has(p.id) ? kc[sec.k] || 0xffffff : 0x8a8a9a)); k++;
+      boxes.push({ x: X + x, z: Z + pz, hx: 0.5, hz: 0.5 });
+      const mine = own.get(p.id), plane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshStandardMaterial({ color: mine ? 0xffffff : 0x14101e, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: .8 }));
+      plane.position.set(X + x, 1.4, Z + pz); plane.visible = false; g.add(plane);
+      const ped = { x: X + x, z: Z + pz, p, mine, plane, tex: false, model: null };
+      peds.push(ped);
+      spots.push({ id: 'ped' + p.id, label: mine ? `🔍 ${p.name}` : '❓ Not found yet', x: X + x, z: Z + pz + 0.95, r: 0.75, run: () => mine ? openSheet({ pet: mine.uid }) : toast(`❓ A ${KIND_NAME[sec.k].replace(/s$/, '').toLowerCase()} you haven't found yet. Keep hatching!`) });
+      if (mine && Math.random() < 0.08) stations.push({ x: X + x, z: Z + pz + 1.0, face: Math.PI, anim: 'look', emos: ['😍', '🖼️', '✨', '🤩'], dur: [3, 6] });
+    });
+    z -= Math.ceil(sec.list.length / L2.C) * L2.rg;
+  }
+  pedMesh.instanceMatrix.needsUpdate = true; if (pedMesh.instanceColor) pedMesh.instanceColor.needsUpdate = true; g.add(pedMesh);
+  // the entrance desk: milestones
+  const desk = new THREE.Group(); desk.add(box(2.6, 0.95, 0.8, M(0x6b4226), 0, 0.47, 0), box(2.7, 0.08, 0.9, M(0x8a5a2b), 0, 0.98, 0)); desk.position.set(X + w / 2 - 3, 0, Z + d / 2 - 2.6); g.add(desk); boxes.push({ x: X + w / 2 - 3, z: Z + d / 2 - 2.6, hx: 1.3, hz: 0.4 });
+  spots.push({ id: 'miles', label: `🖼️ Collection milestones (${own.size}/${total})`, x: X + w / 2 - 3, z: Z + d / 2 - 1.7, r: 1.4, run: () => openSheet({ museum: true }) });
+  stations.push({ x: X + w / 2 - 3, z: Z + d / 2 - 3.3, face: 0, anim: 'work', emos: ['🖼️', '📋', '👋'], dur: [4, 8] });
+  for (let i = 0; i < 4; i++) { const lp = new THREE.PointLight(0xfff2d8, 14, 22, 1.4); at(lp, 0, 3.0, d / 2 - 6 - i * (d - 8) / 3); }
+  todo('museum');
+  // load the art as you walk past (and show the 3D model up close)
+  let acc = 0;
+  room.anims.push((t, dt) => {
+    acc += dt || 0.016; if (acc < 0.25 || !avatar) return; acc = 0;
+    const o = avatar.obj.position; let loads = 0;
+    const byD = peds.map(pd => [Math.abs(pd.z - o.z) + Math.abs(pd.x - o.x) * 0.5, pd]).sort((a, b) => a[0] - b[0]);
+    for (const [dd, pd] of byD) {
+      if (dd > 22) break;
+      if (!pd.tex && loads < 10) { loads++; pd.tex = true; texLoader.load(thumb(pd.p.id), tx => { tx.colorSpace = THREE.SRGBColorSpace; pd.plane.material.map = tx; pd.plane.material.needsUpdate = true; pd.plane.visible = !pd.model; }); }
+    }
+    for (const [dd, pd] of byD) {
+      const want = pd.mine && MODELS.has(pd.p.id) && dd < 4.5;
+      if (want && !pd.model) { pd.model = 'loading'; loadModel(pd.p.id).then(src => { if (!src || pd.model !== 'loading') return; const m = fitModel(src, 1.2, 1.3); applyFinish(m, pd.p.id, pd.mine.pet.finish); m.position.set(pd.x, 0.8, pd.z); g.add(m); pd.model = m; pd.plane.visible = false; }); }
+      else if (!want && pd.model && dd > 7) { if (pd.model !== 'loading') pd.model.removeFromParent(); pd.model = null; pd.plane.visible = !!pd.plane.material.map; }
+    }
+    for (const pd of peds) if (pd.model && pd.model !== 'loading') pd.model.rotation.y = t * 0.6;
+  });
+  roomVisitors(room, 5);
 }
 
 boot();

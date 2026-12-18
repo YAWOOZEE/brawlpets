@@ -1,7 +1,7 @@
 // Brawl Pets front end. No 3D engine: pets are AI-art PNGs on CSS pedestals with tilt, bob and variant effects.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-import * as VS from './valley/sim.js?v=2';   // Pet Valley rules: its Coin Bank replaces the equip slots
+import * as VS from './valley/sim.js?v=3';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('bp_' + k)); return v ?? d; } catch { return d; } },
@@ -1062,7 +1062,9 @@ const rateOf = tag => valleyFounded(tag) ? 0 : equippedNow(tag).reduce((n, u) =>
 const VCACHE = new Map();
 const valleyEvents = tag => VALLEY[syncKey(tag)] || {};
 function valleyCtx(tag) {
-  return { key: syncKey(tag), rate: petRate, petAt: (u, t) => { if (ownerAt(u, new Date(t).toISOString()) !== tag) return null; const x = eggByUid(u); return x ? x.egg.pet : null; } };
+  return { key: syncKey(tag), rate: petRate, petAt: (u, t) => { if (ownerAt(u, new Date(t).toISOString()) !== tag) return null; const x = eggByUid(u); return x ? x.egg.pet : null; },
+    // how many different pets (by roster id) you owned at time t (the Collection Museum's milestones)
+    species: t => { ownership(); const iso = new Date(t).toISOString(), ids = new Set(); for (const u of Object.keys(HIST)) if (ownerAt(u, iso) === tag) { const x = eggByUid(u); if (x) ids.add(x.egg.pet.id); } return ids.size; } };
 }
 function valleyFounded(tag) {   // ms the town was founded (equips stop earning then), or null
   if (!CFG.valley) return null;

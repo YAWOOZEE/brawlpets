@@ -37,7 +37,12 @@ button.res { color: var(--text); font: inherit; cursor: pointer; } .res.todo.don
 .joy { position: absolute; left: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; background: rgba(18, 15, 36, .35);
   border: 2px solid rgba(255, 255, 255, .25); touch-action: none; }
 .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .8); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
-.buildbar { position: absolute; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 0 10px; overflow-x: auto; flex-wrap: nowrap; align-items: stretch; }
+.buildbar { position: absolute; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; padding: 0 10px; }
+.bbtabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bbtabs .bt { background: rgba(28, 24, 56, .92); border: 2px solid var(--line); border-radius: 999px; padding: 5px 12px; font: 800 13px Nunito, system-ui; color: inherit; }
+.bbtabs .bt.on { border-color: var(--gold); color: var(--gold); }
+.bbtabs .charm { margin-left: auto; background: rgba(28, 24, 56, .85); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; }
+.bbrow { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; align-items: stretch; padding-bottom: 2px; }
 .buildbar { pointer-events: none; } .buildbar > * { pointer-events: auto; }
 .buildbar .note { display: none; }
 .bb { flex: 0 0 auto; min-width: 118px; background: rgba(28, 24, 56, .92); border: 2px solid var(--line); border-radius: 14px; padding: 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
@@ -140,3 +145,22 @@ img.f-Glitch { filter: drop-shadow(2px 0 0 #ff3b6b) drop-shadow(-2px 0 0 #3bf0ff
   .mode { padding: 9px 11px; font-size: 15px; }
   .near { bottom: calc(160px + env(safe-area-inset-bottom)); }
 }
+
+/* city */
+.res.charmc { cursor: pointer; }
+.bb .lock { font-size: 10px; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.cards button { background: rgba(255,255,255,.06); border: 2px solid var(--line); border-radius: 14px; padding: 8px; color: inherit; font: 800 13px Nunito, system-ui; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cards button i { font-style: normal; font-size: 26px; }
+.cards button small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.miles { display: flex; flex-direction: column; gap: 6px; }
+.mile { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 10px; }
+.mile b { flex: 1; } .mile.on { opacity: .6; }
+.kbar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin: 6px 0 10px; } .kbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd75e, #ff9a5a); }
+.wings { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.wings div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 8px; font-size: 12px; } .wings b { display: block; font-size: 14px; }
+.game { position: fixed; inset: 0; z-index: 60; background: rgba(10, 6, 24, .82); display: flex; align-items: center; justify-content: center; }
+.game .gbox { background: #1a1238; border: 3px solid #ff3bd1; border-radius: 18px; padding: 12px; box-shadow: 0 0 30px rgba(255, 59, 209, .4); text-align: center; width: min(384px, calc(100vw - 24px)); box-sizing: border-box; }
+.game canvas { display: block; margin: 0 auto; width: min(320px, calc(100vw - 48px), 52vh); aspect-ratio: 3 / 4; background: #0c0820; border-radius: 12px; touch-action: none; }
+.game .gtop { display: flex; justify-content: space-between; font: 900 15px Nunito, system-ui; margin-bottom: 8px; gap: 10px; }
+.game h3 { font-family: "Lilita One"; font-weight: 400; color: #ff3bd1; margin: 4px 0 8px; font-size: 24px; }

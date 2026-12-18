@@ -10,6 +10,8 @@
 //   { a: 'job', t, u, to }         put pet u in building `to` ('roam' = lives in town with no job, '' = back home)
 //   { a: 'collect', t, id }        empty a building's storage ('all' = every one, 'gift' = the gift box)
 //   { a: 'avatar', t, u }          the pet you walk around as
+//   { a: 'reward', t, k, ... }     a reward for playing (fish, goal, game, day, museum milestone r)
+//   { a: 'remove', t, id }         take a decoration away (nothing back)
 // Every phone replays the same events in the same order, so both of us always see the same town, the same
 // storage and the same coins. Events that break a rule (not enough materials, no free slot...) are skipped.
 //
@@ -32,14 +34,17 @@ export function makeRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export const JOB_TYPES = ['bank', 'workshop'];   // buildings with job slots
-export const isJob = type => JOB_TYPES.includes(type);
+// what each job building makes (every other building is for homes, fun or decoration)
+const RES = { bank: 'coins', workshop: 'mats', candy: 'mats', farm: 'mats', toys: 'mats', gym: 'mats', temple: 'mats', festival: 'mats', quarry: 'mats' };
+export const JOB_TYPES = Object.keys(RES);   // buildings with job slots
+export const isJob = type => !!RES[type];
 const at = (arr, lvl) => arr ? arr[Math.max(0, Math.min(arr.length, lvl) - 1)] : 0;
 
 // ---------- the starting town ----------
 // Plots are cells of a WxW world (V.world); the usable area is the middle grid[hall level] x grid[...] square.
+// The town grows around plot V.center (8: where the first towns were laid out), so plots can go below 0 later on.
 export function area(V, hallLvl) {
-  const n = at(V.buildings.hall.grid, hallLvl), o = (V.world - n) >> 1;
+  const n = at(V.buildings.hall.grid, hallLvl), o = (V.center ?? (V.world >> 1)) - (n >> 1);
   return [o, o, o + n, o + n];
 }
 const START = [
@@ -63,6 +68,7 @@ export const placed = town => Object.keys(town.jobs).length;
 export const builders = (V, town) => at(V.buildings.hall.builders, hallLvl(town));
 export const busy = town => list(town).filter(b => b.up).length;
 export const maxCount = (V, town, type) => at(V.buildings[type].count, hallLvl(town)) || 0;
+export const unlockLvl = (V, type) => { const c = V.buildings[type].count || [1]; for (let l = 1; l <= V.buildings.hall.max; l++) if (at(c, l) > 0) return l; return null; };
 export const maxLvl = (V, b, town) => b.type === 'hall' ? V.buildings.hall.max : Math.min(V.buildings[b.type].max, hallLvl(town));
 export const costOf = (V, type, lvl) => { const c = V.buildings[type].cost[lvl]; return c ? { mats: c[0], coins: c[1], min: c[2] } : null; };
 // the cost saved in a build/up event (what it cost when it was done), else today's config
@@ -71,20 +77,30 @@ const evCost = (V, ev, type, lvl) => Number.isFinite(ev.m) && Number.isFinite(ev
 export function costEvent(V, ev, type, lvl) { const c = costOf(V, type, lvl); return { ...ev, m: c.mats, c: c.coins, d: c.min }; }
 export const footprint = (V, type) => V.buildings[type].size;
 
+// City Charm: fun buildings (charm x level) and decorations (their charm, up to charm.decoMax in all) make every
+// Brick building a little faster: per x charm, up to charm.max.
+export function charm(V, town) {
+  let fun = 0, deco = 0;
+  for (const b of list(town)) { const d = V.buildings[b.type]; if (!d?.charm || b.lvl < 1) continue; if (d.deco) deco += d.charm; else fun += d.charm * b.lvl; }
+  return fun + Math.min(deco, V.charm?.decoMax ?? Infinity);
+}
+export const charmBonus = (V, town) => V.charm ? Math.min(V.charm.max, charm(V, town) * V.charm.per) : 0;
+
 // What one pet makes in a building, per day: coins in the Coin Bank (its Brawl Pets coin rate x the bank's rate, 0.5),
 // materials in the Workshop (that rate x the Workshop's level rate x matRate, +kindBonus if its kind matches).
 export function power(V, ctx, b, pet) {
   if (!pet || b.lvl < 1) return 0;
   const r = ctx.rate(pet), def = V.buildings[b.type];
   if (b.type === 'bank') return r * (at(def.rate, b.lvl) || 1);
-  if (b.type === 'workshop') return r * V.matRate * at(def.rate, b.lvl) * (def.kind && pet.kind === def.kind ? 1 + V.kindBonus : 1);
+  if (RES[b.type] === 'mats') return r * V.matRate * at(def.rate, b.lvl) * (def.kind && pet.kind === def.kind ? 1 + (def.kindBonus ?? V.kindBonus) : 1);
   return 0;
 }
-export const resOf = b => b.type === 'bank' ? 'coins' : b.type === 'workshop' ? 'mats' : null;
+export const kindBonusOf = (V, type) => V.buildings[type].kindBonus ?? V.kindBonus;
+export const resOf = b => RES[b.type] || null;
 function perDay(V, ctx, town, b, t) {
   let n = 0;
   for (const u of jobsIn(town, b.id)) n += power(V, ctx, b, ctx.petAt(u, t));
-  return n;
+  return RES[b.type] === 'mats' ? n * (1 + charmBonus(V, town)) : n;
 }
 // Storage: fills at full speed for capHours, then (if the building has slowHours) at slowRate of the speed for
 // slowHours more, then stops. capOf = the most it can hold.
@@ -169,9 +185,9 @@ export function check(V, ctx, town, ev) {
   if (a === 'build') {
     const def = V.buildings[ev.b];
     if (!def || !def.cost[1]) return 'Unknown building';
-    if (ofType(town, ev.b).length >= maxCount(V, town, ev.b)) return `Town Hall ${hallLvl(town) + 1} lets you build more`;
+    if (ofType(town, ev.b).length >= maxCount(V, town, ev.b)) return maxCount(V, town, ev.b) ? `Town Hall ${hallLvl(town) + 1} lets you build more` : `Unlocks at Town Hall ${unlockLvl(V, ev.b)}`;
     if (!fits(V, town, ev.b, ev.x, ev.y)) return "It doesn't fit there";
-    if (busy(town) >= builders(V, town)) return 'Every builder is busy';
+    if (!def.deco && busy(town) >= builders(V, town)) return 'Every builder is busy';
     const c = evCost(V, ev, ev.b, 1);
     if (town.mats < c.mats) return `Needs ${c.mats} ${V.materials.name}`;
     return null;
@@ -201,9 +217,10 @@ export function check(V, ctx, town, ev) {
     if (jobsIn(town, t.id).length >= slots(V, t)) return 'Every slot is taken';
     return null;
   }
+  if (a === 'remove') return !b ? 'No such building' : V.buildings[b.type].deco ? null : 'Only decorations can be taken away';
   if (a === 'collect') return ev.id === 'all' || ev.id === 'gift' || (b && resOf(b)) ? null : 'Nothing to collect';
   if (a === 'avatar') return ctx.petAt(ev.u, town.now) ? null : "That pet isn't yours";
-  if (a === 'reward') return rewardWhyNot(V, town, ev);
+  if (a === 'reward') return rewardWhyNot(V, town, ev, ctx);
   return 'Unknown';
 }
 // ---------- rewards for playing in the valley (fishing, goals, finishing the day's to-dos) ----------
@@ -214,12 +231,20 @@ export function rewardOf(V, ev) {
   const R = V.rewards; if (!R) return null;
   if (ev.k === 'fish') return Number.isInteger(ev.r) && ev.r >= 0 && ev.r < R.fish.length ? { mats: R.fish[ev.r], coins: 0 } : null;
   if (ev.k === 'goal') return { mats: R.goal, coins: 0 };
+  if (ev.k === 'game') return R.game ? { mats: R.game, coins: 0 } : null;
+  if (ev.k === 'museum') { const M = V.museum; return M && Number.isInteger(ev.r) && ev.r >= 0 && ev.r < M.need.length ? { mats: M.mats[ev.r], coins: 0 } : null; }
   if (ev.k === 'day') return { mats: R.day[0], coins: R.day[1] };
   return null;
 }
 export function rewardsToday(town, k, t = town.now) { return town.rew[utcDay(t)]?.[k] || { n: 0, mats: 0 }; }
-function rewardWhyNot(V, town, ev) {
+function rewardWhyNot(V, town, ev, ctx) {
   const w = rewardOf(V, ev); if (!w) return 'Unknown reward';
+  if (ev.k === 'museum') {
+    if (!ofType(town, 'museum').some(b => b.lvl >= 1)) return 'Build the Collection Museum first';
+    if (town.museum.includes(ev.r)) return 'Already collected';
+    if (!ctx.species || ctx.species(town.now) < V.museum.need[ev.r]) return `Own ${V.museum.need[ev.r]} different pets first`;
+    return null;
+  }
   if (ev.k === 'day') {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(ev.day || ''); if (!m) return 'Unknown day';
     const at = Date.UTC(+m[1], +m[2] - 1, +m[3]); if (Math.abs(at - town.now) > 2 * DAY) return 'Unknown day';
@@ -249,7 +274,8 @@ function apply(V, ctx, town, ev, t) {
   } else if (a === 'build') {
     const c = evCost(V, ev, ev.b, 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
-    town.b[ev.eid] = { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t };
+    town.b[ev.eid] = c.min > 0 ? { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t }
+      : { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, lvl: 1, up: null, st: 0, at: t };   // decorations go up at once
   } else if (a === 'up') {
     const b = town.b[ev.id], c = evCost(V, ev, b.type, b.lvl + 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
@@ -261,10 +287,12 @@ function apply(V, ctx, town, ev, t) {
     if (ev.id === 'all') for (const b of list(town)) { if (resOf(b)) collectB(town, b); }
     else if (ev.id !== 'gift') collectB(town, town.b[ev.id]);
   } else if (a === 'avatar') town.avatar = ev.u;
+  else if (a === 'remove') delete town.b[ev.id];
   else if (a === 'reward') {
     const w = rewardOf(V, ev), d = utcDay(t);
     town.mats += w.mats; town.coinsIn += w.coins; town.rewards.mats += w.mats; town.rewards.coins += w.coins;
     if (ev.k === 'day') { town.days.push(ev.day); if (town.days.length > 5) town.days.shift(); }
+    else if (ev.k === 'museum') town.museum.push(ev.r);
     else { const r = (town.rew[d] ||= {}), g = (r[ev.k] ||= { n: 0, mats: 0 }); g.n++; g.mats += w.mats; for (const k of Object.keys(town.rew)) if (+k < d - 2) delete town.rew[k]; }
     if (ev.k === 'fish' && ev.f) { const f = (town.fish[ev.f] ||= { n: 0, best: 0 }); f.n++; f.best = Math.max(f.best, +ev.cm || 0); }
   }
@@ -280,7 +308,7 @@ export function sortEvents(events) {
 }
 export function newTown(key) {
   return { key, founded: 0, now: 0, b: {}, jobs: {}, mats: 0, coinsIn: 0, coinsOut: 0, giftDay: 0, avatar: null,
-    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0, rew: {}, days: [], fish: {}, rewards: { mats: 0, coins: 0 } };
+    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0, rew: {}, days: [], fish: {}, rewards: { mats: 0, coins: 0 }, museum: [] };
 }
 export function replay(V, ctx, events, until = Date.now()) {
   const town = newTown(ctx.key);
@@ -346,6 +374,18 @@ export function bestPlan(V, ctx, town, pets) {
     }
   };
   for (const b of ofType(town, 'bank')) take(b.id, slots(V, b), x => power(V, ctx, b, x.pet));
-  for (const b of ofType(town, 'workshop').sort((a, b) => b.lvl - a.lvl || (a.id < b.id ? -1 : 1))) take(b.id, slots(V, b), x => power(V, ctx, b, x.pet));
+  // Brick buildings: again and again, the best pet for the best free slot anywhere (so kinds end up in their own
+  // building, where they work twice as hard)
+  const mats = list(town).filter(b => RES[b.type] === 'mats' && b.lvl >= 1).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const free = Object.fromEntries(mats.map(b => [b.id, slots(V, b)]));
+  while (Object.keys(plan).length < room && left.length) {
+    let best = null;
+    for (const b of mats) {
+      if (free[b.id] <= 0) continue;
+      for (let i = 0; i < left.length; i++) { const p = power(V, ctx, b, left[i].pet); if (!best || p > best.p) best = { p, b, i }; }
+    }
+    if (!best || best.p <= 0) break;
+    plan[left[best.i].uid] = best.b.id; free[best.b.id]--; left.splice(best.i, 1);
+  }
   return plan;
 }

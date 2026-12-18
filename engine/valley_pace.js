@@ -3,7 +3,7 @@
 // and how coin income compares with today's 3 equips.
 //
 // It runs in a browser (there's no Node here): copy it next to the game and open the harness page.
-//   mkdir -p docs/_tmp && cp engine/valley_pace.js docs/_tmp/ && cp engine/views/valley_pace.html docs/_tmp/
+//   mkdir -p docs/_tmp && cp engine/valley_pace.js docs/_tmp/ && cp engine/valley_pace.html docs/_tmp/
 //   then open http://127.0.0.1:<port>/_tmp/valley_pace.html?sync=http://127.0.0.1:<fake db port>
 // (docs/_tmp is never committed.)
 //
@@ -52,9 +52,10 @@ export function run(S, V, coinCfg, pets, { profile = 'once', days = 120, startHo
         const opts = [];
         const hall = tw.b.hall;
         if (!hall.up) opts.push({ ev: { a: 'up', id: 'hall' }, type: 'hall', lvl: hall.lvl + 1, pri: 0 });
-        for (const type of ['workshop', 'house']) {
+        const BUILD = Object.keys(V.buildings).filter(k => k !== 'hall' && k !== 'bank' && !V.buildings[k].deco);
+        for (const type of BUILD) {
           if (type === 'house' && S.beds(V, tw) >= pets.length) continue;
-          if (S.ofType(tw, type).length < S.maxCount(V, tw, type)) { const p = spot(tw, type); if (p) opts.push({ ev: { a: 'build', b: type, x: p[0], y: p[1] }, type, lvl: 1, pri: 1 }); }
+          if (S.ofType(tw, type).length < S.maxCount(V, tw, type)) { const p = spot(tw, type); if (p) opts.push({ ev: { a: 'build', b: type, x: p[0], y: p[1] }, type, lvl: 1, pri: V.buildings[type].group === 'fun' ? 2 : 1 }); }
         }
         for (const b of S.list(tw)) if (b.type !== 'hall' && !b.up && b.lvl >= 1 && !(b.type === 'house' && S.beds(V, tw) >= pets.length)) opts.push({ ev: { a: 'up', id: b.id }, type: b.type, lvl: b.lvl + 1, pri: 2 });
         const ok = opts.filter(o => S.costOf(V, o.type, o.lvl) && !S.check(V, ctx, tw, S.costEvent(V, o.ev, o.type, o.lvl)))
@@ -74,11 +75,11 @@ export function run(S, V, coinCfg, pets, { profile = 'once', days = 120, startHo
     const coinRate = S.ofType(tw, 'bank').reduce((s, b) => s + S.storage(V, ctx, tw, b).rate, 0);
     out.daily.push({ day: d + 1, hall: hl, buildings: S.list(tw).filter(b => b.lvl >= 1).length, slots: S.list(tw).reduce((s, b) => s + S.slots(V, b), 0),
       workers: Object.keys(tw.jobs).length, coinRate, got: tw.coinsIn, ratio: coinRate / equipRate, matsPerDay: matsPerDay(tw), mats: tw.mats, coinsIn: tw.coinsIn, coinsOut: tw.coinsOut,
-      levels: S.list(tw).map(b => ({ hall: 'T', bank: 'B', workshop: 'W', house: 'h' })[b.type] + b.lvl).sort().join(' ') });
+      charm: S.charm ? S.charm(V, tw) : 0, levels: S.list(tw).map(b => (({ hall: 'T', bank: 'B', workshop: 'W', house: 'h' })[b.type] || b.type.slice(0, 3)) + b.lvl).sort().join(' ') });
   }
   // what was really collected per day (the last 7 days), as a share of today's equips
   out.daily.forEach((x, i) => { const j = Math.max(0, i - 7), y = out.daily[j]; x.gotRate = i >= 7 ? (x.got - y.got) / 7 : x.got / (i + 1); x.gotRatio = x.gotRate / equipRate; });
-  function matsPerDay(tw) { return S.ofType(tw, 'workshop').reduce((s, b) => s + S.storage(V, ctx, tw, b).rate, 0); }
+  function matsPerDay(tw) { return S.list(tw).filter(b => S.resOf ? S.resOf(b) === 'mats' : b.type === 'workshop').reduce((s, b) => s + S.storage(V, ctx, tw, b).rate, 0); }
   // at max: a full Coin Bank (best pets)
   const topN = pets.map(x => rate(x.pet)).sort((a, b) => b - a);
   const bk = V.buildings.bank, maxSlots = bk.slots[bk.slots.length - 1];
