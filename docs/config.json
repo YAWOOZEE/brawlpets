@@ -173,7 +173,7 @@
       "plush": 2000,
       "olympian": 2000,
       "kaiju": 3000,
-      "sin": 6000
+      "sin": 5000
     },
     "specialVariantTier": 3,
     "_grantsHelp": "Coins given by hand, per player tag: { coins, t (when it counts from), why }. Added to the balance everywhere.",
