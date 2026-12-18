@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-319 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 10 limited-time event pets) + 5 eggs.
+326 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -98,6 +98,12 @@ Candy egg (egg shop): glossy bubblegum-pink shell with a swirling candy-cane str
 
 ```
 Olympian egg (egg shop): glossy white marble shell with a swirling stripe of polished gold Greek key pattern and soft gold-flecked spots. A golden laurel wreath crowning the top like a topper, a tiny white Greek temple column on one side wrapped in a flowering green vine with small leaves and a little sunflower, and a small golden lightning bolt charm hanging on the front. A heavenly warm gold-and-violet glow.
+```
+
+### `sin.png`
+
+```
+Sin egg (egg shop): glossy obsidian-black shell with a swirling stripe of molten crimson and deep violet, and seven small glowing gem spots in the sins' colors (purple, gold, pink, green, orange, red, blue). A pair of small curved demon horns on top, little bat wings on the sides, a thin golden halo tilted and cracked above it, and wisps of dark smoke curling around the base. An ominous crimson-and-violet glow; the rarest, most forbidden egg.
 ```
 
 ### `christmas.png`
@@ -563,3 +569,17 @@ Art made by hand (Greek god x Plants vs. Zombies 2 style plant).
 | `threepeater-cerberus.png` | Threepeater | Cerberus |
 | `torchwood-hephaestus.png` | Torchwood | Hephaestus |
 | `tumbleweed-hermes.png` | Tumbleweed | Hermes |
+
+## Seven Deadly Sins (7)
+
+Art made by hand. The rarest pets.
+
+| File | Sin | Animal |
+|---|---|---|
+| `pride.png` | Pride | Lion |
+| `greed.png` | Greed | Dragon |
+| `lust.png` | Lust | Fox |
+| `envy.png` | Envy | Serpent |
+| `gluttony.png` | Gluttony | Boar |
+| `wrath.png` | Wrath | Bull |
+| `sloth.png` | Sloth | Sloth |

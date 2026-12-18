@@ -88,6 +88,8 @@
     "fruitChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
     "plushChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
     "olympianChanceByTier": [0.03, 0.045, 0.06, 0.075, 0.09],
+    "sinChanceByTier": [0.005, 0.0075, 0.01, 0.015, 0.02],
+    "_sinHelp": "Chance a pet is one of the Seven Deadly Sins, by egg tier (0.5% Common up to 2% Legendary). The rarest pets: there are only 7, so a given Sin is about 0.07% to 0.29% per egg. Rolled after artist, out of the brawler share, so every other kind's odds stay the same. All Sins are equally likely; only ones with art can drop.",
     "_olympianHelp": "Chance a pet is an Olympian (Greek god x Plants vs. Zombies 2 style plant), by egg tier: the same as candy, fruit and plush. Rolled after plush and before artist. All Olympians are equally likely; only ones with art can drop.",
     "_plushHelp": "Chance a pet is a horror plushie (horror character x plush toy), by egg tier: the same as candy and fruit hybrids. Rolled after fruit and before artist. All plushies are equally likely; only ones with art can drop.",
     "_fruitHelp": "Chance a pet is a fruit hybrid (video game character x fruit), by egg tier: the same as candy hybrids. Rolled after candy and before artist. All fruit hybrids are equally likely; only ones with art can drop.",
@@ -136,6 +138,7 @@
       "fruit": 35,
       "plush": 35,
       "olympian": 35,
+      "sin": 120,
       "kaiju": 60,
       "ultra": 100
     },
@@ -156,7 +159,7 @@
       "Titanic": 6,
       "Mini": 10
     },
-    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/olympian/kaiju eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
+    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/olympian/kaiju/sin eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
     "shop": {
       "common": 200,
       "rare": 300,
@@ -169,7 +172,8 @@
       "fruit": 2000,
       "plush": 2000,
       "olympian": 2000,
-      "kaiju": 3000
+      "kaiju": 3000,
+      "sin": 6000
     },
     "specialVariantTier": 3,
     "_grantsHelp": "Coins given by hand, per player tag: { coins, t (when it counts from), why }. Added to the balance everywhere.",

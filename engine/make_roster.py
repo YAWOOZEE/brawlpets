@@ -421,6 +421,11 @@ EGG_PROMPTS = {
              "pattern and soft gold-flecked spots. A golden laurel wreath crowning the top like a topper, a tiny white "
              "Greek temple column on one side wrapped in a flowering green vine with small leaves and a little sunflower, "
              "and a small golden lightning bolt charm hanging on the front. A heavenly warm gold-and-violet glow.",
+ "sin": "Sin egg (egg shop): glossy obsidian-black shell with a swirling stripe of molten crimson and deep violet, "
+        "and seven small glowing gem spots in the sins' colors (purple, gold, pink, green, orange, red, blue). A pair of "
+        "small curved demon horns on top, little bat wings on the sides, a thin golden halo tilted and cracked above it, "
+        "and wisps of dark smoke curling around the base. An ominous crimson-and-violet glow; the rarest, most forbidden "
+        "egg.",
  "christmas": "Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold "
               "star on top, a sprig of holly with red berries on one side and a dusting of snow on the top "
               "(limited-time Christmas egg; already made).",
@@ -567,6 +572,14 @@ OLYMPIAN = [
 for _file, plant, god in OLYMPIAN:
     pets.append({"id": slug(f"{plant} {god}"), "kind": "olympian", "base": god, "baseName": god, "animal": plant,
                  "name": f"{plant} {god}", "prompt": ""})
+# The Seven Deadly Sins: the rarest pets (shop Sin egg, or a tiny chance in tier eggs). Art made by hand; the file
+# names are the ids. (id, sin, animal)
+SINS = [
+ ('pride', 'Pride', 'Lion'), ('greed', 'Greed', 'Dragon'), ('lust', 'Lust', 'Fox'), ('envy', 'Envy', 'Serpent'),
+ ('gluttony', 'Gluttony', 'Boar'), ('wrath', 'Wrath', 'Bull'), ('sloth', 'Sloth', 'Sloth'),
+]
+for pid, sin, animal in SINS:
+    pets.append({"id": pid, "kind": "sin", "base": sin, "baseName": sin, "animal": animal, "name": sin, "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -577,8 +590,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
 ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets); npl = sum(p["kind"] == "plush" for p in pets); nol = sum(p["kind"] == "olympian" for p in pets)
+nsn = sum(p["kind"] == "sin" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {nsn} Deadly Sins, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -632,6 +646,8 @@ md += ["", f"## Horror plushies ({npl})\n", "Art made by hand (horror character 
 md += [f"| `{p['id']}.png` | {p['baseName']} |" for p in pets if p["kind"] == "plush"]
 md += ["", f"## Olympians ({nol})\n", "Art made by hand (Greek god x Plants vs. Zombies 2 style plant).\n", "| File | Plant | God |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['animal']} | {p['baseName']} |" for p in pets if p["kind"] == "olympian"]
+md += ["", f"## Seven Deadly Sins ({nsn})\n", "Art made by hand. The rarest pets.\n", "| File | Sin | Animal |", "|---|---|---|"]
+md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "sin"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {nsn} sin, {ne} event")

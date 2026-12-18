@@ -2689,6 +2689,62 @@
    "baseName": "Hermes",
    "animal": "Tumbleweed",
    "name": "Tumbleweed Hermes"
+  },
+  {
+   "id": "pride",
+   "kind": "sin",
+   "base": "Pride",
+   "baseName": "Pride",
+   "animal": "Lion",
+   "name": "Pride"
+  },
+  {
+   "id": "greed",
+   "kind": "sin",
+   "base": "Greed",
+   "baseName": "Greed",
+   "animal": "Dragon",
+   "name": "Greed"
+  },
+  {
+   "id": "lust",
+   "kind": "sin",
+   "base": "Lust",
+   "baseName": "Lust",
+   "animal": "Fox",
+   "name": "Lust"
+  },
+  {
+   "id": "envy",
+   "kind": "sin",
+   "base": "Envy",
+   "baseName": "Envy",
+   "animal": "Serpent",
+   "name": "Envy"
+  },
+  {
+   "id": "gluttony",
+   "kind": "sin",
+   "base": "Gluttony",
+   "baseName": "Gluttony",
+   "animal": "Boar",
+   "name": "Gluttony"
+  },
+  {
+   "id": "wrath",
+   "kind": "sin",
+   "base": "Wrath",
+   "baseName": "Wrath",
+   "animal": "Bull",
+   "name": "Wrath"
+  },
+  {
+   "id": "sloth",
+   "kind": "sin",
+   "base": "Sloth",
+   "baseName": "Sloth",
+   "animal": "Sloth",
+   "name": "Sloth"
   }
  ]
 }
