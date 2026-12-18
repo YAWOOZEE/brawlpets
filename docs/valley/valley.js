@@ -313,7 +313,7 @@ function menuHTML() {
       <li>🛏️ Pet Houses set how many pets can have a job or roam. The rest of your collection still visits the city for fun (they don't earn).</li>
       <li>🍬 Kind buildings (Candy Shop, Fruit Farm, Toy Factory, Gym, Temple, Festival Hall, Quarry) make ${esc(MAT().name)}; their own kind works twice as hard there.</li>
       <li>🎡 Fun buildings and 🌳 decorations add ⭐ City Charm: up to +${Math.round((V.charm?.max || 0) * 100)}% ${esc(MAT().name)} everywhere. Coins only ever come from the Coin Bank.</li>
-      <li>🪙 Paw Coins are only spent on the Coin Bank and the Town Hall. Everything else is built with ${esc(MAT().name)} only.</li>
+      <li>🪙 Paw Coins are only spent on Coin Bank upgrades (more pets earning coins). Everything else is built with ${esc(MAT().name)} only.</li>
       <li>🗺️ Outside the fence: the Plaza (south), the Pond (east), the Park (west) and Campfire Hill (north). The 🗺️ button fast-travels anywhere.</li>
       <li>🚪 Walk up to a building's door to go inside. Ride the Carousel and Ferris Wheel, swim, catch a show, play in the Arcade.</li>
       <li>Hold Shift to run.</li>
@@ -2029,7 +2029,7 @@ function buildRoom(b) {
     boxes.push({ x: X + w / 2 - 1.8, z: Z + 1.4, hx: 0.7, hz: 0.5 });
     for (const s of [-1, 1]) { at(box(0.5, 0.45, 0.5, M(0xd9534f)), w / 2 - 1.8 + s * 1.05, 0.22, 1.4); stations.push({ x: X + w / 2 - 1.8 + s * 1.05, z: Z + 1.4, y: 0.32, face: -s * Math.PI / 2, anim: 'sit', emos: ['🍵', '🍪', '😋', '💬'], dur: [5, 10], at: [X + w / 2 - 1.8 + s * 1.05, Z + 1.4] }); }
     const shelf = furn(0.5, 2.2, 1.6, 0x7a5230, w / 2 - 0.35, -1.0); for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) at(box(0.3, 0.38, 0.2, M(bedCols[(r * 5 + i) % 8])), w / 2 - 0.42, 0.25 + r * 0.5 + 0.2, -1.6 + i * 0.27);
-    spots.push({ id: 'read', label: '📖 Read a book', x: X + w / 2 - 1.1, z: Z - 1.0, r: 1.3, run: () => toast('📖 ' + pickOne(['Workshops make more Bricks with ★ artist pets in them.', 'Collect the Coin Bank twice a day and you never lose a coin.', 'Paw Coins only go into the Coin Bank and Town Hall. Everything else is built with Bricks.', 'Rare fish bite after dark.', 'Upgrading the Town Hall grows the town and adds builders.', 'Pet Houses decide how many pets can live in town.']), 4500) });
+    spots.push({ id: 'read', label: '📖 Read a book', x: X + w / 2 - 1.1, z: Z - 1.0, r: 1.3, run: () => toast('📖 ' + pickOne(['Workshops make more Bricks with ★ artist pets in them.', 'Collect the Coin Bank twice a day and you never lose a coin.', 'Paw Coins only go into the Coin Bank. Everything else is built with Bricks.', 'Rare fish bite after dark.', 'Upgrading the Town Hall grows the town and adds builders.', 'Pet Houses decide how many pets can live in town.']), 4500) });
     furn(1.6, 0.5, 0.5, 0x444455, -w / 2 + 0.4, 2.2); const tv = at(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0x88aaff, emissiveIntensity: 0.5 })), -w / 2 + 0.36, 1.05, 2.2); tv.rotation.y = Math.PI / 2; room.anims.push(t => { tv.material.emissiveIntensity = 0.4 + Math.abs(Math.sin(t * 3.1)) * 0.3 + Math.sin(t * 17) * 0.1; tv.material.emissive.setHSL((t * 0.05) % 1, 0.5, 0.6); });
     spots.push({ id: 'tv', label: '📺 Watch the news', x: X - w / 2 + 1.6, z: Z + 2.2, r: 1.4, run: () => openSheet({ news: true }) });
     stations.push({ x: X - w / 2 + 2.4, z: Z + 2.2, face: -Math.PI / 2, anim: 'look', emos: ['📺', '😂', '😮', '🍿'], dur: [6, 12] });
