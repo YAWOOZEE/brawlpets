@@ -216,3 +216,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Solo pest health 0.8x -> 0.37 x duo (0.777x base; was ~0.38x of duo's 2.1x).
 - Solo pest health set to 0.75x base instead (SOLO_HP 0.75).
 - Odds: kaiju 3/4.5/6/8/10% -> 2/3/4/5/6% (rarer than candy/fruit/plush/olympian at 3..9%); sins 0.5..2% -> 1/1.5/2/2.5/3%.
+- Odds steepened toward rare classes (Common..Legendary): sin 1/2/3.5/5/7%, kaiju 2/3.5/6/9/12%, candy/fruit/plush/olympian 3/5/8/11/14% each, artist 10/14/16/16/15%, brawler 75/60.5/42.5/26/10%. Christmas 6/8/9/9/9% (was up to 15%) so it fits in the brawler share.
