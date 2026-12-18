@@ -223,3 +223,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Odds steepened toward rare classes (Common..Legendary): sin 1/2/3.5/5/7%, kaiju 2/3.5/6/9/12%, candy/fruit/plush/olympian 3/5/8/11/14% each, artist 10/14/16/16/15%, brawler 75/60.5/42.5/26/10%. Christmas 6/8/9/9/9% (was up to 15%) so it fits in the brawler share.
 - Bosses after wave 20: health x1.5 -> x1.25 (BOSS_LATE).
 - 2026-12-18: Summoner (plush) walker health/damage 36 -> 72 (2x buff).
+- 2026-12-18: Summoner (plush) base cost 400 -> 600.
