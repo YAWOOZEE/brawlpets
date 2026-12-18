@@ -103,10 +103,11 @@ function perDay(V, ctx, town, b, t) {
   return RES[b.type] === 'mats' ? n * (1 + charmBonus(V, town)) : n;
 }
 // Storage: fills at full speed for capHours, then (if the building has slowHours) at slowRate of the speed for
-// slowHours more, then stops. capOf = the most it can hold.
-const fastCap = (V, b, rate) => rate * (at(V.buildings[b.type].capHours, b.lvl) || 24) / 24;
+// slowHours more, then stops. capOf = the most it can hold. With V.noCap storage never stops: it holds whatever piles up.
+export const capped = V => !V.noCap;
+const fastCap = (V, b, rate) => capped(V) ? rate * (at(V.buildings[b.type].capHours, b.lvl) || 24) / 24 : Infinity;
 const slowPart = (V, b) => { const d = V.buildings[b.type]; return { h: at(d.slowHours, b.lvl) || 0, k: d.slowRate || 0 }; };
-export const capOf = (V, b, rate) => { const s = slowPart(V, b); return fastCap(V, b, rate) + rate * s.k * s.h / 24; };
+export const capOf = (V, b, rate) => { if (!capped(V)) return Infinity; const s = slowPart(V, b); return fastCap(V, b, rate) + rate * s.k * s.h / 24; };
 // how much storage grows in dt ms from st at this rate
 function fill(V, b, rate, st, dt) {
   if (rate <= 0) return 0;
@@ -120,7 +121,7 @@ function fill(V, b, rate, st, dt) {
 export function storage(V, ctx, town, b) {
   const rate = perDay(V, ctx, town, b, town.now), cap = capOf(V, b, rate);
   const c1 = fastCap(V, b, rate), k = slowPart(V, b).k;
-  const fullAt = rate <= 0 || b.st >= cap ? null : town.now + (b.st < c1 ? (c1 - b.st) / rate * DAY + (cap - c1) / (rate * k || 1) * DAY : (cap - b.st) / (rate * k) * DAY);
+  const fullAt = rate <= 0 || b.st >= cap || !Number.isFinite(cap) ? null : town.now + (b.st < c1 ? (c1 - b.st) / rate * DAY + (cap - c1) / (rate * k || 1) * DAY : (cap - b.st) / (rate * k) * DAY);
   return { rate, cap, st: b.st, slow: rate > 0 && b.st >= c1 - 1e-9 && b.st < cap - 1e-9, full: rate > 0 && b.st >= cap - 1e-9, fullAt };
 }
 

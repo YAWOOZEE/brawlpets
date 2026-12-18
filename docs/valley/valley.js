@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=3';
+import * as S from './sim.js?v=4';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -32,7 +32,7 @@ function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=56');
+    await import('../app.js?v=57');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -93,7 +93,7 @@ function foundFlow() {
     <ul class="pts">
       <li>🪙 <b>The Coin Bank replaces the 3 equip slots.</b> ${names.length ? `${names.join(', ')} move in right away.` : 'Your best pets move in.'}
         It has ${bank.slots[0]} slots, and each pet earns ${Math.round(bank.rate[0] * 100)}% of its old equipped rate.</li>
-      <li>⏰ The bank fills at full speed for ${bank.capHours[0]} hours${bank.slowHours ? `, then at ${Math.round(V.buildings.bank.slowRate * 100)}% speed for ${bank.slowHours[0]} more` : ''}, then stops. Collect it once or twice a day.</li>
+      <li>⏰ ${S.capped(V) ? `The bank fills at full speed for ${bank.capHours[0]} hours${bank.slowHours ? `, then at ${Math.round(V.buildings.bank.slowRate * 100)}% speed for ${bank.slowHours[0]} more` : ''}, then stops. Collect it once or twice a day.` : 'It never stops filling: everything that piles up while you’re away is waiting for you.'}</li>
       <li>${MAT().icon} <b>Workshops</b> make ${esc(MAT().name)}, used only for building and upgrading.</li>
       <li>✨ Kind, finish and size matter a lot: your best variants carry the valley.</li>
       <li>Coins you've already earned stay yours. Your equips stop earning the moment you found the valley.</li>
@@ -198,6 +198,8 @@ function renderSheet(soft = false) {
   const body = box.querySelector('.sbody'); if (body) body.scrollTop = sc;
 }
 const head = (title, sub = '') => `<div class="shead"><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-act="close" aria-label="Close">✕</button></div>`;
+// how much counts as a "full pile" for bars, bubbles and coin piles (the cap, or a day's worth with no cap)
+const pileOf = st => Number.isFinite(st.cap) ? st.cap || 1 : Math.max(1, st.rate);
 function costHTML(c) { return `${MAT().icon} ${fmt(c.mats)}${c.coins ? ` · 🪙 ${fmt(c.coins)}` : ''} · ⏱ ${dur(c.min * 6e4)}`; }
 function nextInfo(b, to) {
   const d = V.buildings[b.type], at = (a, l) => a ? a[Math.min(a.length, l) - 1] : null, out = [];
@@ -215,7 +217,7 @@ function nextInfo(b, to) {
     if (S.resOf(b) === 'mats' && to > 1) out.push(`speed ×${at(d.rate, to - 1)} → ×${at(d.rate, to)}`);
     if (d.charm && !d.deco) out.push(`⭐ charm ${d.charm * (to - 1)} → ${d.charm * to}`);
     if (FUN_UP[b.type]?.[to]) out.push(FUN_UP[b.type][to]);
-    if (d.capHours && to > 1 && at(d.capHours, to) !== at(d.capHours, to - 1)) out.push(`storage ${at(d.capHours, to - 1)}h → ${at(d.capHours, to)}h`);
+    if (S.capped(V) && d.capHours && to > 1 && at(d.capHours, to) !== at(d.capHours, to - 1)) out.push(`storage ${at(d.capHours, to - 1)}h → ${at(d.capHours, to)}h`);
   }
   return out.join(' · ');
 }
@@ -232,11 +234,11 @@ function buildingHTML(b) {
       <div class="btnrow"><button class="btn gold" data-act="collectall">Collect everything</button><button class="btn" data-act="auto">⚡ Best pets to work</button></div>`;
   }
   if (st) {
-    const icon = b.type === 'bank' ? '🪙' : MAT().icon, pct = st.cap > 0 ? Math.min(100, st.st / st.cap * 100) : 0;
+    const icon = b.type === 'bank' ? '🪙' : MAT().icon, pct = Math.min(100, st.st / pileOf(st) * 100) || 0, capd = Number.isFinite(st.cap);
     h += `<div class="store"><div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="storeline"><span>${icon} <b>${fmt(st.st)}</b> / ${fmt(st.cap)} · ${fmt(st.rate)}/day</span>
+      <div class="storeline"><span>${icon} <b>${fmt(st.st)}</b>${capd ? ` / ${fmt(st.cap)}` : ''} · ${fmt(st.rate)}/day</span>
       <button class="btn gold" data-act="collect" ${st.st < 1 ? 'disabled' : ''}>Collect</button></div>
-      <p class="note">${st.rate <= 0 ? 'Nobody works here yet: add pets below.' : st.full ? 'Full: it has stopped. Collect to start it again.' : st.slow ? `Slowed down (it's been a while). Full in ${dur(st.fullAt - now())}.` : `Full in ${dur(st.fullAt - now())}.`}</p></div>`;
+      <p class="note">${st.rate <= 0 ? 'Nobody works here yet: add pets below.' : !capd ? `No limit: it keeps piling up while you’re away${st.st >= 1 ? ` (${dur(st.st / st.rate * 864e5)} of work waiting)` : ''}.` : st.full ? 'Full: it has stopped. Collect to start it again.' : st.slow ? `Slowed down (it's been a while). Full in ${dur(st.fullAt - now())}.` : `Full in ${dur(st.fullAt - now())}.`}</p></div>`;
   }
   if (S.isJob(b.type) && b.lvl >= 1) {
     const ws = S.jobsIn(town, b.id), n = S.slots(V, b);
@@ -307,7 +309,7 @@ function menuHTML() {
     </div>
     <h3>How it works</h3>
     <ul class="pts">
-      <li>🪙 The Coin Bank replaced the 3 equip slots. Each pet there earns ${Math.round(bank.rate[0] * 100)}% of its equipped rate. Collect it in time: it fills for ${bank.capHours[0]}h at full speed${bank.slowHours ? `, ${bank.slowHours[0]}h more at ${Math.round(bank.slowRate * 100)}%` : ''}, then stops.</li>
+      <li>🪙 The Coin Bank replaced the 3 equip slots. Each pet there earns ${Math.round(bank.rate[0] * 100)}% of its equipped rate. ${S.capped(V) ? `Collect it in time: it fills for ${bank.capHours[0]}h at full speed${bank.slowHours ? `, ${bank.slowHours[0]}h more at ${Math.round(bank.slowRate * 100)}%` : ''}, then stops.` : 'There’s no limit: it keeps filling however long you’re away.'}</li>
       <li>${MAT().icon} Workshops make ${esc(MAT().name)} for building. ${KIND_ICON[V.buildings.workshop.kind] || ''} ${esc(V.buildings.workshop.kind)} pets get +${Math.round(V.kindBonus * 100)}% there.</li>
       <li>🏛️ The Town Hall's level unlocks more plots, buildings, builders and levels.</li>
       <li>🛏️ Pet Houses set how many pets can have a job or roam. The rest of your collection still visits the city for fun (they don't earn).</li>
@@ -623,7 +625,7 @@ function updateLabels() {
       o.label.position.set(x, b.type === 'hall' ? 7 : isDeco(b.type) ? 3 : b.type === 'wheel' ? 8.5 : V.buildings[b.type].size >= 3 ? 6 : 4.6, z); world.add(o.label);
     }
     o.label.visible = isDeco(b.type) ? mode === 'build' && !!placing : mode === 'build' || !!b.up || (avatar && Math.hypot(avatar.obj.position.x - x, avatar.obj.position.z - z) < n * CELL * 0.9 + 3);
-    const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = st && st.st >= 1 && (st.full || st.slow || st.st >= st.cap * 0.25);
+    const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = st && st.st >= 1 && (st.full || st.slow || st.st >= pileOf(st) * 0.25);
     const gifts = b.type === 'hall' && S.giftsWaiting(V, town).length;
     if ((show || gifts) && !o.bubble) { o.bubble = bubbleSprite(gifts ? '🎁' : b.type === 'bank' ? '🪙' : MAT().icon); o.bubble.userData.collect = gifts ? 'gift' : b.id; o.bubble.position.set(x, b.type === 'hall' ? 5.6 : 3.4, z); world.add(o.bubble); }
     else if (!(show || gifts) && o.bubble) { o.bubble.removeFromParent(); o.bubble = null; }
@@ -2076,12 +2078,12 @@ function buildRoom(b) {
     room.anims.push(t => { bell.rotation.z = Math.sin(t * 2) * 0.05; });
   }
   if (S.resOf(b)) {
-    const st = S.storage(V, ctx, town, b), fill = st.cap > 0 ? Math.min(1, st.st / st.cap) : 0, coin = b.type === 'bank';
+    const st = S.storage(V, ctx, town, b), fill = Math.min(1, st.st / pileOf(st)) || 0, coin = b.type === 'bank';
     const res = coin ? '🪙' : MAT().icon;
     const collectSpot = (x, z) => spots.push({ id: 'collect', label: () => { const s2 = S.storage(V, ctx, town, town.b[b.id] || b); return s2.st >= 1 ? `${res} Collect ${fmt(s2.st)}` : coin ? '🧮 The teller' : '🧱 The brick stack'; }, x: X + x, z: Z + z, r: 1.5, run: async () => { const bb = town.b[b.id], s2 = S.storage(V, ctx, town, bb); if (s2.st < 1) return openSheet({ bid: b.id }); const pre = coin ? town.coinsIn : town.mats; if (await save({ a: 'collect', id: b.id })) { toast(`+${fmt((coin ? town.coinsIn : town.mats) - pre)} ${res}`); burst(X + x, 1.2, Z + z, coin ? [0xffd75e, 0xffe9a0] : [0xc0583c, 0xffd75e], 40, 3); room.refill?.(); } } });
     const piles = new THREE.Group(); g.add(piles);
     const refill = () => {
-      piles.clear(); const s2 = S.storage(V, ctx, town, town.b[b.id] || b), f = s2.cap > 0 ? Math.min(1, s2.st / s2.cap) : 0, n = Math.round(f * 9);
+      piles.clear(); const s2 = S.storage(V, ctx, town, town.b[b.id] || b), f = Math.min(1, s2.st / pileOf(s2)) || 0, n = Math.round(f * 9);
       for (let i = 0; i < n; i++) {
         const px = (coin ? w / 2 - 1.2 : -w / 2 + 1.3) - (i % 3) * 0.75 * (coin ? 1 : -1), pz = d / 2 - 1.6 - Math.floor(i / 3) * 0.8;
         if (coin) { const h = 2 + (i * 7) % 5; for (let k = 0; k < h; k++) { const c = cyl(0.26, 0.26, 0.07, M(0xffd75e, { metalness: .6, roughness: .35 }), 0, 14); c.position.set(X + px + Math.sin(k * 2.1) * 0.03, 0.04 + k * 0.075, Z + pz); piles.add(c); } }
