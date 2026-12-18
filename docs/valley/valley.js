@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=4';
+import * as S from './sim.js?v=5';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -32,7 +32,7 @@ function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=58');
+    await import('../app.js?v=59');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -570,7 +570,7 @@ function makeBuilding(b) {
   }
   const wrap = new THREE.Group();
   if (!isDeco(b.type)) { const pad = new THREE.Mesh(new THREE.PlaneGeometry(n - 0.2, n - 0.2), M(b.type === 'garden' ? 0x9fd07a : 0xcdb68a)); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.01; pad.receiveShadow = true; wrap.add(pad); }
-  wrap.add(g); wrap.userData.bid = b.id; wrap.userData.inner = g;
+  wrap.add(g); wrap.rotation.y = ROT(b); wrap.userData.bid = b.id; wrap.userData.inner = g;
   wrap.traverse(o => { o.userData.bid = b.id; });
   return wrap;
 }
@@ -583,6 +583,12 @@ function statuePet(g, y) {
   else { const sd = standee(x.pet.id, h); sd.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0xffd75e); o.material.metalness = .8; o.material.roughness = .3; } }); sd.userData.billboard = null; holder.add(sd); }
 }
 function bCenter(b) { const n = V.buildings[b.type].size; return [cx(b.x + n / 2), cx(b.y + n / 2)]; }
+// Buildings can face 4 ways (b.o = quarter turns, 0 = front towards +z). Every footprint is square, so turning never changes
+// the plots it covers. turn() takes a building-local offset (x across, z towards its front) to a world offset.
+const QT = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // cos, sin of each quarter turn
+const ROT = b => ((b.o || 0) & 3) * Math.PI / 2;
+function turn(b, x, z) { const [c, s] = QT[(b.o || 0) & 3]; return [x * c + z * s, -x * s + z * c]; }
+function bAt(b, x, z) { const [bx, bz] = bCenter(b), [dx, dz] = turn(b, x, z); return [bx + dx, bz + dz]; }
 // text labels and the "ready to collect" bubbles
 function labelSprite(text, sub, color = '#ffffff') {
   const c = document.createElement('canvas'); c.width = 256; c.height = 80; const x = c.getContext('2d');
@@ -604,7 +610,7 @@ function syncBuildings() {
   const seen = new Set();
   for (const b of S.list(town)) {
     seen.add(b.id);
-    const sig = [b.type, b.x, b.y, b.lvl, !!b.up].join();
+    const sig = [b.type, b.x, b.y, b.o || 0, b.lvl, !!b.up].join();
     let o = bObjs.get(b.id);
     if (!o || o.sig !== sig) {
       if (o) o.obj.removeFromParent();
@@ -705,13 +711,13 @@ function syncPets() {
     for (const p of pets.values()) if (p.ring) { p.ring.removeFromParent(); p.ring = null; }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42 * avatar.p.h, 0.52 * avatar.p.h, 28), new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: .9, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; avatar.obj.add(ring); avatar.p.ring = ring;
-    const [hx, hz] = bCenter(town.b.hall); const [ax, az] = freeNear(hx, hz + V.buildings.hall.size * CELL / 2 + 1.2); avatar.obj.position.set(ax, 0, az);
+    const [ax, az] = freeNear(...bAt(town.b.hall, 0, V.buildings.hall.size * CELL / 2 + 1.2)); avatar.obj.position.set(ax, 0, az);
   }
 }
 // where a worker stands: spread around the free sides of its building (front first), never inside anything
 const spotCache = new Map();
 function workSpots(b) {
-  const key = [b.id, b.x, b.y, areaSig, S.list(town).map(x => x.id + x.x + ',' + x.y).join('|')].join(';');
+  const key = [b.id, b.x, b.y, b.o || 0, areaSig, S.list(town).map(x => x.id + x.x + ',' + x.y).join('|')].join(';');
   if (spotCache.has(key)) return spotCache.get(key);
   const n = V.buildings[b.type].size * CELL, [x, z] = bCenter(b), r = n / 2 * 0.86 + 0.55, out = [];
   // walk the outline: front edge, right, back, left, a point every 0.9 units
@@ -722,8 +728,9 @@ function workSpots(b) {
     if (!blocked(px, pz, PR + 0.1)) out.push([px, pz]);
   }
   // the front edge comes first: spread the first workers out from its middle
-  const front = out.filter(q => q[1] > z + r - 0.01), rest = out.filter(q => q[1] <= z + r - 0.01);
-  front.sort((p, q) => Math.abs(p[0] - x) - Math.abs(q[0] - x)); out.length = 0; out.push(...front, ...rest);
+  const [fx, fz] = turn(b, 0, 1), [sx, sz] = turn(b, 1, 0), lz = q => (q[0] - x) * fx + (q[1] - z) * fz, lx = q => Math.abs((q[0] - x) * sx + (q[1] - z) * sz);
+  const front = out.filter(q => lz(q) > r - 0.01), rest = out.filter(q => lz(q) <= r - 0.01);
+  front.sort((p, q) => lx(p) - lx(q)); out.length = 0; out.push(...front, ...rest);
   if (spotCache.size > 200) spotCache.clear();
   spotCache.set(key, out); return out;
 }
@@ -747,12 +754,13 @@ const OUT = { sig: '', grid: null, boxes: [], circles: [], bridges: [], bbox: [0
 function bodyBox(b) { return bodyBoxes(b)[0] || { x: bCenter(b)[0], z: bCenter(b)[1], hx: 0.2, hz: 0.2 }; }
 function bodyBoxes(b) {
   const [bx, bz] = bCenter(b), k = V.buildings[b.type].size * CELL / 2 * (isDeco(b.type) ? 1 : 0.86 + Math.max(1, b.lvl) * 0.03);
-  if (COLLIDERS[b.type]) return COLLIDERS[b.type].map(([x, z, w, d]) => ({ x: bx + x * k, z: bz + z * k, hx: w * k, hz: d * k }));
-  const [fw, fd] = BODY[b.type] || [0.8, 0.8]; return [{ x: bx, z: bz, hx: k * fw, hz: k * fd }];
+  const odd = (b.o || 0) & 1, box1 = (x, z, w, d) => { const [dx, dz] = turn(b, x * k, z * k); return { x: bx + dx, z: bz + dz, hx: (odd ? d : w) * k, hz: (odd ? w : d) * k }; };
+  if (COLLIDERS[b.type]) return COLLIDERS[b.type].map(([x, z, w, d]) => box1(x, z, w, d));
+  const [fw, fd] = BODY[b.type] || [0.8, 0.8]; return [box1(0, 0, fw, fd)];
 }
 function navSync() {
   const list = town?.founded ? S.list(town) : [];
-  const sig = areaSig + '|' + STATIC.v + '|' + list.map(b => [b.id, b.type, b.x, b.y, b.lvl].join()).join(';');
+  const sig = areaSig + '|' + STATIC.v + '|' + list.map(b => [b.id, b.type, b.x, b.y, b.o || 0, b.lvl].join()).join(';');
   if (sig === OUT.sig) return; OUT.sig = sig;
   const [x0, y0, x1, y1] = S.area(V, S.hallLvl(town) || 1);
   AREA = [cx(x0), cx(y0), cx(x1), cx(y1)];
@@ -1003,6 +1011,7 @@ function initInput() {
     if (e.key === 'f' && free && !e.repeat) NEAR[1]?.run();
     if (e.key === 'Escape') { if (GAME) endGame(); else if (!$('sheet').hidden) closeSheet(); else if (placing) cancelPlace(); else if (FISHING) endFishing(); }
     if (e.key === 'b' && $('sheet').hidden) setMode(mode === 'build' ? 'walk' : 'build');
+    if (e.key.toLowerCase() === 'r' && placing && $('sheet').hidden && !e.repeat) rotatePlace();
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
@@ -1058,12 +1067,12 @@ async function tap(e) {
 }
 // placing a new building, or moving one
 function startPlace(p) {
-  cancelPlace(); placing = p;
+  cancelPlace(); placing = p; p.o = p.id ? town.b[p.id].o || 0 : (p.o || 0);
   const fake = { id: '_ghost', type: p.type, x: 0, y: 0, lvl: 1, up: null };
   ghost = makeBuilding(fake); ghost.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.55; } o.userData = {}; });
   const n = V.buildings[p.type].size;
   const hi = new THREE.Mesh(new THREE.PlaneGeometry(n * CELL, n * CELL), new THREE.MeshBasicMaterial({ color: 0x5fe39a, transparent: true, opacity: .45, depthWrite: false })); hi.rotation.x = -Math.PI / 2; hi.position.y = 0.03; ghost.add(hi); ghost.userData.hi = hi;
-  world.add(ghost);
+  ghost.rotation.y = p.o * Math.PI / 2; world.add(ghost);
   if (p.id) { const b = town.b[p.id]; bObjs.get(p.id).obj.visible = false; setGhost(b.x, b.y); }
   else { const t = controls.target, x = Math.round(toPlot(t.x) - n / 2), y = Math.round(toPlot(t.z) - n / 2); setGhost(x, y); }
   renderPlaceBar(); bbSig = ''; renderBuildbar();
@@ -1075,22 +1084,27 @@ function setGhost(x, y) {
   ghost.userData.hi.material.color.set(ok ? 0x5fe39a : 0xff5d6c); ghostCell.ok = ok;
   renderPlaceBar();
 }
+function rotatePlace() {
+  if (!placing || !ghost) return;
+  placing.o = (placing.o + 1) & 3; ghost.rotation.y = placing.o * Math.PI / 2;
+  if (ghostCell) setGhost(ghostCell[0], ghostCell[1]);
+}
 function moveGhost(e) { const g = groundAt(e); if (!g) return; const n = V.buildings[placing.type].size; setGhost(Math.round(toPlot(g.x) - n / 2), Math.round(toPlot(g.z) - n / 2)); }
 function renderPlaceBar() {
   const el = $('place'); if (!placing) { el.hidden = true; el.dataset.for = ''; return; }
   const d = V.buildings[placing.type], c = S.costOf(V, placing.type, 1), key = placing.type + (placing.id || '');
   if (el.dataset.for !== key) {   // built once per placement, so it never changes under your finger
     el.dataset.for = key; el.hidden = false;
-    el.innerHTML = `<span>${placing.id ? `Move the ${esc(d.name)}` : `${d.icon} ${esc(d.name)} · ${costHTML(c)}`}<small id="pl-hint"></small></span><button class="btn" id="pl-x">✕ Cancel</button>`;
-    $('pl-x').onclick = cancelPlace;
+    el.innerHTML = `<span>${placing.id ? `Move the ${esc(d.name)}` : `${d.icon} ${esc(d.name)} · ${costHTML(c)}`}<small id="pl-hint"></small></span><button class="btn" id="pl-r" title="Turn it (R)">↻ Turn</button><button class="btn" id="pl-x">✕ Cancel</button>`;
+    $('pl-r').onclick = rotatePlace; $('pl-x').onclick = cancelPlace;
   }
   $('pl-hint').textContent = `${TOUCH ? 'Tap' : 'Click'} an empty spot to ${placing.id ? 'move it there' : 'build it there'}${ghostCell && !ghostCell.ok ? " · it doesn't fit here" : ''}`;
 }
 let committing = false;
 async function commitPlace() {
   if (committing || !placing || !ghostCell?.ok) return;
-  const [x, y] = ghostCell, p = placing;
-  const ev = p.id ? { a: 'move', id: p.id, x, y } : S.costEvent(V, { a: 'build', b: p.type, x, y }, p.type, 1);
+  const [x, y] = ghostCell, p = placing, o = p.o ? { o: p.o } : {};
+  const ev = p.id ? { a: 'move', id: p.id, x, y, o: p.o } : S.costEvent(V, { a: 'build', b: p.type, x, y, ...o }, p.type, 1);
   committing = true;
   const ok = await save(ev);
   committing = false;
@@ -1273,7 +1287,7 @@ function setProp(p, kind) { if (p.prop) { p.prop.removeFromParent(); p.prop = nu
 const freeSpot = list => { const f = list.filter(s => (s.busy || 0) < tnow()); return f.length ? pickOne(f) : null; };
 const reserve = (s, sec = 60) => { s.busy = tnow() + sec; return s; };
 function homeHouse(u) { const hs = S.ofType(town, 'house').filter(b => b.lvl >= 1); return hs.length ? hs[hash(u) % hs.length] : town.b.hall; }
-function doorOf(b) { const q = bodyBox(b); return [q.x, q.z + q.hz + 0.5]; }
+function doorOf(b) { const q = bodyBox(b), odd = (b.o || 0) & 1, [dx, dz] = turn(b, 0, (odd ? q.hx : q.hz) + 0.5); return [q.x + dx, q.z + dz]; }
 function pileSpot() { const q = bodyBox(town.b.hall); return freeNear(q.x - q.hx - 0.8, q.z + q.hz * 0.4); }
 const ballPlayers = () => [...pets.values()].filter(p => p.q?.[0]?.play != null).length;
 
@@ -1317,25 +1331,25 @@ function planAct(p, type) {
     }
     case 'ride': {
       const r = pickOne(RIDES.filter(x => x.seats)), st = r && freeSeat(r); if (!st) return planAct(p, 'wander');
-      const n = V.buildings[r.b.type].size * CELL, [bx, bz] = bCenter(r.b); st.user = p;
-      go(...freeNear(bx + rnd(-1, 1), bz + n / 2 + 0.5)); q.push({ do: rnd(25, 45), anim: 'ride', seat: st, spot: st, emos: ['😆', '🎵', '✨', '🙌', '📸'] });
+      const n = V.buildings[r.b.type].size * CELL; st.user = p;
+      go(...freeNear(...bAt(r.b, rnd(-1, 1), n / 2 + 0.5))); q.push({ do: rnd(25, 45), anim: 'ride', seat: st, spot: st, emos: ['😆', '🎵', '✨', '🙌', '📸'] });
       break;
     }
     case 'swim': {
       const r = pickOne(RIDES.filter(x => x.kind === 'pool')); if (!r) return planAct(p, 'wander');
-      const u2 = bObjs.get(r.b.id)?.obj.userData.inner.userData, wt = u2.water, k = innerScale(r.b), [cx2, cz2] = loc(r.b, wt.x, wt.z), n = V.buildings.pool.size * CELL, [bx, bz] = bCenter(r.b);
-      go(...freeNear(bx + rnd(-1.5, 1.5), bz + n / 2 + 0.3)); q.push({ do: rnd(15, 30), anim: 'swim', pool: { cx: cx2, cz: cz2, hw: wt.w / 2 * k - 0.4, lane: rnd(-1, 1) * (wt.d / 2 * k - 0.4), ph: rnd(0, 6) }, emos: ['💦', '😎', '🏊', '🐬'] });
+      const u2 = bObjs.get(r.b.id)?.obj.userData.inner.userData, wt = u2.water, k = innerScale(r.b), [cx2, cz2] = loc(r.b, wt.x, wt.z), n = V.buildings.pool.size * CELL;
+      go(...freeNear(...bAt(r.b, rnd(-1.5, 1.5), n / 2 + 0.3))); q.push({ do: rnd(15, 30), anim: 'swim', pool: { cx: cx2, cz: cz2, hw: wt.w / 2 * k - 0.4, lane: rnd(-1, 1) * (wt.d / 2 * k - 0.4), ph: rnd(0, 6), b: r.b }, emos: ['💦', '😎', '🏊', '🐬'] });
       break;
     }
     case 'garden': {
       const r = pickOne(RIDES.filter(x => x.kind === 'garden')); if (!r?.beds?.length) return planAct(p, 'wander');
-      const [x, z] = pickOne(r.beds), [gx, gz] = freeNear(x, z + 0.9); go(gx, gz); q.push({ fn: p => setProp(p, 'can') }, { do: rnd(5, 9), anim: 'work', face: [x, z], prop: true, emos: ['💧', '🌷', '🌼', '😊'] });
+      const [x, z] = pickOne(r.beds), [ox, oz] = turn(r.b, 0, 0.9), [gx, gz] = freeNear(x + ox, z + oz); go(gx, gz); q.push({ fn: p => setProp(p, 'can') }, { do: rnd(5, 9), anim: 'work', face: [x, z], prop: true, emos: ['💧', '🌷', '🌼', '😊'] });
       break;
     }
     case 'show': {   // evenings: up to 3 pets put on a show, the rest watch
       const r = pickOne(RIDES.filter(x => x.kind === 'stage')); if (!r) return planAct(p, 'wander');
       const u2 = bObjs.get(r.b.id)?.obj.userData.inner.userData, actors = [...pets.values()].filter(m => m.q?.[0]?.anim === 'dance').length;
-      if (actors < 3 && Math.random() < 0.5) { const [x, z] = loc(r.b, rnd(-1.6, 1.6), u2.stage.z + rnd(-0.2, 0.4)); go(...freeNear(x, z + 2.2)); q.push({ do: rnd(15, 25), anim: 'dance', at: [x, z], y: 0.55, emos: ['🎵', '💃', '🎤', '✨', '🎶'] }); break; }
+      if (actors < 3 && Math.random() < 0.5) { const [x, z] = loc(r.b, rnd(-1.6, 1.6), u2.stage.z + rnd(-0.2, 0.4)), [ox, oz] = turn(r.b, 0, 2.2); go(...freeNear(x + ox, z + oz)); q.push({ do: rnd(15, 25), anim: 'dance', at: [x, z], y: 0.55, emos: ['🎵', '💃', '🎤', '✨', '🎶'] }); break; }
       const st = freeSpot(CSEATS.filter(x => x.place === 'theater')); if (!st) return planAct(p, 'wander');
       reserve(st); go(st.x, st.z); q.push({ do: rnd(15, 30), anim: 'sit', face: st.face, y: st.y, spot: st, at: [st.x, st.z], emos: ['👏', '😍', '🍿', '😂'] });
       break;
@@ -1418,7 +1432,7 @@ function startAnim(p, task) {
   if (task.anim === 'fish') setProp(p, 'rod');
   if (task.anim === 'hide') p.obj.visible = false;
   if (task.anim === 'swing') task.spot.user = p;
-  if (task.anim === 'swim') { const P2 = task.pool; o.set(P2.cx, 0, P2.cz + P2.lane); burst(o.x, 0.2, o.z, [0xbfeaff, 0xffffff], 20, 2, 0.8, 1.5); }
+  if (task.anim === 'swim') { const P2 = task.pool, [lx, lz] = turn(P2.b, 0, P2.lane); o.set(P2.cx + lx, 0, P2.cz + lz); burst(o.x, 0.2, o.z, [0xbfeaff, 0xffffff], 20, 2, 0.8, 1.5); }
   if (task.anim === 'dance' && task.at) { o.set(task.at[0], 0, task.at[1]); }
   if (task.anim === 'slide') task.t0 = 0;
   if (task.emo) emote(p, task.emo);
@@ -1452,8 +1466,8 @@ function animDo(p, task, t, dt) {
     else { const f2 = Math.min(1, (k - 0.45) / 0.55); o.set(s.lx, 0, s.cz0 + (s.cz1 - s.cz0) * f2); p.body.position.y = s.top * (1 - f2) + 0.1 * f2; turnTo(p, s.face, dt); if (f2 > 0.2 && !p.emo) emote(p, '😆', 1.2); }
     return;
   }
-  if (a === 'ride') { const st = task.seat; st.user = p; st.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = st.face(); p.body.scale.set(1, 0.94, 1); return; }
-  if (a === 'swim') { const P2 = task.pool, k = (task.do - task.left) * 0.45 + P2.ph; o.set(P2.cx + Math.sin(k) * P2.hw, 0, P2.cz + P2.lane); turnTo(p, Math.cos(k) > 0 ? Math.PI / 2 : -Math.PI / 2, dt); p.body.position.y = -0.18 + Math.sin(t * 6 + p.phase) * 0.05; p.body.rotation.x = 0.9; return; }
+  if (a === 'ride') { const st = task.seat; st.user = p; st.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = st.face() + (st.rot || 0); p.body.scale.set(1, 0.94, 1); return; }
+  if (a === 'swim') { const P2 = task.pool, k = (task.do - task.left) * 0.45 + P2.ph, [dx, dz] = turn(P2.b, Math.sin(k) * P2.hw, P2.lane); o.set(P2.cx + dx, 0, P2.cz + dz); turnTo(p, (Math.cos(k) > 0 ? Math.PI / 2 : -Math.PI / 2) + ROT(P2.b), dt); p.body.position.y = -0.18 + Math.sin(t * 6 + p.phase) * 0.05; p.body.rotation.x = 0.9; return; }
   if (a === 'dance') { p.obj.rotation.y += dt * 2; p.body.position.y = (task.y || 0) + Math.abs(Math.sin(t * 6 + p.phase)) * 0.25 * p.h; p.body.rotation.z = Math.sin(t * 6 + p.phase) * 0.15; return; }
   if (a === 'work' && p.hop <= 0 && Math.random() < dt * 0.9) p.hop = 1;
   if (a === 'fish' && p.prop) {
@@ -2200,25 +2214,25 @@ const FUN_UP = {
   theater: { 2: 'a taller stage', 3: 'a grand stage' }, pool: { 2: 'a fancier pool', 3: 'an olympic pool' },
 };
 const innerScale = b => isDeco(b.type) ? 1 : 0.86 + Math.max(1, b.lvl) * 0.03;
-function loc(b, x, z) { const [bx, bz] = bCenter(b), k = innerScale(b); return [bx + x * k, bz + z * k]; }
+function loc(b, x, z) { const k = innerScale(b); return bAt(b, x * k, z * k); }
 function citySync() {
-  const sig = S.list(town).map(b => [b.id, b.type, b.x, b.y, b.lvl].join()).join(';');
+  const sig = S.list(town).map(b => [b.id, b.type, b.x, b.y, b.o || 0, b.lvl].join()).join(';');
   if (sig === citySig) return; citySig = sig;
   for (const s2 of CSEATS) s2.busy = 0;
   CSPOTS = []; CSEATS = []; RIDES = [];
   for (const b of S.list(town)) {
     if (b.lvl < 1) continue;
-    const o = bObjs.get(b.id), u = o?.obj.userData.inner.userData || {}, n = V.buildings[b.type].size * CELL, [bx, bz] = bCenter(b), front = bz + n / 2 + 0.2;
-    const seat = (x, z, face, y, place, label = '🪑 Sit down') => { const st = { x, z, face, y, place }; CSEATS.push(st); CSPOTS.push({ id: 'sit' + b.id + CSEATS.length, label, x, z, r: 1.0, run: () => avatarSit(st) }); };
+    const o = bObjs.get(b.id), u = o?.obj.userData.inner.userData || {}, n = V.buildings[b.type].size * CELL, [bx, bz] = bCenter(b), fr = (x, d) => bAt(b, x, n / 2 + 0.2 + d), [frx, frz] = fr(0, 0);
+    const seat = (x, z, face, y, place, label = '🪑 Sit down') => { const st = { x, z, face: face + ROT(b), y, place }; CSEATS.push(st); CSPOTS.push({ id: 'sit' + b.id + CSEATS.length, label, x, z, r: 1.0, run: () => avatarSit(st) }); };
     if (b.type === 'bench') { const [x, z] = loc(b, 0, 0.05); seat(x, z, 0, 0.32, 'town'); }
     if (b.type === 'cafe') for (const [tx, tz] of u.tables || []) for (const c of [-1, 1]) { const [x, z] = loc(b, tx + c * 0.55, tz); seat(x, z, c < 0 ? Math.PI / 2 : -Math.PI / 2, 0.3, 'cafe', '☕ Sit at a table'); }
-    if (b.type === 'theater') { for (const st of u.seats2 || []) { const [x, z] = loc(b, st.x, st.z); seat(x, z, Math.PI, 0.3, 'theater', '🎭 Watch the show'); } const [sx, sz] = loc(b, 0, u.stage.z + 0.9); CSPOTS.push({ id: 'stage' + b.id, label: '🎤 Get up on stage', x: sx, z: sz + 1.2, r: 1.6, run: () => avatarStage(b) }); RIDES.push({ b, kind: 'stage' }); }
-    if (b.type === 'carousel' || b.type === 'wheel') { RIDES.push({ b, kind: b.type, seats: u.seats }); CSPOTS.push({ id: 'ride' + b.id, label: b.type === 'wheel' ? '🎡 Ride the Ferris Wheel' : '🎠 Ride the carousel', x: bx, z: front, r: 1.8, run: () => avatarRide(b) }); }
-    if (b.type === 'pool') { RIDES.push({ b, kind: 'pool' }); CSPOTS.push({ id: 'swim' + b.id, label: '🏊 Go for a swim', x: bx, z: front - 0.6, r: 1.8, run: () => avatarSwim(b, false) }); const [dx, dz] = loc(b, u.board[0] - 1.0, u.board[1]); CSPOTS.push({ id: 'dive' + b.id, label: '🤿 Dive in', x: dx - 0.4, z: dz, r: 1.2, run: () => avatarSwim(b, true) }); }
-    if (b.type === 'garden') { RIDES.push({ b, kind: 'garden', beds: (u.beds || []).map(([x, z]) => loc(b, x, z)) }); CSPOTS.push({ id: 'water' + b.id, label: '💧 Water the flowers', x: bx, z: bz + n * 0.3, r: 1.6, run: () => avatarWater(b) }); }
+    if (b.type === 'theater') { for (const st of u.seats2 || []) { const [x, z] = loc(b, st.x, st.z); seat(x, z, Math.PI, 0.3, 'theater', '🎭 Watch the show'); } const [sx, sz] = loc(b, 0, u.stage.z + 0.9), [ox, oz] = turn(b, 0, 1.2); CSPOTS.push({ id: 'stage' + b.id, label: '🎤 Get up on stage', x: sx + ox, z: sz + oz, r: 1.6, run: () => avatarStage(b) }); RIDES.push({ b, kind: 'stage' }); }
+    if (b.type === 'carousel' || b.type === 'wheel') { for (const st of u.seats || []) st.rot = ROT(b); RIDES.push({ b, kind: b.type, seats: u.seats }); CSPOTS.push({ id: 'ride' + b.id, label: b.type === 'wheel' ? '🎡 Ride the Ferris Wheel' : '🎠 Ride the carousel', x: frx, z: frz, r: 1.8, run: () => avatarRide(b) }); }
+    if (b.type === 'pool') { RIDES.push({ b, kind: 'pool' }); const [wx, wz] = fr(0, -0.6); CSPOTS.push({ id: 'swim' + b.id, label: '🏊 Go for a swim', x: wx, z: wz, r: 1.8, run: () => avatarSwim(b, false) }); const [dx, dz] = loc(b, u.board[0] - 1.0, u.board[1]), [ox, oz] = turn(b, -0.4, 0); CSPOTS.push({ id: 'dive' + b.id, label: '🤿 Dive in', x: dx + ox, z: dz + oz, r: 1.2, run: () => avatarSwim(b, true) }); }
+    if (b.type === 'garden') { RIDES.push({ b, kind: 'garden', beds: (u.beds || []).map(([x, z]) => loc(b, x, z)) }); const [gx, gz] = bAt(b, 0, n * 0.3); CSPOTS.push({ id: 'water' + b.id, label: '💧 Water the flowers', x: gx, z: gz, r: 1.6, run: () => avatarWater(b) }); }
     if (b.type === 'fountain') CSPOTS.push({ id: 'wish' + b.id, label: '🪙 Make a wish', x: bx, z: bz, r: 1.8, run: () => wish(bx, bz) });
-    if (b.type === 'statue') CSPOTS.push({ id: 'statue' + b.id, label: '🗿 Admire the statue', x: bx, z: bz + 1, r: 1.6, run: () => { emote(avatar.p, pickOne(['😍', '✨', '🏆'])); avatar.p.hop = 1; toast(pickOne(['What a handsome statue.', 'Pure gold. Probably.', 'A hero of the valley!'])); } });
-    if (b.type === 'balloons') CSPOTS.push({ id: 'bal' + b.id, label: '🎈 Get a balloon', x: bx, z: bz + 1, r: 1.6, run: () => { setProp(avatar.p, 'balloon'); avatar.p.balloon = true; emote(avatar.p, '🎈'); toast('🎈 Up, up and away… well, not quite.'); } });
+    if (b.type === 'statue') CSPOTS.push({ id: 'statue' + b.id, label: '🗿 Admire the statue', x: bAt(b, 0, 1)[0], z: bAt(b, 0, 1)[1], r: 1.6, run: () => { emote(avatar.p, pickOne(['😍', '✨', '🏆'])); avatar.p.hop = 1; toast(pickOne(['What a handsome statue.', 'Pure gold. Probably.', 'A hero of the valley!'])); } });
+    if (b.type === 'balloons') CSPOTS.push({ id: 'bal' + b.id, label: '🎈 Get a balloon', x: bAt(b, 0, 1)[0], z: bAt(b, 0, 1)[1], r: 1.6, run: () => { setProp(avatar.p, 'balloon'); avatar.p.balloon = true; emote(avatar.p, '🎈'); toast('🎈 Up, up and away… well, not quite.'); } });
   }
 }
 // moving about: fast travel with a quick fade
@@ -2281,13 +2295,13 @@ function avatarSwim(b, dive) {
 function avatarWater(b) { avatar.act = { type: 'water', t: 3, cancel: true, b }; setProp(avatar.p, 'can'); walkTo = null; todo('garden'); emote(avatar.p, '💧'); }
 function cityActTick(a, dt, t) {   // returns true if it handled the act
   const p = avatar.p, o = p.obj.position;
-  if (a.type === 'ride') { a.seat.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = a.seat.face(); p.body.scale.set(1, 0.94, 1); if (!p.emo && Math.random() < dt * 0.2) emote(p, pickOne(['😆', '🎵', '✨', '🙌'])); return true; }
+  if (a.type === 'ride') { a.seat.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = a.seat.face() + (a.seat.rot || 0); p.body.scale.set(1, 0.94, 1); if (!p.emo && Math.random() < dt * 0.2) emote(p, pickOne(['😆', '🎵', '✨', '🙌'])); return true; }
   if (a.type === 'stage') { a.t -= dt; p.obj.rotation.y += dt * 2.5; if (p.hop <= 0) p.hop = 1; walkAnim(p, false, t, dt); if (Math.random() < dt * 1.2) burst(o.x + rnd(-1, 1), 2.5, o.z + rnd(-1, 1), undefined, 20, 2, 1.0, 1); if (a.t <= 0) { endAvatarAct(); toast(pickOne(['🎤 Standing ovation!', '🌹 They threw flowers!', '🎉 Encore! Encore!'])); fireworks(o.x, o.z); } return true; }
   if (a.type === 'swim') {
     a.t += dt;
     if (a.dive && a.t < 1.1) { const f = a.t / 1.1, [fx, fz] = a.from; o.set(fx + (a.cx - fx) * f * 0.6, 0, fz + (a.cz - fz) * f * 0.6); p.body.position.y = 0.6 + Math.sin(f * Math.PI) * 1.6 - f * 0.9; p.body.rotation.x = f * 2.5; if (a.t + dt >= 1.1) burst(o.x, 0.2, o.z, [0xbfeaff, 0xffffff, 0x5cc8ff], 50, 3, 1.2, 2); return true; }
-    p.body.rotation.x = 0.9; const lap = Math.sin(a.t * 0.45), nx = a.cx + lap * a.hw, nz = a.cz + a.lane * a.hd;
-    turnTo(p, Math.cos(a.t * 0.45) > 0 ? Math.PI / 2 : -Math.PI / 2, dt); o.set(nx, 0, nz); p.body.position.y = -0.18 + Math.sin(a.t * 6) * 0.05;
+    p.body.rotation.x = 0.9; const lap = Math.sin(a.t * 0.45), [dx, dz] = turn(a.b, lap * a.hw, a.lane * a.hd), nx = a.cx + dx, nz = a.cz + dz;
+    turnTo(p, (Math.cos(a.t * 0.45) > 0 ? Math.PI / 2 : -Math.PI / 2) + ROT(a.b), dt); o.set(nx, 0, nz); p.body.position.y = -0.18 + Math.sin(a.t * 6) * 0.05;
     if (Math.random() < dt * 2) burst(o.x, 0.15, o.z, [0xbfeaff, 0xffffff], 6, 1, 0.5, 1);
     return true;
   }
@@ -2296,9 +2310,9 @@ function cityActTick(a, dt, t) {   // returns true if it handled the act
 }
 function cityActEnd(a) {
   const p = avatar.p;
-  if (a.type === 'ride') { a.seat.user = null; const n = V.buildings[a.b.type].size * CELL, [bx, bz] = bCenter(a.b), [x, z] = freeNear(bx, bz + n / 2 + 0.6); avatar.obj.position.set(x, 0, z); p.body.position.y = 0; p.body.scale.set(1, 1, 1); }
-  if (a.type === 'stage') { const u = bObjs.get(a.b.id)?.obj.userData.inner.userData; for (const sp of u?.spots || []) sp.intensity = NIGHT_SHOW ? 25 : 0; const [x, z] = freeNear(avatar.obj.position.x, avatar.obj.position.z + 2.5); avatar.obj.position.set(x, 0, z); }
-  if (a.type === 'swim') { p.body.rotation.x = 0; p.body.position.y = 0; const n = V.buildings[a.b.type].size * CELL, [bx, bz] = bCenter(a.b), [x, z] = freeNear(bx, bz + n / 2 + 0.4); avatar.obj.position.set(x, 0, z); }
+  if (a.type === 'ride') { a.seat.user = null; const n = V.buildings[a.b.type].size * CELL, [x, z] = freeNear(...bAt(a.b, 0, n / 2 + 0.6)); avatar.obj.position.set(x, 0, z); p.body.position.y = 0; p.body.scale.set(1, 1, 1); }
+  if (a.type === 'stage') { const u = bObjs.get(a.b.id)?.obj.userData.inner.userData; for (const sp of u?.spots || []) sp.intensity = NIGHT_SHOW ? 25 : 0; const [ox, oz] = turn(a.b, 0, 2.5), [x, z] = freeNear(avatar.obj.position.x + ox, avatar.obj.position.z + oz); avatar.obj.position.set(x, 0, z); }
+  if (a.type === 'swim') { p.body.rotation.x = 0; p.body.position.y = 0; const n = V.buildings[a.b.type].size * CELL, [x, z] = freeNear(...bAt(a.b, 0, n / 2 + 0.4)); avatar.obj.position.set(x, 0, z); }
   if (a.type === 'water') setProp(p, avatar.p.balloon ? 'balloon' : null);
 }
 

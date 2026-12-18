@@ -6,7 +6,7 @@
 //   { a: 'build', t, b, x, y, m, c, d }  a new building of type b with its corner on plot x, y (it builds to level 1)
 //   { a: 'up', t, id, m, c, d }    start upgrading a building
 //     m, c, d = the materials, coins and build minutes it cost then (from config), so retuning costs never changes the past
-//   { a: 'move', t, id, x, y }     move a building
+//   { a: 'move', t, id, x, y, o }  move a building (o = which way it faces, 0-3 quarter turns; build events can carry o too)
 //   { a: 'job', t, u, to }         put pet u in building `to` ('roam' = lives in town with no job, '' = back home)
 //   { a: 'collect', t, id }        empty a building's storage ('all' = every one, 'gift' = the gift box)
 //   { a: 'avatar', t, u }          the pet you walk around as
@@ -183,6 +183,7 @@ export function check(V, ctx, town, ev) {
   const a = ev.a;
   if (a === 'found') return town.founded ? 'Already founded' : null;
   if (!town.founded) return 'No town yet';
+  if ((a === 'build' || a === 'move') && ev.o != null && !(Number.isInteger(ev.o) && ev.o >= 0 && ev.o <= 3)) return 'Bad direction';
   if (a === 'build') {
     const def = V.buildings[ev.b];
     if (!def || !def.cost[1]) return 'Unknown building';
@@ -275,13 +276,13 @@ function apply(V, ctx, town, ev, t) {
   } else if (a === 'build') {
     const c = evCost(V, ev, ev.b, 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
-    town.b[ev.eid] = c.min > 0 ? { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t }
-      : { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, lvl: 1, up: null, st: 0, at: t };   // decorations go up at once
+    town.b[ev.eid] = c.min > 0 ? { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t }
+      : { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 1, up: null, st: 0, at: t };   // decorations go up at once
   } else if (a === 'up') {
     const b = town.b[ev.id], c = evCost(V, ev, b.type, b.lvl + 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
     b.up = { to: b.lvl + 1, done: t + c.min * MIN };
-  } else if (a === 'move') { const b = town.b[ev.id]; b.x = ev.x; b.y = ev.y; }
+  } else if (a === 'move') { const b = town.b[ev.id]; b.x = ev.x; b.y = ev.y; if (ev.o != null) b.o = ev.o; }
   else if (a === 'job') { if (!ev.to) delete town.jobs[ev.u]; else town.jobs[ev.u] = ev.to; }
   else if (a === 'collect') {
     if (ev.id === 'gift' || ev.id === 'all') { for (const g of giftsWaiting(V, town)) town.mats += g.mats; town.giftDay = dayOf(V, t); }

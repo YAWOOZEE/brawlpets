@@ -322,6 +322,7 @@
           "to": { ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9-]*$/)" },
           "k": { ".validate": "newData.val() === 'fish' || newData.val() === 'goal' || newData.val() === 'day' || newData.val() === 'game' || newData.val() === 'museum'" },
           "r": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20 && newData.val() % 1 === 0" },
+          "o": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 === 0" },
           "f": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,12}$/)" },
           "cm": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
           "day": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$/)" },
