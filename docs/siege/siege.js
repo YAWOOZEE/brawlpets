@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=82';
+import * as S from './sim.js?v=84';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
-import { THEMES } from './themes.js?v=9';
+import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -707,7 +707,7 @@ function buildBoard() {
     if (d.userData.spin) spinners.push(d);
   }
   // Path tiles.
-  const tile = new THREE.BoxGeometry(1, 0.1, 1), pathMat = T.path();
+  const tile = new THREE.BoxGeometry(1, 0.1, 1), pathMat = T.path(G);
   for (const k of G.cells) {
     const [cx, cz] = k.split(',').map(Number);
     const m = new THREE.Mesh(tile, pathMat(cx, cz));
@@ -725,7 +725,7 @@ function buildBoard() {
   den.position.set(sN.bx + (inside ? 0 : 0.2), 0, sN.bz); den.rotation.y = Math.atan2(sN.ax - sN.bx, sN.az - sN.bz) + Math.PI;
   if (inside) den.position.add(new THREE.Vector3(sN.bx - sN.ax, 0, sN.bz - sN.az).normalize().multiplyScalar(0.3));
   board.add(den);
-  ambientUpd = T.ambient ? T.ambient(board, w, h, T) : null;
+  ambientUpd = T.ambient ? T.ambient(board, w, h, T, G) : null;
   frameCamera();
 }
 // Fit the whole board on screen. Tall (phone) screens look along the board's long side.
@@ -1262,7 +1262,7 @@ function startGame({ map, mode, seed, players, run }) {
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
-  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(id => loadModel(id)), [loadPests(), loadWalkers(all.map(s => s.pet)), loadProjectiles(all.map(s => s.role))])).then(() => { $('loading').hidden = true; });
+  Promise.all(all.filter(s => MODELS.has(s.pet)).map(s => loadModel(s.pet)).concat(BOSSES.map(b => loadModel(b.id)), [loadPests(), loadWalkers(all.map(s => s.pet)), loadProjectiles(all.map(s => s.role))])).then(() => { $('loading').hidden = true; });
   setTimeout(() => { $('loading').hidden = true; }, 8000);
   $('loading').hidden = false;
   drawHotbar(); drawHud(); drawPanel();
@@ -1782,7 +1782,8 @@ function frame(now) {
     let o = enemyObjs.get(e.id);
     if (!o) { o = makePest(e); enemyObjs.set(e.id, o); }
     const d = e.pd + (e.d - e.pd) * alpha;
-    const [x, z, hd] = S.posAt(G.paths[e.lane || 0], d);
+    const [x, z, hd, warp] = S.posAt(G.paths[e.lane || 0], d);
+    o.scale.setScalar(warp ?? 1);   // shrinking into / growing out of a wormhole
     const fly = e.flying ? 1.1 + (o.userData.flap ? 0 : Math.sin(time * 4 + o.userData.phase) * 0.12) : 0;   // flappers bob with their wingbeat instead
     o.position.set(x, fly, z); o.rotation.y = hd;
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);

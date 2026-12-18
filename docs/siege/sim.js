@@ -68,6 +68,25 @@ export const MAPS = {
             [[21, 6], [17, 6], [17, 11], [10, 11], [10, 9], [6, 9], [6, 3], [14, 3], [14, 7], [10, 7], [10, 5]]],
     water: [[7, 4], [8, 4], [7, 5], [8, 5], [12, 4], [13, 4], [12, 5], [13, 5]],
   },
+  temple: {
+    name: 'Lost Temple', theme: 'jungle', blurb: 'Over the jungle river three times on rope bridges, up to the old pyramid', w: 21, h: 13, hp: 0.95,
+    lanes: [[[-1, 2], [14, 2], [14, 6], [4, 6], [4, 10], [17, 10], [17, 4]]],
+    // The river winds top to bottom through the middle; where the path crosses it the tiles are bridges.
+    water: [[10, 0], [11, 0], [10, 1], [11, 1], [11, 2], [12, 2], [10, 3], [11, 3], [10, 4], [11, 4], [9, 5], [10, 5], [8, 6], [9, 6], [8, 7], [9, 7], [7, 8], [8, 8], [8, 9], [9, 9], [8, 10], [9, 10], [9, 11], [10, 11], [10, 12], [11, 12]],
+  },
+  foundry: {
+    name: 'Clockwork Foundry', theme: 'foundry', blurb: 'A long conveyor that switches back three times. Molten metal runs between the belts', w: 20, h: 13, hp: 1,
+    lanes: [[[-1, 2], [17, 2], [17, 5], [2, 5], [2, 8], [17, 8], [17, 11], [1, 11]]],
+    // Molten-metal channels between the first and last pairs of belts (swimmers only); the middle gap is open floor.
+    lava: [[5, 3], [6, 3], [7, 3], [8, 3], [9, 3], [10, 3], [11, 3], [12, 3], [5, 4], [6, 4], [7, 4], [8, 4], [9, 4], [10, 4], [11, 4], [12, 4],
+           [7, 9], [8, 9], [9, 9], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [7, 10], [8, 10], [9, 10], [10, 10], [11, 10], [12, 10], [13, 10], [14, 10]],
+  },
+  nebula: {
+    name: 'Wormhole Nebula', theme: 'cosmos', blurb: 'Pests loop the left side, dive into a black hole and burst out of a white hole on the right', w: 19, h: 15, hp: 0.8,
+    lanes: [[[-1, 2], [7, 2], [7, 12], [2, 12], [2, 6], [4, 6], [13, 8, 'warp'], [13, 2], [16, 2], [16, 12], [11, 12]]],
+    // Stardust pools in the gap between the two halves (swimmers only).
+    water: [[9, 4], [10, 4], [9, 5], [10, 5], [10, 10], [11, 10], [10, 11], [11, 11], [4, 9], [5, 9]],
+  },
 };
 
 export const MODES = {
@@ -82,17 +101,21 @@ export function buildPaths(map) {
   for (const p of paths) for (const c of p.cells) cells.add(c);
   return { paths, cells };
 }
+// A waypoint marked 'warp' ([x, z, 'warp']) is a wormhole: pests sink into the point before it and
+// come out at it, without crossing the tiles in between. The jump counts as WARP_LEN tiles of walking.
+export const WARP_LEN = 1;
 export function buildPath(points) {
-  const pts = points.map(([x, z]) => [x + 0.5, z + 0.5]);
+  const pts = points.map(([x, z, k]) => [x + 0.5, z + 0.5, k]);
   const segs = []; let total = 0;
   for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const len = hyp(bx - ax, bz - az);
-    segs.push({ ax, az, bx, bz, len, start: total });
+    const [ax, az] = pts[i], [bx, bz, k] = pts[i + 1], warp = k === 'warp';
+    const len = warp ? WARP_LEN : hyp(bx - ax, bz - az);
+    segs.push({ ax, az, bx, bz, len, start: total, warp });
     total += len;
   }
   const cells = new Set();
   for (const s of segs) {
+    if (s.warp) { cells.add(Math.floor(s.ax) + ',' + Math.floor(s.az)); cells.add(Math.floor(s.bx) + ',' + Math.floor(s.bz)); continue; }
     const steps = Math.ceil(s.len * 2);
     for (let k = 0; k <= steps; k++) {
       const x = Math.floor(s.ax + (s.bx - s.ax) * k / steps), z = Math.floor(s.az + (s.bz - s.az) * k / steps);
@@ -104,9 +127,14 @@ export function buildPath(points) {
 
 export function posAt(path, d) {
   d = Math.max(0, Math.min(path.total, d));
-  for (const s of path.segs) {
-    if (d <= s.start + s.len || s === path.segs[path.segs.length - 1]) {
+  for (let i = 0; i < path.segs.length; i++) {
+    const s = path.segs[i];
+    if (d <= s.start + s.len || i === path.segs.length - 1) {
       const f = s.len ? (d - s.start) / s.len : 0;
+      if (s.warp) {   // in the wormhole: shrink into the entrance, then grow out of the exit (4th value = size)
+        const o = f < 0.5 ? path.segs[i - 1] : path.segs[i + 1], h = o ? Math.atan2(o.bx - o.ax, o.bz - o.az) : 0;
+        return f < 0.5 ? [s.ax, s.az, h, 1 - f * 2] : [s.bx, s.bz, h, f * 2 - 1];
+      }
       return [s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f, Math.atan2(s.bx - s.ax, s.bz - s.az)];
     }
   }
