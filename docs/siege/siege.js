@@ -2162,10 +2162,10 @@ function clawFx(o, ev) {
   // Swipes alternate: a left slash on the left of the target tilted 45° (\\), then its mirror image on the right (/).
   // Each is three parallel, equal claw marks; the right one uses mirrored textures so the two match exactly.
   const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
-  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.3;   // lines just about touching
+  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.46;
   const sd = ev.side ? -1 : 1;   // -1: left slash, +1: right slash
   const dir = [-sd * Math.sin(A), -Math.cos(A)], perp = [Math.cos(A), -sd * Math.sin(A)];   // down the stroke / across it, in (right, up)
-  const cx = sd * 0.25, cy = 1.0;   // the slash's middle, beside the target
+  const cx = sd * (Math.sin(A) * H / 2 + Math.cos(A) * gap + 0.12), cy = 1.0;   // beside the target: a left and a right slash would just miss touching (a V)
   const glowT = sd < 0 ? T.glow : T.glowM, coreT = sd < 0 ? T.core : T.coreM;
   [-1, 0, 1].forEach((i, n) => {
     const g = new THREE.Group();
@@ -2176,7 +2176,7 @@ function clawFx(o, ev) {
       sp.center.set(0.5, 1); sp.renderOrder = 20; sp.userData.w = w; sp.userData.op = op; g.add(sp); return sp;
     };
     // a soft halo of light, the mark itself in solid gem colour, and a white-hot core down its middle
-    mk(glowT, col, 0.95, 0.22, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
+    mk(glowT, col, 1.25, 0.3, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
     gfx(g, 0.34, f => {
       const draw = Math.min(1, f / 0.28), k = ease.out(draw), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
       for (const sp of g.children) {
