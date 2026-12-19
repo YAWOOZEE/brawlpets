@@ -166,6 +166,11 @@ export const ROLES = {
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
   Olympian:        { cost: 1000, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 8, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
+  // Gem Fossils rake a cone in front of them with fast claw swipes (every pest in the cone that's in range, aimed at the target).
+  // Every `crystal.cd` s a crystal of their gem bursts out of the ground under a pest within `crystal.reach` x range: `pop` damage
+  // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
+  // pests that touch it trade health with it. When it breaks (or after `life` s) it shatters: `shard` to every pest within `sr`.
+  Fossil:          { cost: 1400, range: 2.6, dmg: 7.5, rate: 2.4, kind: 'claw', cone: 70, crystal: { cd: 15, reach: 1.6, pop: 10, r: 0.8, knock: 0.7, hp: 80, shard: 40, sr: 1.4, life: 20 }, icon: '💎' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 105, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -213,6 +218,10 @@ export function towerStats(spec, level = 0) {
     // the lightning strike grows like the attack: damage with damage, how often with attack speed, reach with range
     bolt: r.bolt ? { dmg: r.bolt.dmg * (sz.dmg || 1) * up, cd: r.bolt.cd / ((sz.rate || 1) * powi(1.1, level)), r: r.bolt.r, delay: r.bolt.delay,
       range: (r.bolt.range + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level) } : null,
+    // the crystal grows like the claws: pop, health and shards with damage, how often with attack speed
+    crystal: r.crystal ? { ...r.crystal, pop: r.crystal.pop * (sz.dmg || 1) * up, hp: r.crystal.hp * (sz.dmg || 1) * up, shard: r.crystal.shard * (sz.dmg || 1) * up,
+      cd: r.crystal.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
+    cone: r.cone || 0,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -534,8 +543,9 @@ function summon(g, t, st, a) {
 }
 function moveMinions(g) {
   for (const m of g.minions) {
-    m.pd = m.d; m.d -= MINION_SPEED * DT;
-    if (m.d > g.paths[m.lane].total) continue;   // still coming out of the hut
+    m.pd = m.d;
+    if (m.gem) { if (g.tick >= m.until) m.hp = 0; }   // Fossil crystals stand still, and crack after their life runs out
+    else { m.d -= MINION_SPEED * DT; if (m.d > g.paths[m.lane].total) continue; }   // still coming out of the hut
     for (const e of g.enemies) {
       if (m.hp <= 0) break;
       if (e.hp <= 0 || e.flying || (e.lane || 0) !== m.lane || Math.abs(e.d - m.d) > MINION_REACH) continue;
@@ -550,7 +560,36 @@ function moveMinions(g) {
       g.events.push({ e: 'bump', x: ex, z: ez });
     }
   }
+  for (const m of g.minions) if (m.gem && m.hp <= 0) shatter(g, m);
   g.minions = g.minions.filter(m => m.hp > 0 && m.d > 0);
+}
+// Gem Fossil crystal: on its own timer (starts half charged), waits for a ground pest within reach, picks one the tower's
+// way (First / Last / Strong) and bursts out of the ground under it.
+function crystalTick(g, t, st, a) {
+  const C = st.crystal;
+  if (t.ccd === undefined) t.ccd = C.cd * 0.5;
+  if (t.ccd > 0) { t.ccd -= DT * a.rate; return; }
+  const reach = st.range * a.range * C.reach, det = st.detect || a.detect, cand = [];
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || e.flying || (e.hidden && !det)) continue;
+    const [x, z] = epos(g, e); if (hyp(x - t.x, z - t.z) <= reach) cand.push(e);
+  }
+  if (!cand.length) return;
+  const e = cand.sort(pickFn(g, t))[0], [x, z] = epos(g, e), k = a.dmg;
+  for (const o of pestsNear(g, x, z, C.r, false)) {
+    hurt(g, t, o, C.pop * k, true);
+    if (o.hp > 0 && !isBoss(o)) { o.d = Math.max(0, o.d - C.knock); o.pd = o.d; }
+  }
+  const hp = C.hp * k;
+  g.minions.push({ id: g.nextId++, t: t.id, p: t.p, lane: e.lane || 0, d: e.d + 0.05, pd: e.d + 0.05, hp, max: hp, gem: 1,
+    until: g.tick + Math.round(C.life * TPS), shard: C.shard * k, sr: C.sr });
+  g.events.push({ e: 'crystal', id: t.id, x, z, r: C.r });
+  t.ccd = C.cd;
+}
+function shatter(g, m) {
+  const [x, z] = posAt(g.paths[m.lane], m.d), t = g.towers.find(o => o.id === m.t) || { p: m.p, spec: {} };
+  blast(g, t, x, z, m.sr, m.shard, true);
+  g.events.push({ e: 'shatter', id: m.t, x, z, r: m.sr });
 }
 
 function farm(g, t, st, a) {
@@ -641,6 +680,7 @@ export function step(g) {
     if (st.kind === 'summon') { summon(g, t, st, a); continue; }
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
     if (st.bolt) boltTick(g, t, st, a);
+    if (st.crystal) crystalTick(g, t, st, a);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -667,6 +707,18 @@ export function step(g) {
     const [ex, ez] = epos(g, e);
     t.face = Math.atan2(ex - t.x, ez - t.z);
     const lob = ROLES[t.spec.role].lob;
+    if (st.kind === 'claw') {   // Gem Fossil: one claw swipe hits every pest in a cone toward the target
+      const half = (st.cone / 2) * Math.PI / 180;
+      let n = 0;
+      for (const o of inRange) {
+        const [ox, oz] = epos(g, o);
+        let da = Math.abs(Math.atan2(ox - t.x, oz - t.z) - t.face); if (da > Math.PI) da = 2 * Math.PI - da;
+        if (o === e || da <= half || hyp(ox - t.x, oz - t.z) < 0.45) { onHit(g, t, st, o, dmg); n++; }
+      }
+      t.sw = (t.sw || 0) + 1;
+      g.events.push({ e: 'claw', id: t.id, to: e.id, x: ex, z: ez, r: range, cone: st.cone, n, side: t.sw % 2 });
+      continue;
+    }
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));

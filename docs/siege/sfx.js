@@ -181,6 +181,30 @@ const SOUNDS = {
     noise(o, { ff0: 300, ff1: 60, t: 0.7, a: 0.15, d: 0.9, v: 0.12 });
     [1568, 2093, 2637].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: 0.05 + i * 0.04, d: 0.5, v: 0.03 }));
   } },
+  // Gem Fossil claw swipe: a fast airy "shhk" whoosh across the cone with a gritty scrape of claws on top and a tiny
+  // crystalline glint at the end (rapid, so it's short and quiet)
+  claw: { gap: 65, len: 0.16, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 1400 * p, ff1: 5200 * p, q: 1.4, a: 0.025, d: 0.06, v: 0.2 });
+    noise(o, { kind: 'highpass', ff0: 4200, ff1: 2600, q: 4, t: 0.02, a: 0.003, d: 0.045, v: 0.12 });
+    tone(o, { type: 'triangle', f0: 3100 * p, f1: 2900 * p, t: 0.06, d: 0.07, v: 0.018 });
+  } },
+  // Gem Fossil crystal bursting out of the ground: a deep earthy crunch and rumble, then a huge glassy chime that rings
+  // upward (a bright crystal chord) with a shimmer on top
+  crystal: { gap: 150, len: 1.2, big: true, fn: (o, p) => {
+    noise(o, { ff0: 900, ff1: 80, a: 0.004, d: 0.35, v: 0.4 });
+    tone(o, { f0: 110 * p, f1: 45, d: 0.35, v: 0.35 });
+    noise(o, { kind: 'bandpass', ff0: 2400, ff1: 1200, q: 2, a: 0.002, d: 0.08, v: 0.22 });
+    [1319, 1661, 1976, 2637].forEach((f, i) => tone(o, { type: i % 2 ? 'sine' : 'triangle', f0: f * 0.94 * p, f1: f * p, t: 0.05 + i * 0.035, a: 0.004, d: 0.75 - i * 0.1, v: 0.05 }));
+    noise(o, { kind: 'highpass', ff0: 6000, ff1: 9000, t: 0.08, a: 0.05, d: 0.5, v: 0.05 });
+  } },
+  // Gem Fossil crystal shattering: a sharp glassy crash, a scatter of little shards tinkling down at random pitches, and a
+  // low thud under it
+  shatter: { gap: 120, len: 1.0, big: true, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 5000, ff1: 1800, a: 0.001, d: 0.2, v: 0.42 });
+    noise(o, { kind: 'bandpass', ff0: 3200, ff1: 1500, q: 3, a: 0.002, d: 0.12, v: 0.2 });
+    tone(o, { f0: 140 * p, f1: 50, d: 0.25, v: 0.3 });
+    for (let i = 0; i < 10; i++) tone(o, { type: 'sine', f0: R(2600, 6200), t: 0.02 + R(0, 0.55) * (i / 10 + 0.2), a: 0.001, d: R(0.05, 0.16), v: R(0.025, 0.05) });
+  } },
   // Finish bursts (Meteor fire, Toxic clouds): a small pop of flame
   burst: { gap: 110, len: 0.35, fn: (o, p) => { noise(o, { ff0: 1800 * p, ff1: 250, d: 0.22, v: 0.14 }); } },
   crit: { gap: 90, len: 0.2, fn: (o) => { tone(o, { type: 'square', f0: 1760, f1: 2640, d: 0.08, v: 0.04, lp: 5000 }); } },

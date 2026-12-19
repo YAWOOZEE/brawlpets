@@ -4,10 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=87';
+import * as S from './sim.js?v=88';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=3';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=4';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0, jaeger: 0xff8a3d };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
@@ -76,6 +76,7 @@ const ROLE_DESC = {
   Artist: 'Plays nonstop: big range, steady damage to every pest in range, and boosts the attack speed of pets near it.',
   Candy: 'Lobs a bottle of magic syrup that bursts into a huge splash, leaving a purple residue that slows and hurts every pest walking on it.',
   Olympian: 'Shoots big peas that hit one pest hard. Every few seconds it calls a bolt of lightning down from the sky onto the biggest crowd in its long reach, hitting every pest under it, flyers too.',
+  Fossil: 'Rakes everything in a cone in front of it with fast claw swipes. Every so often a huge crystal of its gem bursts out of the ground under a pest, knocking pests back. The crystal stays on the path, blocking pests like a walker that never moves, and when it breaks it shatters into shards that hit every pest around.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -100,7 +101,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -120,6 +121,7 @@ function howItWorks(spec, st, mx) {
     L.push(`70% of it is steady damage every moment; the other 30% lands once a beat (every ${(1 / st.rate).toFixed(1)}s) as a hit on each pest, and that's what triggers the finish`);
   } else {
     const how = {
+      claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
       pulse: `Freezing ring every ${(1 / st.rate).toFixed(1)}s: ${hit(d0, d1)} to every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')}, and freezes them for ${st.freeze}s (not bosses)`,
@@ -127,10 +129,11 @@ function howItWorks(spec, st, mx) {
         : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
     }[k];
     if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
-    if (k !== 'single' && k !== 'music') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    if (k !== 'single' && k !== 'music' && k !== 'claw') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
+  if (st.crystal) { const c = st.crystal, c1 = mx.crystal; L.push(`💎 Crystal every ${two(c.cd.toFixed(1), c1.cd.toFixed(1), 's')}: bursts out under a ground pest within ${two((st.range * c.reach).toFixed(1), (mx.range * c.reach).toFixed(1), ' tiles')}, hitting pests within ${c.r} tiles for ${hit(c.pop, c1.pop)} and knocking them back ${c.knock} tiles (not bosses)`, `The crystal stays on the path with ${hit(c.hp, c1.hp)} health: like a walker, pests that touch it take damage and it loses the same health. When it breaks (or after ${c.life}s) it shatters: ${hit(c.shard, c1.shard)} to every pest within ${c.sr} tiles, flyers too, ignoring armor`); }
   if (st.bolt) { const b = st.bolt, b1 = mx.bolt; L.push(`⚡ Lightning every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}: strikes the biggest group of pests within ${two(b.range.toFixed(1), b1.range.toFixed(1), ' tiles')} and hits every pest within ${b.r} tile of where it lands for ${hit(b.dmg, b1.dmg)} (flyers too; finishes apply)`); }
   if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
   if (st.residue) { const r = st.residue; L.push(`Leaves syrup over the whole splash for ${r.dur}s: pests walking on it (not flyers) are slowed ${Math.round(r.slow * 100)}% and take ${Math.round(r.dps * 100)}% of the hit every second (${hit(d0 * r.dps, d1 * r.dps)}/s), ignoring armor`); }
@@ -1091,6 +1094,7 @@ function makePest(e) {
 // A Summoner's walker (placeholder until it gets its own model): a little plush blob, bigger when it has more health.
 function makeMinion(m) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  if (m.gem) return makeCrystal(m, g, body);
   const s = WALKER_BIG * Math.min(2, Math.max(1, Math.sqrt(m.max / S.ROLES.Summoner.dmg)));   // 2-4x: bigger with more health
   const pet = G.towers.find(t => t.id === m.t)?.spec.pet, w = pet && glbWalker(pet);
   if (w) { body.add(w.obj); g.userData.mixer = w.mixer; g.userData.s = s; board.add(g); return g; }
@@ -1346,6 +1350,9 @@ function eventSfx(ev) {
     case 'beam': return sfx('beam', pan);
     case 'bolt': return sfx('charge', pan);
     case 'strike': return sfx('thunder', pan);
+    case 'claw': return sfx('claw', pan);
+    case 'crystal': return sfx('crystal', pan);
+    case 'shatter': return sfx('shatter', pan);
     case 'ab': sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
     case 'zap': return sfx('zap', pan);
     case 'burst': return sfx('burst', pan);
@@ -1382,6 +1389,9 @@ function handleEvents() {
     else if (ev.e === 'beam') atomicBeam(ev);
     else if (ev.e === 'bolt') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; boltCall(o, ev); }
     else if (ev.e === 'strike') lightningStrike(ev);
+    else if (ev.e === 'claw') { const o = towerObjs.get(ev.id); if (o) { o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; clawFx(o, ev); } }
+    else if (ev.e === 'crystal') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; crystalPop(ev); }
+    else if (ev.e === 'shatter') shardBurst(ev);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -1826,6 +1836,7 @@ function frame(now) {
     const path = G.paths[m.lane], d = m.pd + (m.d - m.pd) * alpha;
     o.visible = d <= path.total;
     const [x, z, hd] = S.posAt(path, d), ph = time * 11 + m.id;
+    if (o.userData.gem) { crystalPose(o, m, x, z, hd); continue; }
     o.position.set(x, o.userData.mixer ? 0 : Math.abs(Math.sin(ph)) * 0.06, z); o.rotation.y = hd + Math.PI;
     if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * 1.3);   // walk clip, a bit quick: they're little
     else o.children[0].rotation.z = Math.sin(ph) * 0.15;
@@ -2097,6 +2108,110 @@ function shellBoom(ev) {
     const d = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x6b5236, transparent: true, opacity: 0.7, depthWrite: false }));
     const ang = rr(0, Math.PI * 2), dist = rr(0.1, r * 0.5), s = rr(0.1, 0.18); d.position.set(x, 0.15, z);
     gfx(d, 0.6, f => { d.position.set(x + Math.cos(ang) * dist * ease.out(f), 0.15 + Math.sin(f * Math.PI) * 0.4, z + Math.sin(ang) * dist * ease.out(f)); d.scale.setScalar(s * (1 + f)); d.material.opacity = 0.7 * (1 - f); });
+  }
+}
+// ---------- Gem Fossil ----------
+// Each Gem Fossil's crystals (and claw slashes) take the colour of its gem: the first word of the pet's id.
+const GEM_COLOR = { amber: 0xffa82e, amethyst: 0xa45cff, azurite: 0x2f6bff, diamond: 0xd8f4ff, opal: 0xf6d8ff, fluorite: 0x5effc4, garnet: 0xc8173f,
+  gold: 0xffd23f, topaz: 0xffb347, jade: 0x2fbf71, malachite: 0x18a36d, marble: 0xf1ede4, lapis: 0x2346c8, obsidian: 0x3a2f52, peridot: 0xa6e22e,
+  ruby: 0xff2d55, sapphire: 0x2d6bff, silver: 0xd3dce8, copper: 0xd9774a };
+const gemColor = pet => GEM_COLOR[String(pet || '').split('-')[0]] ?? KIND_COLOR.gem ?? 0x7fe8ff;
+const towerGem = id => gemColor(G.towers.find(x => x.id === id)?.spec.pet);
+const crystalGeo = new THREE.OctahedronGeometry(1, 0), arcGeos = new Map();
+// a flat claw-mark arc (radius r, 34° long, thin), centred on +z so a group's rotation.y aims it
+function arcGeo(r) {
+  const k = Math.round(r * 20) / 20;
+  if (!arcGeos.has(k)) { const len = 0.6; arcGeos.set(k, new THREE.RingGeometry(k - 0.035, k + 0.035, 18, 1, -Math.PI / 2 - len / 2, len)); }
+  return arcGeos.get(k);
+}
+// Claw swipe: three parallel claw marks sweep across the cone at the target's distance (alternating left/right each swipe),
+// leaving a short fading trail, over a faint flash of the cone on the ground.
+function clawFx(o, ev) {
+  const col = towerGem(ev.id), tx = o.position.x, tz = o.position.z;
+  const L = Math.min(ev.r, Math.max(0.6, Math.hypot(ev.x - tx, ev.z - tz))), face = Math.atan2(ev.x - tx, ev.z - tz);
+  const half = (ev.cone / 2) * Math.PI / 180, dir = ev.side ? 1 : -1;
+  const wk = `${Math.round(ev.r * 20)}:${ev.cone}`;
+  if (!arcGeos.has(wk)) arcGeos.set(wk, new THREE.CircleGeometry(Math.round(ev.r * 20) / 20, 20, -Math.PI / 2 - half, half * 2));
+  const wedge = new THREE.Mesh(arcGeos.get(wk), glowMat(col, 0.12));
+  wedge.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(wedge); wg.position.set(tx, 0.07, tz); wg.rotation.y = face;
+  gfx(wg, 0.16, f => { wedge.material.opacity = 0.14 * (1 - f); });
+  for (let trail = 0; trail < 3; trail++) {
+    const g = new THREE.Group(); g.position.set(tx, 0.32 + trail * 0.0, tz);
+    for (let i = -1; i <= 1; i++) {
+      const m = new THREE.Mesh(arcGeo(L + i * 0.13), glowMat(trail ? col : 0xffffff, trail ? 0.55 : 0.95));
+      m.rotation.x = -Math.PI / 2; m.position.y = i * 0.05; g.add(m);
+    }
+    gfx(g, 0.14, f => {
+      const k = Math.max(0, f - trail * 0.12) / (1 - trail * 0.12);
+      g.rotation.y = face + dir * half * (1 - 2 * ease.out(k)) * 0.9;
+      g.children.forEach(m => { m.material.opacity = (trail ? 0.5 / trail : 0.95) * (1 - f) ; });
+    }, trail * 0.015);
+  }
+  sparks(ev.x, 0.3, ev.z, col, 3, 1.6, 0.25, 0.035);
+}
+// The crystal itself: a big cluster of faceted gem spikes (one tall, four leaning), glassy with a glow inside.
+function makeCrystal(m, g, body) {
+  const col = towerGem(m.t), c = new THREE.Color(col);
+  const mat = new THREE.MeshStandardMaterial({ color: c, emissive: c.clone().multiplyScalar(0.35), roughness: 0.12, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.92 });
+  const spikes = [[0, 0, 0, 0.22, 0.75], [0.2, 0.05, 0.45, 0.13, 0.45], [-0.2, -0.05, -0.5, 0.12, 0.4], [0.05, -0.22, 0.4, 0.1, 0.35], [-0.08, 0.2, -0.35, 0.11, 0.38]];
+  for (const [x, z, lean, w, h] of spikes) {
+    const sp = new THREE.Mesh(crystalGeo, mat); sp.scale.set(w, h, w); sp.position.set(x, h * 0.75, z); sp.rotation.set(z * 1.4, lean * 2, -x * 1.6 + lean * 0.3); body.add(sp);
+  }
+  const core = new THREE.Mesh(sphGeo, glowMat(col, 0.35)); core.scale.setScalar(0.28); core.position.y = 0.45; body.add(core);
+  const base = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.55, depthWrite: false }));
+  base.rotation.x = -Math.PI / 2; base.position.y = 0.06; g.add(base);
+  g.userData.gem = true; g.userData.born = performance.now(); g.userData.s = 1.35; g.userData.core = core;
+  board.add(g); return g;
+}
+// rises out of the ground fast with a little overshoot, glints, and sinks a bit / dims as it loses health
+function crystalPose(o, m, x, z, hd) {
+  const u = o.userData, age = (performance.now() - u.born) / 1000, f = Math.max(0.3, m.hp / m.max);
+  const rise = age < 0.22 ? ease.out(age / 0.22) * 1.12 : age < 0.35 ? 1.12 - 0.12 * (age - 0.22) / 0.13 : 1;
+  o.position.set(x, 0, z); o.rotation.y = hd + (m.id % 7) * 0.4;
+  o.children[0].scale.set(u.s * (0.8 + 0.2 * f), u.s * rise * (0.75 + 0.25 * f), u.s * (0.8 + 0.2 * f));
+  u.core.material.opacity = 0.2 + 0.25 * f + 0.1 * Math.sin(age * 5 + m.id);
+}
+// The crystal bursting out under a pest: the ground cracks open in a dusty ring, gem chips and sparkles fly up,
+// small spikes jut out around it for a moment and a flash of the gem's colour lights the spot.
+function crystalPop(ev) {
+  const { x, z, r } = ev, col = towerGem(ev.id);
+  flashLight(x, 0.6, z, col, 35, 0.3);
+  shockRing(x, z, r, col, 0.4);
+  shockRing(x, z, r * 0.6, 0xffffff, 0.25, 0, 0.1, 0.6);
+  sparks(x, 0.3, z, col, 14, 3.2, 0.55, 0.05);
+  sparks(x, 0.3, z, 0xffffff, 6, 2.5, 0.4, 0.035);
+  const mat = new THREE.MeshStandardMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.3), roughness: 0.15, flatShading: true, transparent: true });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + rr(-0.3, 0.3), d = rr(0.35, r * 0.9), h = rr(0.18, 0.32);
+    const sp = new THREE.Mesh(crystalGeo, mat); sp.position.set(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); sp.rotation.set(Math.sin(a) * 0.5, a, -Math.cos(a) * 0.5);
+    gfx(sp, 0.7, f => { const k = f < 0.2 ? ease.out(f / 0.2) : 1 - ease.in((f - 0.2) / 0.8); sp.scale.set(0.08, h * k, 0.08); sp.position.y = h * k * 0.5; mat.opacity = f < 0.7 ? 1 : (1 - f) / 0.3; });
+  }
+  for (let i = 0; i < 7; i++) {
+    const d = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x7a6247, transparent: true, opacity: 0.6, depthWrite: false }));
+    const a = rr(0, Math.PI * 2), dist = rr(0.2, r), s = rr(0.08, 0.15);
+    gfx(d, 0.55, f => { d.position.set(x + Math.cos(a) * dist * ease.out(f), 0.1 + Math.sin(f * Math.PI) * 0.3, z + Math.sin(a) * dist * ease.out(f)); d.scale.setScalar(s * (1 + f)); d.material.opacity = 0.6 * (1 - f); });
+  }
+}
+// The crystal breaking: a bright flash, a ring out to the shards' reach, and a spray of spinning gem shards that arc out,
+// bounce on the ground and fade, with glitter.
+function shardBurst(ev) {
+  const { x, z, r } = ev, col = towerGem(ev.id);
+  flashLight(x, 0.7, z, col, 45, 0.3);
+  const fl = new THREE.Mesh(sphGeo, glowMat(0xffffff, 0.9)); fl.position.set(x, 0.5, z);
+  gfx(fl, 0.25, f => { fl.scale.setScalar(0.2 + ease.out(f) * 0.6); fl.material.opacity = 0.9 * (1 - f); });
+  shockRing(x, z, r, col, 0.45);
+  sparks(x, 0.5, z, 0xffffff, 10, 3, 0.5, 0.035);
+  const mat = new THREE.MeshStandardMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.4), roughness: 0.1, flatShading: true, transparent: true });
+  for (let i = 0; i < 16; i++) {
+    const sh = new THREE.Mesh(crystalGeo, mat), s = rr(0.05, 0.11); sh.scale.set(s, s * 2, s);
+    const a = rr(0, Math.PI * 2), sp = rr(0.6, 1) * r * 1.6, vy = rr(2, 3.6), spin = V(rr(-14, 14), rr(-14, 14), rr(-14, 14));
+    let px = x, pz = z, py = 0.5, v = vy, last = 0;
+    gfx(sh, 0.8, function (f) {
+      const d = (f - last) * this.dur; last = f;
+      if (py > 0.05) { px += Math.cos(a) * sp * d; pz += Math.sin(a) * sp * d; v -= 12 * d; py = Math.max(0.05, py + v * d); if (py === 0.05) v = -v * 0.3; }
+      sh.position.set(px, py, pz); sh.rotation.x += spin.x * d; sh.rotation.y += spin.y * d; sh.rotation.z += spin.z * d;
+      mat.opacity = f < 0.6 ? 1 : (1 - f) / 0.4;
+    });
   }
 }
 function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay = 0, up = 1) {
