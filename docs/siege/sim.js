@@ -285,13 +285,15 @@ export const DUO_HP = 2.1;   // was 2
 export const SOLO_HP = 0.75;
 
 // players: [{ id, name, loadout: [spec x6] }]
-export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null }) {
+// infinite: practice games (no fee, no rewards) keep every player's cash topped up at INF_CASH.
+export const INF_CASH = 1e9;
+export function newGame({ map = 'zigzag', mode = 'normal', seed = 1, players, bossPet = null, infinite = false }) {
   const m = MAPS[map], md = MODES[mode];
   return {
     map, mode, seed, tick: 0, rnd: makeRng(seed), ...buildPaths(m), lava: new Set((m.lava || []).map(([x, z]) => x + ',' + z)), water: new Set((m.water || []).map(([x, z]) => x + ',' + z)), spawned: 0, w: m.w, h: m.h, mapHp: m.hp || 1,
     lives: md.lives, maxWaves: md.waves, wave: 0, phase: 'ready', // ready | wave | between | won | lost
     waveTick: 0, spawns: [], betweenT: 0, autoSkip: false,
-    players: players.map(p => ({ ...p, cash: md.cash, kills: 0, dmg: 0 })),
+    players: players.map(p => ({ ...p, cash: infinite ? INF_CASH : md.cash, kills: 0, dmg: 0 })), infinite,
     towers: [], soldTowers: [], enemies: [], minions: [], nextId: 1, events: [], bossPet, buffs: [], pending: [], hpMul: players.length > 1 ? DUO_HP : SOLO_HP,
   };
 }
@@ -625,6 +627,7 @@ const left = (g, e) => g.paths[e.lane || 0].total - e.d;
 
 export function step(g) {
   g.tick++;
+  if (g.infinite) for (const p of g.players) p.cash = INF_CASH;
   if (g.phase === 'won' || g.phase === 'lost') return;
   if (g.phase === 'between') {
     g.betweenT--;

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=90';
+import * as S from './sim.js?v=91';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=5';
@@ -391,7 +391,7 @@ function renderSetup() {
   $('prac').hidden = !online() || lock;
   $('practice').checked = !!setup.practice;
   $('lnote').textContent = R ? (MYPETS.length ? 'Your loadout is pets you own, with their real finish and size. Tap a slot to swap one.' : noPetsText() + ' Or play practice.')
-    : 'Practice: any pet, with any finish and size you like. Free, and no rewards.';
+    : 'Practice: any pet, with any finish and size you like, and unlimited cash. Free, and no rewards.';
   renderLobby(); renderHistory();
 }
 document.addEventListener('click', e => {
@@ -1254,7 +1254,7 @@ async function startDuo(d) {
   netUpdate(LOBBY.lobby.data);
 }
 function startGame({ map, mode, seed, players, run }) {
-  G = S.newGame({ map, mode, seed, players }); gameT0 = new Date().toISOString();
+  G = S.newGame({ map, mode, seed, players, infinite: !run }); gameT0 = new Date().toISOString();
   BOSSES = pickBosses(seed, Math.floor(G.maxWaves / 10));
   RUN = run ? { id: run, mode, paid: null } : null;
   specsUI = meP().loadout;
@@ -1516,7 +1516,7 @@ function drawHud() {
   drawMusic();
   $('h-wave').textContent = `${G.wave}/${G.maxWaves}`;
   $('h-lives').textContent = Math.max(0, Math.ceil(G.lives));
-  $('h-cash').textContent = '$' + Math.floor(p.cash);
+  $('h-cash').textContent = G.infinite ? '$∞' : '$' + Math.floor(p.cash);   // practice: unlimited cash
   $('speed').textContent = speed + 'x';
   $('pause').textContent = paused ? '▶' : '⏸';
   $('auto').classList.toggle('on', G.autoSkip);

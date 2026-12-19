@@ -236,3 +236,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-19: Fossil slashes alternate: a left slash tilted 45 degrees (\) left of the target, then its mirror (/) on the right (mirrored textures). Each is three equal parallel marks that draw in together, so it stays symmetrical.
 - 2026-12-19: Fossil slash marks are full-width lines (short pointed ends, no fade) packed close (0.3 apart, just not touching); softer halo.
 - 2026-12-19: Fossil slash line spacing and halo back to before (0.46 apart); full-length lines kept. Left/right slashes now sit just either side of the target so together they'd form a V that just misses touching.
+- 2026-12-19: Practice games (no fee, no rewards) have unlimited cash: newGame({ infinite }) keeps every player's cash at INF_CASH (1e9) each tick, HUD shows $∞. Paid games unchanged.
