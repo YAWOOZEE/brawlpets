@@ -187,7 +187,7 @@ export const FINISHES = {
   Toxic:    { color: 0x8cff3a, note: 'Hits poison: 30% of the hit every second for 3s (90% more in all)' },
 };
 // Sizes on boosting pets (Support, Artist) also make the boost itself stronger: the +X% they give is multiplied by this.
-export const AURA_SIZE = { Huge: 1.15, Tiny: 1.15, Titanic: 1.3, Mini: 1.3 };
+export const AURA_SIZE = { Huge: 1.25, Tiny: 1.25, Titanic: 1.5, Mini: 1.5 };
 export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
   Tiny:    { rate: 1.25, note: '+25% attack speed' },
