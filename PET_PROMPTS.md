@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-362 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 17 Space Titans, 19 Gem Fossils, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
+377 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 17 Space Titans, 19 Gem Fossils, 15 Disaster Jaegers, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -116,6 +116,12 @@ Titan egg (egg shop): glossy deep-space navy shell with a swirling stripe of glo
 
 ```
 Gem egg (egg shop): glossy stone-and-amber shell with a swirling stripe of shining gold, and spots that are small cut gems set into the shell (ruby red, sapphire blue, emerald green, amethyst purple). A cluster of big sparkling crystals (diamond, amethyst and topaz) growing from the top like a crown, a little fossil skull and an ammonite shell pressed into the front like a museum fossil, and a glittering amber droplet with a tiny insect inside hanging on one side. A rich gold-and-crystal glow.
+```
+
+### `jaeger.png`
+
+```
+Jaeger egg (egg shop): glossy gunmetal-steel shell made of bolted armor plates, with a swirling stripe of stormy energy split into four elements (crackling lightning blue, molten lava orange, icy white and churning sea teal) and glowing rivet spots. A chunky robot-helmet visor with two glowing eyes on top, a little spinning tornado and a tiny thundercloud hovering beside it, small cracks of glowing magma at the base, and a round glowing reactor core set in the front. An electric orange-and-blue storm glow; a battle-ready egg.
 ```
 
 ### `christmas.png`
@@ -631,6 +637,28 @@ Art made by hand (a gem or precious metal x an extinct animal).
 | `sapphire-stegosaurus.png` | Sapphire | Stegosaurus |
 | `silver-moa.png` | Silver | Moa |
 | `copper-tasmanian-tiger.png` | Copper | Tasmanian Tiger |
+
+## Disaster Jaegers (15)
+
+Art made by hand (a Pacific Rim style giant robot x a natural disaster).
+
+| File | Disaster |
+|---|---|
+| `jaeger-avalanche.png` | Avalanche |
+| `jaeger-blizzard.png` | Blizzard |
+| `jaeger-cyclone.png` | Cyclone |
+| `jaeger-drought.png` | Drought |
+| `jaeger-earthquake.png` | Earthquake |
+| `jaeger-flood.png` | Flood |
+| `jaeger-hailstorm.png` | Hailstorm |
+| `jaeger-heatwave.png` | Heatwave |
+| `jaeger-landslide.png` | Landslide |
+| `jaeger-sandstorm.png` | Sandstorm |
+| `jaeger-thunderstorm.png` | Thunderstorm |
+| `jaeger-tornado.png` | Tornado |
+| `jaeger-tsunami.png` | Tsunami |
+| `jaeger-volcanic-eruption.png` | Volcanic Eruption |
+| `jaeger-wildfire.png` | Wildfire |
 
 ## Seven Deadly Sins (7)
 

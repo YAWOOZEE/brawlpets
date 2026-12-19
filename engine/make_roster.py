@@ -435,6 +435,11 @@ EGG_PROMPTS = {
         "crystals (diamond, amethyst and topaz) growing from the top like a crown, a little fossil skull and an ammonite shell "
         "pressed into the front like a museum fossil, and a glittering amber droplet with a tiny insect inside hanging on one "
         "side. A rich gold-and-crystal glow.",
+ "jaeger": "Jaeger egg (egg shop): glossy gunmetal-steel shell made of bolted armor plates, with a swirling stripe of "
+           "stormy energy split into four elements (crackling lightning blue, molten lava orange, icy white and churning sea "
+           "teal) and glowing rivet spots. A chunky robot-helmet visor with two glowing eyes on top, a little spinning tornado "
+           "and a tiny thundercloud hovering beside it, small cracks of glowing magma at the base, and a round glowing reactor "
+           "core set in the front. An electric orange-and-blue storm glow; a battle-ready egg.",
  "christmas": "Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold "
               "star on top, a sprig of holly with red berries on one side and a dusting of snow on the top "
               "(limited-time Christmas egg; already made).",
@@ -603,6 +608,11 @@ GEMS = [
 ]
 for g, a in GEMS:
     pets.append({"id": f"{slug(g)}-{slug(a)}", "kind": "gem", "base": g, "baseName": g, "animal": a, "name": f"{g} {a}", "prompt": ""})
+# Disaster Jaegers: Pacific Rim style giant robots x natural disasters. Art made by hand. id = jaeger-<disaster>
+JAEGERS = ['Avalanche', 'Blizzard', 'Cyclone', 'Drought', 'Earthquake', 'Flood', 'Hailstorm', 'Heatwave', 'Landslide', 'Sandstorm',
+           'Thunderstorm', 'Tornado', 'Tsunami', 'Volcanic Eruption', 'Wildfire']
+for d in JAEGERS:
+    pets.append({"id": f"jaeger-{slug(d)}", "kind": "jaeger", "base": d, "baseName": d, "animal": "Jaeger", "name": f"{d} Jaeger", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -613,9 +623,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
 
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
 ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets); npl = sum(p["kind"] == "plush" for p in pets); nol = sum(p["kind"] == "olympian" for p in pets)
-nsn = sum(p["kind"] == "sin" for p in pets); nti = sum(p["kind"] == "titan" for p in pets); ngm = sum(p["kind"] == "gem" for p in pets)
+nsn = sum(p["kind"] == "sin" for p in pets); nti = sum(p["kind"] == "titan" for p in pets); ngm = sum(p["kind"] == "gem" for p in pets); nja = sum(p["kind"] == "jaeger" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {nti} Space Titans, {ngm} Gem Fossils, {nsn} Deadly Sins, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {nti} Space Titans, {ngm} Gem Fossils, {nja} Disaster Jaegers, {nsn} Deadly Sins, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -673,8 +683,10 @@ md += ["", f"## Space Titans ({nti})\n", "Art made by hand (a planet or space ob
 md += [f"| `{p['id']}.png` | {p['baseName']} |" for p in pets if p["kind"] == "titan"]
 md += ["", f"## Gem Fossils ({ngm})\n", "Art made by hand (a gem or precious metal x an extinct animal).\n", "| File | Gem | Animal |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "gem"]
+md += ["", f"## Disaster Jaegers ({nja})\n", "Art made by hand (a Pacific Rim style giant robot x a natural disaster).\n", "| File | Disaster |", "|---|---|"]
+md += [f"| `{p['id']}.png` | {p['baseName']} |" for p in pets if p["kind"] == "jaeger"]
 md += ["", f"## Seven Deadly Sins ({nsn})\n", "Art made by hand. The rarest pets.\n", "| File | Sin | Animal |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "sin"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {nti} titan, {ngm} gem, {nsn} sin, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {nti} titan, {ngm} gem, {nja} jaeger, {nsn} sin, {ne} event")

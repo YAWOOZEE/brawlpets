@@ -3033,6 +3033,126 @@
    "baseName": "Copper",
    "animal": "Tasmanian Tiger",
    "name": "Copper Tasmanian Tiger"
+  },
+  {
+   "id": "jaeger-avalanche",
+   "kind": "jaeger",
+   "base": "Avalanche",
+   "baseName": "Avalanche",
+   "animal": "Jaeger",
+   "name": "Avalanche Jaeger"
+  },
+  {
+   "id": "jaeger-blizzard",
+   "kind": "jaeger",
+   "base": "Blizzard",
+   "baseName": "Blizzard",
+   "animal": "Jaeger",
+   "name": "Blizzard Jaeger"
+  },
+  {
+   "id": "jaeger-cyclone",
+   "kind": "jaeger",
+   "base": "Cyclone",
+   "baseName": "Cyclone",
+   "animal": "Jaeger",
+   "name": "Cyclone Jaeger"
+  },
+  {
+   "id": "jaeger-drought",
+   "kind": "jaeger",
+   "base": "Drought",
+   "baseName": "Drought",
+   "animal": "Jaeger",
+   "name": "Drought Jaeger"
+  },
+  {
+   "id": "jaeger-earthquake",
+   "kind": "jaeger",
+   "base": "Earthquake",
+   "baseName": "Earthquake",
+   "animal": "Jaeger",
+   "name": "Earthquake Jaeger"
+  },
+  {
+   "id": "jaeger-flood",
+   "kind": "jaeger",
+   "base": "Flood",
+   "baseName": "Flood",
+   "animal": "Jaeger",
+   "name": "Flood Jaeger"
+  },
+  {
+   "id": "jaeger-hailstorm",
+   "kind": "jaeger",
+   "base": "Hailstorm",
+   "baseName": "Hailstorm",
+   "animal": "Jaeger",
+   "name": "Hailstorm Jaeger"
+  },
+  {
+   "id": "jaeger-heatwave",
+   "kind": "jaeger",
+   "base": "Heatwave",
+   "baseName": "Heatwave",
+   "animal": "Jaeger",
+   "name": "Heatwave Jaeger"
+  },
+  {
+   "id": "jaeger-landslide",
+   "kind": "jaeger",
+   "base": "Landslide",
+   "baseName": "Landslide",
+   "animal": "Jaeger",
+   "name": "Landslide Jaeger"
+  },
+  {
+   "id": "jaeger-sandstorm",
+   "kind": "jaeger",
+   "base": "Sandstorm",
+   "baseName": "Sandstorm",
+   "animal": "Jaeger",
+   "name": "Sandstorm Jaeger"
+  },
+  {
+   "id": "jaeger-thunderstorm",
+   "kind": "jaeger",
+   "base": "Thunderstorm",
+   "baseName": "Thunderstorm",
+   "animal": "Jaeger",
+   "name": "Thunderstorm Jaeger"
+  },
+  {
+   "id": "jaeger-tornado",
+   "kind": "jaeger",
+   "base": "Tornado",
+   "baseName": "Tornado",
+   "animal": "Jaeger",
+   "name": "Tornado Jaeger"
+  },
+  {
+   "id": "jaeger-tsunami",
+   "kind": "jaeger",
+   "base": "Tsunami",
+   "baseName": "Tsunami",
+   "animal": "Jaeger",
+   "name": "Tsunami Jaeger"
+  },
+  {
+   "id": "jaeger-volcanic-eruption",
+   "kind": "jaeger",
+   "base": "Volcanic Eruption",
+   "baseName": "Volcanic Eruption",
+   "animal": "Jaeger",
+   "name": "Volcanic Eruption Jaeger"
+  },
+  {
+   "id": "jaeger-wildfire",
+   "kind": "jaeger",
+   "base": "Wildfire",
+   "baseName": "Wildfire",
+   "animal": "Jaeger",
+   "name": "Wildfire Jaeger"
   }
  ]
 }

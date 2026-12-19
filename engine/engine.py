@@ -296,7 +296,7 @@ def active_event(cfg, t):
 
 
 def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=None):
-    """Egg tier sets the kaiju, candy, fruit, plush, olympian, titan, gem, artist and sin chances and the variant boost; the pet is picked evenly from its kind.
+    """Egg tier sets the kaiju, candy, fruit, plush, olympian, titan, gem, jaeger, artist and sin chances and the variant boost; the pet is picked evenly from its kind.
     Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
@@ -309,14 +309,16 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=Non
     oly_p = e.get("olympianChanceByTier", [0] * 5)[tier]
     titan_p = e.get("titanChanceByTier", [0] * 5)[tier]
     gem_p = e.get("gemChanceByTier", [0] * 5)[tier]
+    jaeger_p = e.get("jaegerChanceByTier", [0] * 5)[tier]
     sin_p = e.get("sinChanceByTier", [0] * 5)[tier]
     oly_end = kaiju_p + candy_p + fruit_p + plush_p + oly_p
-    art_end = oly_end + titan_p + gem_p + e["artistChanceByTier"][tier]
-    special = art_end + sin_p   # kaiju, candy, fruit, plush, olympian, titan, gem, artist, then sin (out of the brawler share); the rest are brawler pets
+    art_end = oly_end + titan_p + gem_p + jaeger_p + e["artistChanceByTier"][tier]
+    special = art_end + sin_p   # kaiju, candy, fruit, plush, olympian, titan, gem, jaeger, artist, then sin (out of the brawler share); the rest are brawler pets
     kind = ("kaiju" if r < kaiju_p else "candy" if r < kaiju_p + candy_p else "fruit" if r < kaiju_p + candy_p + fruit_p
             else "plush" if r < kaiju_p + candy_p + fruit_p + plush_p
             else "olympian" if r < oly_end
             else "titan" if r < oly_end + titan_p else "gem" if r < oly_end + titan_p + gem_p
+            else "jaeger" if r < oly_end + titan_p + gem_p + jaeger_p
             else "artist" if r < art_end else "sin" if r < special else "brawler")
     # force_event: an event name (Christmas boss / gift egg) gives that event's pet even if the egg drops after the event ends
     ev = (force_event, cfg["eggs"]["events"][force_event]) if force_event else active_event(cfg, t)

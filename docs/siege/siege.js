@@ -19,7 +19,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
 const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
-const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0 };
+const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0, jaeger: 0xff8a3d };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
 // water in Brawl Stars. Kaiju: the ones that swim. Candy and Christmas: characters who swim.
 // Artist pets never swim.
@@ -81,7 +81,7 @@ const ROLE_DESC = {
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
   Farm: 'Never attacks. Every wave it grows cash for you, more with each upgrade. Build them early so they pay off.',
 };
-const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', plush: 'Horror plushie', olympian: 'Olympian', event: 'Christmas pet', kaiju: 'Kaiju', sin: 'Deadly Sin', titan: 'Space Titan', gem: 'Gem Fossil' };
+const KIND_NAME = { brawler: 'Brawler pet', artist: 'Artist pet', candy: 'Candy hybrid', fruit: 'Fruit hybrid', plush: 'Horror plushie', olympian: 'Olympian', event: 'Christmas pet', kaiju: 'Kaiju', sin: 'Deadly Sin', titan: 'Space Titan', gem: 'Gem Fossil', jaeger: 'Disaster Jaeger' };
 let mvLoading = null;
 function loadModelViewer() {
   if (!mvLoading) mvLoading = new Promise(res => { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
@@ -218,7 +218,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=60');
+    await import('../app.js?v=61');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }

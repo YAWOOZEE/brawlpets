@@ -83,21 +83,23 @@
     "_seasonHelp": "Eggs each for the rank you end a ranked season on (the stats site's last reading of that season). Exact names like MYTHIC II win over the league name. Lower ranks get nothing."
   },
   "eggs": {
-    "artistChanceByTier": [0.09, 0.12, 0.13, 0.11, 0.07],
-    "candyChanceByTier": [0.025, 0.045, 0.07, 0.095, 0.11],
-    "fruitChanceByTier": [0.025, 0.045, 0.07, 0.095, 0.11],
-    "plushChanceByTier": [0.025, 0.045, 0.07, 0.095, 0.11],
-    "olympianChanceByTier": [0.025, 0.045, 0.07, 0.095, 0.11],
-    "titanChanceByTier": [0.02, 0.035, 0.06, 0.085, 0.105],
-    "gemChanceByTier": [0.02, 0.035, 0.06, 0.085, 0.105],
+    "artistChanceByTier": [0.08, 0.11, 0.12, 0.10, 0.07],
+    "candyChanceByTier": [0.025, 0.04, 0.065, 0.085, 0.10],
+    "fruitChanceByTier": [0.025, 0.04, 0.065, 0.085, 0.10],
+    "plushChanceByTier": [0.025, 0.04, 0.065, 0.085, 0.10],
+    "olympianChanceByTier": [0.025, 0.04, 0.065, 0.085, 0.10],
+    "titanChanceByTier": [0.02, 0.035, 0.055, 0.075, 0.095],
+    "gemChanceByTier": [0.02, 0.035, 0.055, 0.075, 0.095],
+    "jaegerChanceByTier": [0.015, 0.025, 0.045, 0.065, 0.085],
+    "_jaegerHelp": "Chance a pet is a Disaster Jaeger (15: Pacific Rim style robot x natural disaster), by egg tier: the same as kaiju (16). Rolled after gem and before artist. All Jaegers are equally likely; only ones with art can drop.",
     "_titanGemHelp": "Chance a pet is a Space Titan (17) or a Gem Fossil (19), by egg tier: a little rarer than the 30-pet sets (candy/fruit/plush/olympian), commoner than kaiju. Rolled after olympian and before artist. All pets in a set are equally likely; only ones with art can drop.",
     "sinChanceByTier": [0.01, 0.02, 0.035, 0.05, 0.07],
     "_sinHelp": "Chance a pet is one of the Seven Deadly Sins, by egg tier (1% Common up to 7% Legendary): the rarest class. There are only 7, so a given Sin is about 0.14% to 1% per egg. Rolled after artist, out of the brawler share, so every other kind's odds stay the same. All Sins are equally likely; only ones with art can drop.",
     "_olympianHelp": "Chance a pet is an Olympian (Greek god x Plants vs. Zombies 2 style plant), by egg tier: the same as candy, fruit and plush. Rolled after plush and before artist. All Olympians are equally likely; only ones with art can drop.",
     "_plushHelp": "Chance a pet is a horror plushie (horror character x plush toy), by egg tier: the same as candy and fruit hybrids. Rolled after fruit and before artist. All plushies are equally likely; only ones with art can drop.",
     "_fruitHelp": "Chance a pet is a fruit hybrid (video game character x fruit), by egg tier: the same as candy hybrids. Rolled after candy and before artist. All fruit hybrids are equally likely; only ones with art can drop.",
-    "_candyHelp": "Chance a pet is a candy hybrid (cartoon character x candy), by egg tier. Rolled after kaiju, then fruit, plush and olympian (same odds), then artist, then titan and gem, so Common = 1% sin, 1.5% kaiju, 2% each titan/gem, 2.5% each candy/fruit/plush/olympian, 9% artist, 74.5% brawler; Legendary = 7% sin, 9.5% kaiju, 10.5% each titan/gem, 11% each candy/fruit/plush/olympian, 7% artist, 11.5% brawler (less during events). Rarer eggs inflate the rare classes the most: rarity order is sin < kaiju < titan/gem < candy/fruit/plush/olympian < artist. All candy hybrids are equally likely; only ones with art can drop.",
-    "kaijuChanceByTier": [0.015, 0.03, 0.05, 0.075, 0.095],
+    "_candyHelp": "Chance a pet is a candy hybrid (cartoon character x candy), by egg tier. Rolled after kaiju, then fruit, plush and olympian (same odds), then artist, then titan, gem and jaeger, so Common = 1% sin, 1.5% each kaiju/jaeger, 2% each titan/gem, 2.5% each candy/fruit/plush/olympian, 8% artist, 74% brawler; Legendary = 7% sin, 8.5% each kaiju/jaeger, 9.5% each titan/gem, 10% each candy/fruit/plush/olympian, 7% artist, 10% brawler (less during events). Rarer eggs inflate the rare classes the most: rarity order (smallest sets rarest) is sin < kaiju/jaeger < titan/gem < candy/fruit/plush/olympian < artist. All candy hybrids are equally likely; only ones with art can drop.",
+    "kaijuChanceByTier": [0.015, 0.025, 0.045, 0.065, 0.085],
     "_kaijuHelp": "Chance a pet is a kaiju hybrid (kaiju x One Piece), by egg tier. Rolled first, then candy, fruit, plush, olympian, then artist (see _candyHelp). All 16 kaiju (including Gear 5 Luffy SpaceGodzilla) are equally likely. Only kaiju with art in docs/art/pets can drop; with none, the roll gives a brawler pet.",
     "_artistHelp": "Chance a pet is an artist pet instead of a brawler pet, by egg tier (Common..Legendary). The pet itself is then picked evenly from that half of the fixed roster in docs/roster.json (edit engine/make_roster.py).",
     "events": {
@@ -143,6 +145,7 @@
       "olympian": 35,
       "titan": 45,
       "gem": 45,
+      "jaeger": 60,
       "sin": 120,
       "kaiju": 60,
       "ultra": 100
@@ -164,7 +167,7 @@
       "Titanic": 6,
       "Mini": 10
     },
-    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/olympian/titan/gem/kaiju/sin eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
+    "sellShare": 0.75, "_sellHelp": "Unopened eggs sell for this share of their shop price (special eggs by their kind, the rest by tier).", "_shopHelp": "Egg shop prices. Tier eggs roll like boss eggs of that tier. artist/candy/fruit/plush/olympian/titan/gem/jaeger/kaiju/sin eggs always give that kind; the christmas egg (only during the event) always gives a Christmas pet. Those roll finishes and sizes like a Mythic egg (specialVariantTier).",
     "shop": {
       "common": 200,
       "rare": 300,
@@ -179,6 +182,7 @@
       "olympian": 2000,
       "titan": 2500,
       "gem": 2500,
+      "jaeger": 3000,
       "kaiju": 3000,
       "sin": 5000
     },
