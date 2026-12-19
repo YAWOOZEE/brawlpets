@@ -186,6 +186,8 @@ export const FINISHES = {
   Meteor:   { color: 0xff7a2a, note: 'Hits burst into fire: pests right around the target take 35% of the hit' },
   Toxic:    { color: 0x8cff3a, note: 'Hits poison: 30% of the hit every second for 3s (90% more in all)' },
 };
+// Sizes on boosting pets (Support, Artist) also make the boost itself stronger: the +X% they give is multiplied by this.
+export const AURA_SIZE = { Huge: 1.15, Tiny: 1.15, Titanic: 1.3, Mini: 1.3 };
 export const SIZES = {
   Huge:    { dmg: 1.25, cost: 1.2, note: '+25% damage' },
   Tiny:    { rate: 1.25, note: '+25% attack speed' },
@@ -214,7 +216,7 @@ export function towerStats(spec, level = 0) {
     range: (r.range + (sz.range || 0) + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level),
     dmg: r.dmg * (sz.dmg || 1) * up,
     rate: r.rate * (sz.rate || 1) * powi(1.1, level),
-    splash: r.splash || 0, slow: r.slow || null, residue: r.residue || null, freeze: r.freeze || 0, aura: r.aura || null,
+    splash: r.splash || 0, slow: r.slow || null, residue: r.residue || null, freeze: r.freeze || 0, aura: r.aura || null, auraK: AURA_SIZE[spec.size] || 1,
     // the lightning strike grows like the attack: damage with damage, how often with attack speed, reach with range
     bolt: r.bolt ? { dmg: r.bolt.dmg * (sz.dmg || 1) * up, cd: r.bolt.cd / ((sz.rate || 1) * powi(1.1, level)), r: r.bolt.r, delay: r.bolt.delay,
       range: (r.bolt.range + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level) } : null,
@@ -378,7 +380,7 @@ function auraFor(g, t) {
     if (o === t) continue;
     const st = towerStats(o.spec, o.level);
     if (!st.aura || hyp(o.x - t.x, o.z - t.z) > st.range) continue;
-    const lv = 1 + 0.25 * o.level;
+    const lv = (1 + 0.25 * o.level) * st.auraK;   // grows with level, and with size (AURA_SIZE)
     if (st.aura.dmg) b.dmg = Math.max(b.dmg, 1 + st.aura.dmg * lv);
     if (st.aura.rate) b.rate = Math.max(b.rate, 1 + st.aura.rate * lv);
     if (st.aura.range) b.range = Math.max(b.range, 1 + st.aura.range * lv);

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=92';
+import * as S from './sim.js?v=93';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=5';
@@ -92,7 +92,7 @@ function loadModelViewer() {
 const FARM_SIZE = { Huge: '+25% cash per drop, costs 20% more', Tiny: '+25% cash per drop', Titanic: '+50% cash per drop, costs 40% more', Mini: '+50% cash per drop' };
 // Summoners: how many walkers, how often, and how much health each has (= the damage it can deal)
 const finNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_NOTE[spec.finish]) || S.FINISHES[spec.finish].note;
-const sizeNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_SIZE[spec.size]) || S.SIZES[spec.size].note;
+const sizeNote = spec => (S.ROLES[spec.role]?.kind === 'summon' && S.W_SIZE[spec.size]) || S.SIZES[spec.size].note + (S.ROLES[spec.role]?.aura && S.AURA_SIZE[spec.size] ? `, boost ${Math.round((S.AURA_SIZE[spec.size] - 1) * 100)}% stronger` : '');
 const summonLine = (spec, lv) => { const st = S.towerStats(spec, lv); return `${S.SUMMON_N(lv)} × ${fmt(S.walkerHp(spec, lv))} hp every ${(1 / st.rate).toFixed(1)}s`; };
 const ringR = (spec, lv) => { const k = S.ROLES[spec.role].kind; return k === 'summon' || (k === 'farm' && !S.FARM_PING.has(spec.finish)) ? 0.6 : S.towerStats(spec, lv).range; };
 const farmLine = (spec, lv) => { const c = S.farmCash(spec, lv), n = S.farmDrops(spec, lv); return `$${c} × ${n} = $${c * n}`; };
@@ -138,7 +138,7 @@ function howItWorks(spec, st, mx) {
   if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
   if (st.residue) { const r = st.residue; L.push(`Leaves syrup over the whole splash for ${r.dur}s: pests walking on it (not flyers) are slowed ${Math.round(r.slow * 100)}% and take ${Math.round(r.dps * 100)}% of the hit every second (${hit(d0 * r.dps, d1 * r.dps)}/s), ignoring armor`); }
   if (st.aura) {
-    const a = st.aura, pct = (v, lv) => Math.round(v * (1 + 0.25 * lv) * 100);
+    const a = st.aura, pct = (v, lv) => Math.round(v * (1 + 0.25 * lv) * st.auraK * 100);
     const parts = [a.dmg && `+${pct(a.dmg, 0)}% → +${pct(a.dmg, S.MAX_LEVEL)}% damage`, a.rate && `+${pct(a.rate, 0)}% → +${pct(a.rate, S.MAX_LEVEL)}% attack speed`, a.range && `+${pct(a.range, 0)}% → +${pct(a.range, S.MAX_LEVEL)}% range`].filter(Boolean);
     L.push(`Boosts every other pet within its range: ${parts.join(', ')} (grows with its level; boosts of the same kind don't stack, the biggest one counts)`);
   }
