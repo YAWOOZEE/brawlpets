@@ -13,7 +13,7 @@ const CELL = 2;   // world units per plot
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const DRAW_MAX = TOUCH ? 16 : 40;   // pets drawn at once (phones get fewer)
 const SIZE_H = { Huge: 1.2, Tiny: 0.75, Titanic: 1.45, Mini: 0.6 };
-const KIND_ICON = { brawler: '⚔️', artist: '★', candy: '🍬', fruit: '🍓', plush: '🧸', olympian: '🏛️', event: '🎄', kaiju: '🦖', sin: '😈' };
+const KIND_ICON = { brawler: '⚔️', artist: '★', candy: '🍬', fruit: '🍓', plush: '🧸', olympian: '🏛️', event: '🎄', kaiju: '🦖', sin: '😈', titan: '🪐', gem: '💎' };
 const LSV = { get(k, d) { try { return JSON.parse(localStorage.getItem('bpv_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bpv_' + k, JSON.stringify(v)); } catch { } } };
 function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 
@@ -32,7 +32,7 @@ function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=59');
+    await import('../app.js?v=60');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -2258,8 +2258,8 @@ function mapHTML() {
 }
 
 // ---------- the Collection Museum ----------
-const KIND_ORDER = ['sin', 'olympian', 'kaiju', 'event', 'plush', 'candy', 'fruit', 'artist', 'brawler'];
-const KIND_NAME = { sin: 'Seven Deadly Sins', olympian: 'Olympians', kaiju: 'Kaiju', event: 'Event pets', plush: 'Plushies', candy: 'Candy pets', fruit: 'Fruit pets', artist: 'Artists', brawler: 'Brawlers' };
+const KIND_ORDER = ['sin', 'olympian', 'kaiju', 'titan', 'gem', 'event', 'plush', 'candy', 'fruit', 'artist', 'brawler'];
+const KIND_NAME = { sin: 'Seven Deadly Sins', titan: 'Space Titans', gem: 'Gem Fossils', olympian: 'Olympians', kaiju: 'Kaiju', event: 'Event pets', plush: 'Plushies', candy: 'Candy pets', fruit: 'Fruit pets', artist: 'Artists', brawler: 'Brawlers' };
 function ownedSpecies() { const m = new Map(); for (const x of MYPETS) { const c = m.get(x.pet.id); if (!c || BP.petRate(x.pet) > BP.petRate(c.pet)) m.set(x.pet.id, x); } return m; }
 function museumHTML() {
   const own = ownedSpecies(), all = Object.values(BYID), M2 = V.museum, built = S.ofType(town, 'museum').some(b => b.lvl >= 1);
@@ -2431,7 +2431,7 @@ function museumRoom({ g, at, boxes, spots, stations, room, w, d, X, Z }) {
   const L2 = museumLayout(), own = ownedSpecies(), peds = [];
   const pedGeo = new THREE.CylinderGeometry(0.5, 0.58, 0.8, 16), total = L2.secs.reduce((n, s2) => n + s2.list.length, 0);
   const pedMesh = new THREE.InstancedMesh(pedGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), total); pedMesh.receiveShadow = true;
-  const mtx = new THREE.Matrix4(), col = new THREE.Color(), kc = { sin: 0xffb0c8, olympian: 0xffe9a0, kaiju: 0xb8d8a8, event: 0xffc8c8, plush: 0xe8d0ff, candy: 0xffd0e6, fruit: 0xffe0b8, artist: 0xd0e8ff, brawler: 0xe8e2d4 };
+  const mtx = new THREE.Matrix4(), col = new THREE.Color(), kc = { sin: 0xffb0c8, titan: 0xc8d0ff, gem: 0xb8f0ea, olympian: 0xffe9a0, kaiju: 0xb8d8a8, event: 0xffc8c8, plush: 0xe8d0ff, candy: 0xffd0e6, fruit: 0xffe0b8, artist: 0xd0e8ff, brawler: 0xe8e2d4 };
   let z = d / 2 - 5, k = 0;
   for (const sec of L2.secs) {
     const n2 = sec.list.filter(p => own.has(p.id)).length;

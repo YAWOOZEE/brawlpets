@@ -2745,6 +2745,294 @@
    "baseName": "Sloth",
    "animal": "Sloth",
    "name": "Sloth"
+  },
+  {
+   "id": "titan-astronaut",
+   "kind": "titan",
+   "base": "Astronaut",
+   "baseName": "Astronaut",
+   "animal": "Space Titan",
+   "name": "Astronaut Titan"
+  },
+  {
+   "id": "titan-black-hole",
+   "kind": "titan",
+   "base": "Black Hole",
+   "baseName": "Black Hole",
+   "animal": "Space Titan",
+   "name": "Black Hole Titan"
+  },
+  {
+   "id": "titan-earth",
+   "kind": "titan",
+   "base": "Earth",
+   "baseName": "Earth",
+   "animal": "Space Titan",
+   "name": "Earth Titan"
+  },
+  {
+   "id": "titan-galaxy",
+   "kind": "titan",
+   "base": "Galaxy",
+   "baseName": "Galaxy",
+   "animal": "Space Titan",
+   "name": "Galaxy Titan"
+  },
+  {
+   "id": "titan-jupiter",
+   "kind": "titan",
+   "base": "Jupiter",
+   "baseName": "Jupiter",
+   "animal": "Space Titan",
+   "name": "Jupiter Titan"
+  },
+  {
+   "id": "titan-mars",
+   "kind": "titan",
+   "base": "Mars",
+   "baseName": "Mars",
+   "animal": "Space Titan",
+   "name": "Mars Titan"
+  },
+  {
+   "id": "titan-mercury",
+   "kind": "titan",
+   "base": "Mercury",
+   "baseName": "Mercury",
+   "animal": "Space Titan",
+   "name": "Mercury Titan"
+  },
+  {
+   "id": "titan-moon",
+   "kind": "titan",
+   "base": "Moon",
+   "baseName": "Moon",
+   "animal": "Space Titan",
+   "name": "Moon Titan"
+  },
+  {
+   "id": "titan-neptune",
+   "kind": "titan",
+   "base": "Neptune",
+   "baseName": "Neptune",
+   "animal": "Space Titan",
+   "name": "Neptune Titan"
+  },
+  {
+   "id": "titan-saturn",
+   "kind": "titan",
+   "base": "Saturn",
+   "baseName": "Saturn",
+   "animal": "Space Titan",
+   "name": "Saturn Titan"
+  },
+  {
+   "id": "titan-solar-flare",
+   "kind": "titan",
+   "base": "Solar Flare",
+   "baseName": "Solar Flare",
+   "animal": "Space Titan",
+   "name": "Solar Flare Titan"
+  },
+  {
+   "id": "titan-star",
+   "kind": "titan",
+   "base": "Star",
+   "baseName": "Star",
+   "animal": "Space Titan",
+   "name": "Star Titan"
+  },
+  {
+   "id": "titan-sun",
+   "kind": "titan",
+   "base": "Sun",
+   "baseName": "Sun",
+   "animal": "Space Titan",
+   "name": "Sun Titan"
+  },
+  {
+   "id": "titan-supernova",
+   "kind": "titan",
+   "base": "Supernova",
+   "baseName": "Supernova",
+   "animal": "Space Titan",
+   "name": "Supernova Titan"
+  },
+  {
+   "id": "titan-uranus",
+   "kind": "titan",
+   "base": "Uranus",
+   "baseName": "Uranus",
+   "animal": "Space Titan",
+   "name": "Uranus Titan"
+  },
+  {
+   "id": "titan-venus",
+   "kind": "titan",
+   "base": "Venus",
+   "baseName": "Venus",
+   "animal": "Space Titan",
+   "name": "Venus Titan"
+  },
+  {
+   "id": "titan-white-hole",
+   "kind": "titan",
+   "base": "White Hole",
+   "baseName": "White Hole",
+   "animal": "Space Titan",
+   "name": "White Hole Titan"
+  },
+  {
+   "id": "amber-sabertooth",
+   "kind": "gem",
+   "base": "Amber",
+   "baseName": "Amber",
+   "animal": "Sabertooth",
+   "name": "Amber Sabertooth"
+  },
+  {
+   "id": "amethyst-spinosaurus",
+   "kind": "gem",
+   "base": "Amethyst",
+   "baseName": "Amethyst",
+   "animal": "Spinosaurus",
+   "name": "Amethyst Spinosaurus"
+  },
+  {
+   "id": "azurite-brachiosaurus",
+   "kind": "gem",
+   "base": "Azurite",
+   "baseName": "Azurite",
+   "animal": "Brachiosaurus",
+   "name": "Azurite Brachiosaurus"
+  },
+  {
+   "id": "diamond-woolly-mammoth",
+   "kind": "gem",
+   "base": "Diamond",
+   "baseName": "Diamond",
+   "animal": "Woolly Mammoth",
+   "name": "Diamond Woolly Mammoth"
+  },
+  {
+   "id": "opal-dodo",
+   "kind": "gem",
+   "base": "Opal",
+   "baseName": "Opal",
+   "animal": "Dodo",
+   "name": "Opal Dodo"
+  },
+  {
+   "id": "fluorite-golden-toad",
+   "kind": "gem",
+   "base": "Fluorite",
+   "baseName": "Fluorite",
+   "animal": "Golden Toad",
+   "name": "Fluorite Golden Toad"
+  },
+  {
+   "id": "garnet-pyrenean-ibex",
+   "kind": "gem",
+   "base": "Garnet",
+   "baseName": "Garnet",
+   "animal": "Pyrenean Ibex",
+   "name": "Garnet Pyrenean Ibex"
+  },
+  {
+   "id": "gold-triceratops",
+   "kind": "gem",
+   "base": "Gold",
+   "baseName": "Gold",
+   "animal": "Triceratops",
+   "name": "Gold Triceratops"
+  },
+  {
+   "id": "topaz-irish-elk",
+   "kind": "gem",
+   "base": "Topaz",
+   "baseName": "Topaz",
+   "animal": "Irish Elk",
+   "name": "Topaz Irish Elk"
+  },
+  {
+   "id": "jade-velociraptor",
+   "kind": "gem",
+   "base": "Jade",
+   "baseName": "Jade",
+   "animal": "Velociraptor",
+   "name": "Jade Velociraptor"
+  },
+  {
+   "id": "malachite-sarcosuchus",
+   "kind": "gem",
+   "base": "Malachite",
+   "baseName": "Malachite",
+   "animal": "Sarcosuchus",
+   "name": "Malachite Sarcosuchus"
+  },
+  {
+   "id": "marble-dire-wolf",
+   "kind": "gem",
+   "base": "Marble",
+   "baseName": "Marble",
+   "animal": "Dire Wolf",
+   "name": "Marble Dire Wolf"
+  },
+  {
+   "id": "lapis-meganeura",
+   "kind": "gem",
+   "base": "Lapis",
+   "baseName": "Lapis",
+   "animal": "Meganeura",
+   "name": "Lapis Meganeura"
+  },
+  {
+   "id": "obsidian-t-rex",
+   "kind": "gem",
+   "base": "Obsidian",
+   "baseName": "Obsidian",
+   "animal": "T-Rex",
+   "name": "Obsidian T-Rex"
+  },
+  {
+   "id": "peridot-doedicurus",
+   "kind": "gem",
+   "base": "Peridot",
+   "baseName": "Peridot",
+   "animal": "Doedicurus",
+   "name": "Peridot Doedicurus"
+  },
+  {
+   "id": "ruby-pterodactyl",
+   "kind": "gem",
+   "base": "Ruby",
+   "baseName": "Ruby",
+   "animal": "Pterodactyl",
+   "name": "Ruby Pterodactyl"
+  },
+  {
+   "id": "sapphire-stegosaurus",
+   "kind": "gem",
+   "base": "Sapphire",
+   "baseName": "Sapphire",
+   "animal": "Stegosaurus",
+   "name": "Sapphire Stegosaurus"
+  },
+  {
+   "id": "silver-moa",
+   "kind": "gem",
+   "base": "Silver",
+   "baseName": "Silver",
+   "animal": "Moa",
+   "name": "Silver Moa"
+  },
+  {
+   "id": "copper-tasmanian-tiger",
+   "kind": "gem",
+   "base": "Copper",
+   "baseName": "Copper",
+   "animal": "Tasmanian Tiger",
+   "name": "Copper Tasmanian Tiger"
   }
  ]
 }

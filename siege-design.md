@@ -224,3 +224,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - Bosses after wave 20: health x1.5 -> x1.25 (BOSS_LATE).
 - 2026-12-18: Summoner (plush) walker health/damage 36 -> 72 (2x buff).
 - 2026-12-18: Summoner (plush) base cost 400 -> 600.
+- 2026-12-18: New kinds Space Titan (17) and Gem Fossil (19): no Siege role yet (random brawler role, like Sins). Egg odds rebalanced: kaiju 1.5-9.5%, titan/gem 2-10.5%, candy-group 2.5-11%, artist 9-7%.

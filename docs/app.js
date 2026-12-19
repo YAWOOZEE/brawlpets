@@ -12,7 +12,7 @@ const icon = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
 const title = s => String(s || '').toLowerCase().replace(/(^|[\s\-&.])(\w)/g, (m, a, b) => a + b.toUpperCase());
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TYPE_LABEL = { rival: 'Rival', random: 'Random', team: 'Rival Team' };
-const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas', artist: 'artist', candy: 'candy', fruit: 'fruit', plush: 'plush', olympian: 'olympian', kaiju: 'kaiju', sin: 'sin' };
+const TIER_FILE = { 0: 'common', 1: 'rare', 2: 'epic', 3: 'mythic', 4: 'legendary', xmas: 'christmas', artist: 'artist', candy: 'candy', fruit: 'fruit', plush: 'plush', olympian: 'olympian', titan: 'titan', gem: 'gem', kaiju: 'kaiju', sin: 'sin' };
 
 let CFG, ROSTER, STATE, GAMES, GBY, ME, PARTNER, ARTV = {}, MODELS = new Set();
 // art/versions.json (written by shrink-art.sh) fingerprints each image, so replaced art skips the browser cache
@@ -35,19 +35,19 @@ async function load() {
   for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
-const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], candy: ['Candy', '#ff6fb5'], fruit: ['Fruit', '#ffb02e'], plush: ['Plush', '#3fd6c6'], olympian: ['Olympian', '#f5c542'], kaiju: ['Kaiju', '#3dff9a'], sin: ['Sin', '#d4145a'] };
+const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], candy: ['Candy', '#ff6fb5'], fruit: ['Fruit', '#ffb02e'], plush: ['Plush', '#3fd6c6'], olympian: ['Olympian', '#f5c542'], titan: ['Titan', '#7b8cff'], gem: ['Gem', '#3ee0d0'], kaiju: ['Kaiju', '#3dff9a'], sin: ['Sin', '#d4145a'] };
 const tierName = t => SPECIAL_TIER[t]?.[0] ?? CFG.tiers[t];
 const tierColor = t => SPECIAL_TIER[t]?.[1] ?? CFG.tierColors[t];
 // egg look: event eggs (Christmas bosses, gift, shop) show as Christmas eggs; shop Artist/Candy/Kaiju eggs have their own
-const eT = e => e.event ? 'xmas' : e.shop === 'artist' || e.shop === 'candy' || e.shop === 'fruit' || e.shop === 'plush' || e.shop === 'olympian' || e.shop === 'kaiju' || e.shop === 'sin' ? e.shop : e.tier;
+const eT = e => e.event ? 'xmas' : e.shop === 'artist' || e.shop === 'candy' || e.shop === 'fruit' || e.shop === 'plush' || e.shop === 'olympian' || e.shop === 'titan' || e.shop === 'gem' || e.shop === 'kaiju' || e.shop === 'sin' ? e.shop : e.tier;
 const player = tag => CFG.players.find(p => p.tag === tag);
 const playerByKey = k => CFG.players.find(p => p.key === k);
 const bossById = id => STATE.bosses.find(b => b.id === id);
 const rosterPet = pet => ROSTER.by[pet.id] || { id: pet.id, name: '???', kind: pet.kind, baseName: '?', animal: '?' };
 const petName = pet => rosterPet(pet).name;
 const isUltra = pet => !!ROSTER.by[pet.id]?.ultra;
-const petTags = pet => [isUltra(pet) ? 'ultra' : null, pet.kind === 'sin' ? 'sin' : pet.kind === 'kaiju' ? 'kaiju' : pet.kind === 'candy' ? 'candy' : pet.kind === 'fruit' ? 'fruit' : pet.kind === 'plush' ? 'plush' : pet.kind === 'olympian' ? 'olympian' : pet.kind === 'artist' ? 'artist' : pet.kind === 'event' ? ROSTER.by[pet.id]?.event : null, pet.finish, pet.size].filter(Boolean);
-const TAGNAME = { artist: '★ Artist', candy: '🍬 Candy', fruit: '🍓 Fruit', plush: '🧸 Plush', olympian: '🏛️ Olympian', kaiju: '🦖 Kaiju', sin: '😈 Deadly Sin', ultra: '✦ ULTRA', christmas: '🎄 Christmas' };
+const petTags = pet => [isUltra(pet) ? 'ultra' : null, pet.kind === 'sin' ? 'sin' : pet.kind === 'kaiju' ? 'kaiju' : pet.kind === 'candy' ? 'candy' : pet.kind === 'fruit' ? 'fruit' : pet.kind === 'plush' ? 'plush' : pet.kind === 'olympian' ? 'olympian' : pet.kind === 'titan' ? 'titan' : pet.kind === 'gem' ? 'gem' : pet.kind === 'artist' ? 'artist' : pet.kind === 'event' ? ROSTER.by[pet.id]?.event : null, pet.finish, pet.size].filter(Boolean);
+const TAGNAME = { artist: '★ Artist', candy: '🍬 Candy', fruit: '🍓 Fruit', plush: '🧸 Plush', olympian: '🏛️ Olympian', titan: '🪐 Space Titan', gem: '💎 Gem Fossil', kaiju: '🦖 Kaiju', sin: '😈 Deadly Sin', ultra: '✦ ULTRA', christmas: '🎄 Christmas' };
 // Limited-time event running now (config eggs.events), or null.
 const liveEvent = () => { const now = new Date().toISOString(); const e = Object.entries(CFG.eggs.events || {}).find(([, v]) => v.from <= now && now < v.to); return e ? { key: e[0], ...e[1] } : null; };
 const evEnd = ev => new Date(new Date(ev.to) - 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -773,7 +773,7 @@ function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
   const eqp = SYNC.url && CFG.coins && when && ownerTag === ME && !valleyFounded(ME) && ownership().own[uid] === ME ? equipPlan(uid) : null;
   const has3d = MODELS.has(pet.id);
   openModal(`<div class="viewer">${petStage(pet, { tier: egg.tier, size: 'lg', tilt: true, model: true })}</div>
-    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' || r.kind === 'candy' || r.kind === 'fruit' || r.kind === 'plush' || r.kind === 'olympian' || r.kind === 'sin' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
+    <div class="vname">${esc(r.name)}</div><div class="vsub">${esc(r.baseName)}${r.kind === 'artist' ? ' (artist)' : r.kind === 'kaiju' ? ' (One Piece)' : ''} × ${esc(r.kind === 'kaiju' || r.kind === 'event' || r.kind === 'candy' || r.kind === 'fruit' || r.kind === 'plush' || r.kind === 'olympian' || r.kind === 'titan' || r.kind === 'gem' || r.kind === 'sin' ? r.animal : title(r.animal))}${r.kind === 'event' ? ` · ${esc(CFG.eggs.events?.[r.event]?.name || r.event)} limited edition` : ''}</div>
     <div class="tags" style="margin-top:6px">${tagHTML(pet)}</div>
     ${musicHTML(pet)}
     <div class="vrows">
@@ -811,14 +811,14 @@ function hatchFlow(eggs) {
     const stage = $('.hstage', ov); stage.innerHTML = eggArt(eT(egg), 'big');
     const eg = $('.eggart', stage);
     await anim(eg, [{ transform: 'translateY(-60vh)' }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(-20px)', offset: .88 }, { transform: 'translateY(0)' }], 650, { easing: 'ease-in' });
-    const rare = pet.kind === 'artist' || pet.kind === 'candy' || pet.kind === 'fruit' || pet.kind === 'plush' || pet.kind === 'olympian' || pet.kind === 'kaiju' || pet.kind === 'sin' || pet.kind === 'event' || pet.finish || pet.size, need = pet.kind === 'sin' ? 9 : pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
+    const rare = pet.kind === 'artist' || pet.kind === 'candy' || pet.kind === 'fruit' || pet.kind === 'plush' || pet.kind === 'olympian' || pet.kind === 'titan' || pet.kind === 'gem' || pet.kind === 'kaiju' || pet.kind === 'sin' || pet.kind === 'event' || pet.finish || pet.size, need = pet.kind === 'sin' ? 9 : pet.kind === 'kaiju' ? 7 : rare ? 5 : 3;
     let taps = 0; const t0 = performance.now();
     await new Promise(res => {
       const loop = now => {
         const k = Math.min(1, taps / need + (now - t0) / 9000), t = now / 1000;
         eg.style.transform = `rotate(${(Math.sin(t * (14 + k * 22)) * (3 + k * 16)).toFixed(2)}deg) scale(${(1 + k * .08).toFixed(3)})`;
         eg.style.setProperty('--glow', (k * (rare ? 1 : .6)).toFixed(2));
-        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'sin' ? '#d4145a' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'candy' ? '#ff6fb5' : pet.kind === 'fruit' ? '#ffb02e' : pet.kind === 'plush' ? '#3fd6c6' : pet.kind === 'olympian' ? '#f5c542' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : pet.size === 'Mini' ? '#ff9ad5' : '#ffc93c');
+        if (rare && k > .5) eg.style.setProperty('--tc', isUltra(pet) ? '#ffffff' : pet.kind === 'sin' ? '#d4145a' : pet.kind === 'kaiju' ? '#3dff9a' : pet.kind === 'candy' ? '#ff6fb5' : pet.kind === 'fruit' ? '#ffb02e' : pet.kind === 'plush' ? '#3fd6c6' : pet.kind === 'olympian' ? '#f5c542' : pet.kind === 'titan' ? '#7b8cff' : pet.kind === 'gem' ? '#3ee0d0' : pet.kind === 'event' ? '#ff4d5e' : pet.size === 'Titanic' ? '#ff2a6a' : pet.size === 'Mini' ? '#ff9ad5' : '#ffc93c');
         if (k >= 1) return res();
         raf = requestAnimationFrame(loop);
       };
@@ -833,7 +833,7 @@ function hatchFlow(eggs) {
     await anim($('.pstage', stage), [{ transform: 'scale(.1) translateY(80px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .65 }, { transform: 'scale(1)', opacity: 1 }], 650);
     const r = rosterPet(pet);
     const vname = [pet.finish, pet.size].filter(Boolean).join(' ');
-    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'sin' ? `😈 ${vname ? vname.toUpperCase() + ' ' : ''}DEADLY SIN: ${petName(pet).toUpperCase()}!!! 😈` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' || pet.size === 'Mini' ? `${vname.toUpperCase()}!!` : pet.kind === 'candy' ? `🍬 ${vname ? vname.toUpperCase() + ' ' : ''}CANDY HYBRID! 🍬` : pet.kind === 'fruit' ? `🍓 ${vname ? vname.toUpperCase() + ' ' : ''}FRUIT HYBRID! 🍓` : pet.kind === 'plush' ? `🧸 ${vname ? vname.toUpperCase() + ' ' : ''}HORROR PLUSH! 🧸` : pet.kind === 'olympian' ? `🏛️ ${vname ? vname.toUpperCase() + ' ' : ''}OLYMPIAN! 🏛️` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
+    const headline = isUltra(pet) ? `✦ ULTRA RARE${vname ? ' ' + vname.toUpperCase() : ''}!!! ✦` : pet.kind === 'sin' ? `😈 ${vname ? vname.toUpperCase() + ' ' : ''}DEADLY SIN: ${petName(pet).toUpperCase()}!!! 😈` : pet.kind === 'kaiju' ? `${vname ? vname.toUpperCase() + ' ' : ''}KAIJU HYBRID!!` : pet.kind === 'event' ? `🎄 ${vname ? vname.toUpperCase() + ' ' : ''}${(CFG.eggs.events?.[r.event]?.name || '').toUpperCase()} PET! 🎄` : pet.size === 'Titanic' || pet.size === 'Mini' ? `${vname.toUpperCase()}!!` : pet.kind === 'candy' ? `🍬 ${vname ? vname.toUpperCase() + ' ' : ''}CANDY HYBRID! 🍬` : pet.kind === 'fruit' ? `🍓 ${vname ? vname.toUpperCase() + ' ' : ''}FRUIT HYBRID! 🍓` : pet.kind === 'plush' ? `🧸 ${vname ? vname.toUpperCase() + ' ' : ''}HORROR PLUSH! 🧸` : pet.kind === 'olympian' ? `🏛️ ${vname ? vname.toUpperCase() + ' ' : ''}OLYMPIAN! 🏛️` : pet.kind === 'titan' ? `🪐 ${vname ? vname.toUpperCase() + ' ' : ''}SPACE TITAN!! 🪐` : pet.kind === 'gem' ? `💎 ${vname ? vname.toUpperCase() + ' ' : ''}GEM FOSSIL!! 💎` : pet.kind === 'artist' ? (vname ? `${vname} artist pet!` : 'ARTIST PET!') : vname ? `${vname}!` : 'New pet!';
     $('.htext', ov).innerHTML = `<div class="sub">${headline}</div><div class="lilita">${esc(r.name)}</div><div class="tags">${tagHTML(pet)}</div>`;
     const btns = $('.hbtns', ov);
     if (pet.kind === 'artist' && ROSTER.artists[r.base]?.song) {
@@ -862,7 +862,7 @@ function renderEggs() {
     <div class="eggs">${list.map(e => { return `<div class="eggslot"><button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>${SYNC.url && CFG.coins ? `<button class="sellegg" data-sell="${e.id}">Sell 🪙 ${fmtC(eggSellValue(e))}</button>` : ''}</div>`; }).join('')}</div>
     ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
     ${shopHTML()}
-    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for kaiju hybrids (${+(CFG.eggs.kaijuChanceByTier[0] * 100).toFixed(1)}%–${+(CFG.eggs.kaijuChanceByTier[4] * 100).toFixed(1)}%), candy hybrids (${Math.round(CFG.eggs.candyChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.candyChanceByTier[4] * 100)}%), fruit hybrids (${Math.round((CFG.eggs.fruitChanceByTier || [0, 0, 0, 0, 0])[0] * 100)}%–${Math.round((CFG.eggs.fruitChanceByTier || [0, 0, 0, 0, 0])[4] * 100)}%), horror plushies (${Math.round((CFG.eggs.plushChanceByTier || [0, 0, 0, 0, 0])[0] * 100)}%–${Math.round((CFG.eggs.plushChanceByTier || [0, 0, 0, 0, 0])[4] * 100)}%), Olympians (${Math.round((CFG.eggs.olympianChanceByTier || [0, 0, 0, 0, 0])[0] * 100)}%–${Math.round((CFG.eggs.olympianChanceByTier || [0, 0, 0, 0, 0])[4] * 100)}%), artist pets (${Math.round(CFG.eggs.artistChanceByTier[0] * 100)}%–${Math.round(CFG.eggs.artistChanceByTier[4] * 100)}%) and variants.</p>`;
+    <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for ${[['sinChanceByTier', 'Deadly Sins'], ['kaijuChanceByTier', 'kaiju hybrids'], ['titanChanceByTier', 'Space Titans'], ['gemChanceByTier', 'Gem Fossils'], ['candyChanceByTier', 'candy hybrids'], ['fruitChanceByTier', 'fruit hybrids'], ['plushChanceByTier', 'horror plushies'], ['olympianChanceByTier', 'Olympians'], ['artistChanceByTier', 'artist pets']].filter(([k]) => CFG.eggs[k]).map(([k, n]) => `${n} (${+(CFG.eggs[k][0] * 100).toFixed(1)}%–${+(CFG.eggs[k][4] * 100).toFixed(1)}%)`).join(', ')} and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
   $$('[data-buy]', el).forEach(b => b.onclick = () => buyFlow(b.dataset.buy));
   $$('[data-egg]', el).forEach(b => b.onclick = () => hatchFlow([list.find(e => e.id === b.dataset.egg)]));
@@ -928,13 +928,13 @@ function renderPets() {
   const found = new Set(pets.map(p => p.id));
   const count = (kind, only = () => true) => ROSTER.pets.filter(p => p.kind === kind && only(p)).length, has = p => found.has(p.id);
   const nb = count('brawler'), na = count('artist'), nk = count('kaiju'), fb = count('brawler', has), fa = count('artist', has), fk = count('kaiju', has);
-  const nc = count('candy'), fc = count('candy', has), nfr = count('fruit'), ffr = count('fruit', has), npl = count('plush'), fpl = count('plush', has), nol = count('olympian'), fol = count('olympian', has), nsn = count('sin'), fsn = count('sin', has);
+  const nc = count('candy'), fc = count('candy', has), nfr = count('fruit'), ffr = count('fruit', has), npl = count('plush'), fpl = count('plush', has), nol = count('olympian'), fol = count('olympian', has), nti = count('titan'), fti = count('titan', has), ngm = count('gem'), fgm = count('gem', has), nsn = count('sin'), fsn = count('sin', has);
   const variants = pets.filter(p => p.finish || p.size).length;
   const ne = count('event'), fe = count('event', has);
   const together = new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery).map(x => x.egg.pet.id)));
   const evName = k => CFG.eggs.events?.[k]?.name || k;
   const fgs = PV.owner === ME && SYNC.url ? fuseGroups() : [];
-  const filters = { all: 'All', ...(PV.owner === ME && SYNC.url ? { fuse: `🧬 Fuse${fgs.length ? ` (${fgs.length})` : ''}` } : {}), event: '🎄 Christmas', sin: '😈 Sins', kaiju: '🦖 Kaiju', candy: '🍬 Candy', fruit: '🍓 Fruit', plush: '🧸 Plush', olympian: '🏛️ Olympian', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
+  const filters = { all: 'All', ...(PV.owner === ME && SYNC.url ? { fuse: `🧬 Fuse${fgs.length ? ` (${fgs.length})` : ''}` } : {}), event: '🎄 Christmas', sin: '😈 Sins', kaiju: '🦖 Kaiju', titan: '🪐 Titans', gem: '💎 Gems', candy: '🍬 Candy', fruit: '🍓 Fruit', plush: '🧸 Plush', olympian: '🏛️ Olympian', artist: '★ Artists', brawler: 'Brawlers', variant: 'Variants', index: '📖 Index' };
   const seg = CFG.players.map(p => `<button data-owner="${p.tag}" class="${PV.owner === p.tag ? 'on' : ''}">${p.tag === ME ? 'Mine' : esc(p.name) + "'s"}</button>`).join('');
   let body;
   if (PV.filter === 'fuse' && PV.owner !== ME) PV.filter = 'all';
@@ -951,6 +951,8 @@ function renderPets() {
       <h4 class="sec">Fruit hybrids ${ffr}/${nfr}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'fruit').map(card).join('')}</div>
       <h4 class="sec">Horror plushies ${fpl}/${npl}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'plush').map(card).join('')}</div>
       <h4 class="sec">Olympians ${fol}/${nol}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'olympian').map(card).join('')}</div>
+      <h4 class="sec">🪐 Space Titans ${fti}/${nti}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'titan').map(card).join('')}</div>
+      <h4 class="sec">💎 Gem Fossils ${fgm}/${ngm}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'gem').map(card).join('')}</div>
       <h4 class="sec">Kaiju hybrids ${fk}/${nk}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'kaiju').map(card).join('')}</div>
       <h4 class="sec">😈 Seven Deadly Sins ${fsn}/${nsn}</h4><div class="index">${ROSTER.pets.filter(p => p.kind === 'sin').map(card).join('')}</div>
       ${[...new Set(ROSTER.pets.filter(p => p.kind === 'event').map(p => p.event))].map(k => { const l = ROSTER.pets.filter(p => p.event === k), ev = CFG.eggs.events?.[k];
@@ -963,6 +965,7 @@ function renderPets() {
     if (PV.filter === 'plush') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'plush');
     if (PV.filter === 'olympian') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'olympian');
     if (PV.filter === 'sin') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'sin');
+    if (PV.filter === 'titan' || PV.filter === 'gem') list = all.filter(x => !x.mystery && x.egg.pet.kind === PV.filter);
     if (PV.filter === 'kaiju') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'kaiju');
     if (PV.filter === 'event') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'event');
     if (PV.filter === 'brawler') list = all.filter(x => !x.mystery && x.egg.pet.kind === 'brawler');
@@ -975,7 +978,7 @@ function renderPets() {
   }
   const nIn = incoming().length;
   el.innerHTML = `<div class="row"><h2>Pets</h2>${SYNC.url ? `<button class="btn tradebtn" id="opentrades">🔁 Trades${nIn ? `<em>${nIn}</em>` : ''}</button>` : ''}<div class="seg">${seg}</div></div>
-    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fc}/${nc}</b><small>candy</small></div><div><b>${ffr}/${nfr}</b><small>fruit</small></div><div><b>${fpl}/${npl}</b><small>plush</small></div><div><b>${fol}/${nol}</b><small>olympian</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div><b>${fsn}/${nsn}</b><small>sins</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
+    <div class="progress"><div><b>${pets.length}</b><small>pets</small></div><div><b>${fb}/${nb}</b><small>brawler pets</small></div><div><b>${fa}/${na}</b><small>artist pets</small></div><div><b>${fc}/${nc}</b><small>candy</small></div><div><b>${ffr}/${nfr}</b><small>fruit</small></div><div><b>${fpl}/${npl}</b><small>plush</small></div><div><b>${fol}/${nol}</b><small>olympian</small></div><div><b>${fk}/${nk}</b><small>kaiju</small></div><div><b>${fti}/${nti}</b><small>titans</small></div><div><b>${fgm}/${ngm}</b><small>gems</small></div><div><b>${fsn}/${nsn}</b><small>sins</small></div><div class="evbox"><b>${fe}/${ne}</b><small>🎄 Christmas</small></div><div><b>${variants}</b><small>variants</small></div></div>
     ${SYNC.url && CFG.coins && PV.filter !== 'index' && PV.filter !== 'fuse' ? equipPanel(PV.owner) : ''}
     <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-f="${k}" class="${PV.filter === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     ${PV.filter !== 'index' && PV.filter !== 'fuse' ? `<div class="sortby">Sort <select id="psort">${Object.entries(SORTS).filter(([k]) => k !== 'coins' || CFG.coins).map(([k, v]) => `<option value="${k}"${PV.sort === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
@@ -1009,7 +1012,7 @@ function eggSellKey(e) { return e.shop || (e.event === 'christmas' ? 'christmas'
 const eggSellValue = e => Math.round((COIN().shop[eggSellKey(e)] || 0) * (COIN().sellShare ?? 0.75));
 const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
-const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, fruit: { name: 'Fruit', look: 'fruit' }, plush: { name: 'Plush', look: 'plush' }, olympian: { name: 'Olympian', look: 'olympian' }, kaiju: { name: 'Kaiju', look: 'kaiju' }, sin: { name: 'Sin', look: 'sin' } };
+const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, fruit: { name: 'Fruit', look: 'fruit' }, plush: { name: 'Plush', look: 'plush' }, olympian: { name: 'Olympian', look: 'olympian' }, titan: { name: 'Titan', look: 'titan' }, gem: { name: 'Gem', look: 'gem' }, kaiju: { name: 'Kaiju', look: 'kaiju' }, sin: { name: 'Sin', look: 'sin' } };
 const petMult = p => { const c = COIN(), f = c.finishMult[p.finish] || 0, s = c.sizeMult[p.size] || 0; return f || s ? f + s : 1; };
 const petRate = p => Math.round((isUltra(p) ? COIN().perDay.ultra : COIN().perDay[p.kind] || 0) * petMult(p) * 100) / 100;
 const fmtC = n => Math.floor(n).toLocaleString();
@@ -1165,8 +1168,8 @@ function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
   const hasArt = p => !Object.keys(ARTV).length || !!ARTV[`art/pets/${p.id}.png`];
   let k = kind;
   if (!k) {
-    const r = R(), kp = e.kaijuChanceByTier[tier], cp = e.candyChanceByTier?.[tier] || 0, fp = e.fruitChanceByTier?.[tier] || 0, pp = e.plushChanceByTier?.[tier] || 0, op = e.olympianChanceByTier?.[tier] || 0, ap = e.artistChanceByTier[tier], sp = e.sinChanceByTier?.[tier] || 0, ev = liveEvent();
-    k = r < kp ? 'kaiju' : r < kp + cp ? 'candy' : r < kp + cp + fp ? 'fruit' : r < kp + cp + fp + pp ? 'plush' : r < kp + cp + fp + pp + op ? 'olympian' : r < kp + cp + fp + pp + op + ap ? 'artist' : r < kp + cp + fp + pp + op + ap + sp ? 'sin' : ev && r < kp + cp + fp + pp + op + ap + sp + ev.chanceByTier[tier] ? 'event' : 'brawler';
+    const r = R(), kp = e.kaijuChanceByTier[tier], cp = e.candyChanceByTier?.[tier] || 0, fp = e.fruitChanceByTier?.[tier] || 0, pp = e.plushChanceByTier?.[tier] || 0, op = e.olympianChanceByTier?.[tier] || 0, tp = e.titanChanceByTier?.[tier] || 0, gp = e.gemChanceByTier?.[tier] || 0, ap = e.artistChanceByTier[tier], sp = e.sinChanceByTier?.[tier] || 0, ev = liveEvent();
+    k = r < kp ? 'kaiju' : r < kp + cp ? 'candy' : r < kp + cp + fp ? 'fruit' : r < kp + cp + fp + pp ? 'plush' : r < kp + cp + fp + pp + op ? 'olympian' : r < kp + cp + fp + pp + op + tp ? 'titan' : r < kp + cp + fp + pp + op + tp + gp ? 'gem' : r < kp + cp + fp + pp + op + tp + gp + ap ? 'artist' : r < kp + cp + fp + pp + op + tp + gp + ap + sp ? 'sin' : ev && r < kp + cp + fp + pp + op + tp + gp + ap + sp + ev.chanceByTier[tier] ? 'event' : 'brawler';
     if (k === 'event') event = ev.key;
   }
   let pet;
@@ -1191,10 +1194,10 @@ function eggOdds(tier, { kind = null, event = null, vt = tier } = {}) {
   if (kind === 'event') cat = { [`🎄 ${e.events[event]?.name || 'Event'}`]: 1 };
   else if (kind) cat = { [kind]: 1 };
   else {
-    const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, cp = pool('candy').length ? e.candyChanceByTier?.[tier] || 0 : 0, fp = pool('fruit').length ? e.fruitChanceByTier?.[tier] || 0 : 0, pp = pool('plush').length ? e.plushChanceByTier?.[tier] || 0 : 0, op = pool('olympian').length ? e.olympianChanceByTier?.[tier] || 0 : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, sp = pool('sin').length ? e.sinChanceByTier?.[tier] || 0 : 0, xp = ev ? ev.chanceByTier[tier] : 0;
-    cat = { sin: sp, kaiju: kp, candy: cp, fruit: fp, plush: pp, olympian: op, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - cp - fp - pp - op - ap - sp - xp };
+    const kp = pool('kaiju').length ? e.kaijuChanceByTier[tier] : 0, cp = pool('candy').length ? e.candyChanceByTier?.[tier] || 0 : 0, fp = pool('fruit').length ? e.fruitChanceByTier?.[tier] || 0 : 0, pp = pool('plush').length ? e.plushChanceByTier?.[tier] || 0 : 0, op = pool('olympian').length ? e.olympianChanceByTier?.[tier] || 0 : 0, tp = pool('titan').length ? e.titanChanceByTier?.[tier] || 0 : 0, gp = pool('gem').length ? e.gemChanceByTier?.[tier] || 0 : 0, ap = pool('artist').length ? e.artistChanceByTier[tier] : 0, sp = pool('sin').length ? e.sinChanceByTier?.[tier] || 0 : 0, xp = ev ? ev.chanceByTier[tier] : 0;
+    cat = { sin: sp, kaiju: kp, candy: cp, fruit: fp, plush: pp, olympian: op, titan: tp, gem: gp, artist: ap, ...(ev ? { [`🎄 ${ev.name}`]: xp } : {}), brawler: 1 - kp - cp - fp - pp - op - tp - gp - ap - sp - xp };
   }
-  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', candy: '🍬 Candy hybrid', fruit: '🍓 Fruit hybrid', plush: '🧸 Horror plushie', olympian: '🏛️ Olympian', kaiju: '🦖 Kaiju hybrid', sin: '😈 Deadly Sin' };
+  const NAME = { brawler: 'Brawler pet', artist: '★ Artist pet', candy: '🍬 Candy hybrid', fruit: '🍓 Fruit hybrid', plush: '🧸 Horror plushie', olympian: '🏛️ Olympian', titan: '🪐 Space Titan', gem: '💎 Gem Fossil', kaiju: '🦖 Kaiju hybrid', sin: '😈 Deadly Sin' };
   const sum = t => Object.values(t).reduce((a, b) => a + b, 0);
   const pct = x => x >= .995 ? '100%' : x >= .1 ? `${Math.round(x * 100)}%` : `${+(x * 100).toFixed(x < .01 ? 2 : 1)}%`;
   const row = (n, x) => `<li><span>${n}</span><b>${pct(x)}</b></li>`;
@@ -1206,7 +1209,7 @@ function shopList() {
   return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, price: s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
     look: SPECIAL_EGGS[k]?.look ?? SHOP_TIER[k], name: SPECIAL_EGGS[k]?.name ?? tierName(SHOP_TIER[k]) }));
 }
-const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', candy: 'a candy hybrid, every time', fruit: 'a fruit hybrid, every time', plush: 'a horror plushie, every time', olympian: 'an Olympian, every time', kaiju: 'a kaiju hybrid, every time', sin: 'one of the Seven Deadly Sins, every time' };
+const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', candy: 'a candy hybrid, every time', fruit: 'a fruit hybrid, every time', plush: 'a horror plushie, every time', olympian: 'an Olympian, every time', titan: 'a Space Titan, every time', gem: 'a Gem Fossil, every time', kaiju: 'a kaiju hybrid, every time', sin: 'one of the Seven Deadly Sins, every time' };
 function shopHTML() {
   if (!SYNC.url) return '';
   const bal = coinsNow(), town = !!valleyFounded(ME), rate = town ? valleyRate(ME) : COIN_BASE.rate;
@@ -1216,9 +1219,9 @@ function shopHTML() {
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
         <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? (town ? 'put pets in the Coin Bank' : 'equip pets to earn') : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
-    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Olympian, Kaiju, Sin and Christmas eggs always give that kind of pet, with Mythic-egg variant odds.</p>`;
+    <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Olympian, Titan, Gem, Kaiju, Sin and Christmas eggs always give that kind of pet, with Mythic-egg variant odds.</p>`;
 }
-const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'fruit' || key === 'plush' || key === 'olympian' || key === 'kaiju' || key === 'sin' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
+const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'fruit' || key === 'plush' || key === 'olympian' || key === 'titan' || key === 'gem' || key === 'kaiju' || key === 'sin' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
 function buyFlow(key) {
   const x = shopList().find(s => s.key === key); if (!x) return;
   const bal = coinsNow();

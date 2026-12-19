@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-326 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
+362 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 17 Space Titans, 19 Gem Fossils, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -104,6 +104,18 @@ Olympian egg (egg shop): glossy white marble shell with a swirling stripe of pol
 
 ```
 Sin egg (egg shop): glossy obsidian-black shell with a swirling stripe of molten crimson and deep violet, and seven small glowing gem spots in the sins' colors (purple, gold, pink, green, orange, red, blue). A pair of small curved demon horns on top, little bat wings on the sides, a thin golden halo tilted and cracked above it, and wisps of dark smoke curling around the base. An ominous crimson-and-violet glow; the rarest, most forbidden egg.
+```
+
+### `titan.png`
+
+```
+Titan egg (egg shop): glossy deep-space navy shell with a swirling stripe of glowing nebula (pink, purple and teal clouds full of tiny stars) and small twinkling star spots. A little ringed planet like Saturn tilted on top as a topper, a crescent moon and a tiny comet with a glowing tail orbiting around it on a thin golden ring, and a few floating star sparkles. A cosmic blue-and-purple glow; an egg that holds a whole galaxy.
+```
+
+### `gem.png`
+
+```
+Gem egg (egg shop): glossy stone-and-amber shell with a swirling stripe of shining gold, and spots that are small cut gems set into the shell (ruby red, sapphire blue, emerald green, amethyst purple). A cluster of big sparkling crystals (diamond, amethyst and topaz) growing from the top like a crown, a little fossil skull and an ammonite shell pressed into the front like a museum fossil, and a glittering amber droplet with a tiny insect inside hanging on one side. A rich gold-and-crystal glow.
 ```
 
 ### `christmas.png`
@@ -569,6 +581,56 @@ Art made by hand (Greek god x Plants vs. Zombies 2 style plant).
 | `threepeater-cerberus.png` | Threepeater | Cerberus |
 | `torchwood-hephaestus.png` | Torchwood | Hephaestus |
 | `tumbleweed-hermes.png` | Tumbleweed | Hermes |
+
+## Space Titans (17)
+
+Art made by hand (a planet or space object as a giant cosmic monster).
+
+| File | Titan |
+|---|---|
+| `titan-astronaut.png` | Astronaut |
+| `titan-black-hole.png` | Black Hole |
+| `titan-earth.png` | Earth |
+| `titan-galaxy.png` | Galaxy |
+| `titan-jupiter.png` | Jupiter |
+| `titan-mars.png` | Mars |
+| `titan-mercury.png` | Mercury |
+| `titan-moon.png` | Moon |
+| `titan-neptune.png` | Neptune |
+| `titan-saturn.png` | Saturn |
+| `titan-solar-flare.png` | Solar Flare |
+| `titan-star.png` | Star |
+| `titan-sun.png` | Sun |
+| `titan-supernova.png` | Supernova |
+| `titan-uranus.png` | Uranus |
+| `titan-venus.png` | Venus |
+| `titan-white-hole.png` | White Hole |
+
+## Gem Fossils (19)
+
+Art made by hand (a gem or precious metal x an extinct animal).
+
+| File | Gem | Animal |
+|---|---|---|
+| `amber-sabertooth.png` | Amber | Sabertooth |
+| `amethyst-spinosaurus.png` | Amethyst | Spinosaurus |
+| `azurite-brachiosaurus.png` | Azurite | Brachiosaurus |
+| `diamond-woolly-mammoth.png` | Diamond | Woolly Mammoth |
+| `opal-dodo.png` | Opal | Dodo |
+| `fluorite-golden-toad.png` | Fluorite | Golden Toad |
+| `garnet-pyrenean-ibex.png` | Garnet | Pyrenean Ibex |
+| `gold-triceratops.png` | Gold | Triceratops |
+| `topaz-irish-elk.png` | Topaz | Irish Elk |
+| `jade-velociraptor.png` | Jade | Velociraptor |
+| `malachite-sarcosuchus.png` | Malachite | Sarcosuchus |
+| `marble-dire-wolf.png` | Marble | Dire Wolf |
+| `lapis-meganeura.png` | Lapis | Meganeura |
+| `obsidian-t-rex.png` | Obsidian | T-Rex |
+| `peridot-doedicurus.png` | Peridot | Doedicurus |
+| `ruby-pterodactyl.png` | Ruby | Pterodactyl |
+| `sapphire-stegosaurus.png` | Sapphire | Stegosaurus |
+| `silver-moa.png` | Silver | Moa |
+| `copper-tasmanian-tiger.png` | Copper | Tasmanian Tiger |
 
 ## Seven Deadly Sins (7)
 
