@@ -625,6 +625,7 @@ const sub = (p, x, z) => [p[0] - x, p[1] - z];
 export const epos = (g, e) => posAt(g.paths[e.lane || 0], e.d);
 const left = (g, e) => g.paths[e.lane || 0].total - e.d;
 
+export const BOSS_LEAK = 2;   // a full-health boss reaching the base costs 2 x 60 lives; a boss on 10% health costs 12
 export function step(g) {
   g.tick++;
   if (g.infinite) for (const p of g.players) p.cash = INF_CASH;
@@ -655,8 +656,10 @@ export function step(g) {
       { for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal); }
     }
     if (e.hp > 0 && e.d >= g.paths[e.lane || 0].total) {
-      g.lives -= P.leak; e.hp = 0; e.leaked = true;
-      g.events.push({ e: 'leak', id: e.id, n: P.leak });
+      // Bosses hit for BOSS_LEAK x their listed leak, times the share of their health they still have (at least 1)
+      const n = P.boss ? Math.max(1, Math.ceil(P.leak * BOSS_LEAK * e.hp / e.max)) : P.leak;
+      g.lives -= n; e.hp = 0; e.leaked = true;
+      g.events.push({ e: 'leak', id: e.id, n, boss: !!P.boss });
     }
   }
   // Delayed ability hits (missiles) and timed buffs.

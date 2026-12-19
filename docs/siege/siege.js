@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=91';
+import * as S from './sim.js?v=92';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=5';
@@ -1430,6 +1430,8 @@ function handleEvents() {
       if (o) { popFx(o.position.x, o.position.z, ev.type === 'boss'); floatTxt('+' + Math.round(S.PESTS[ev.type].cash * S.TUNE.kill * S.cashMul(G.wave)), o.position.x, o.position.z); }
     } else if (ev.e === 'leak') {
       flashLives();
+      const o = enemyObjs.get(ev.id);   // bosses take lives by how much health they have left: show how many
+      if (o && ev.boss) floatTxt(`−${ev.n} ❤️`, o.position.x, o.position.z);
     } else if (ev.e === 'wave') {
       const boss = G.spawns.some(s => s.type === 'boss' && (s.w ?? ev.wave) === ev.wave);
       toast(early ? `Wave ${ev.wave}, sent early` : `Wave ${ev.wave}`, boss ? `Boss: ${bossName(bossPetFor(ev.wave))}` : early ? `+$${early}` : '', boss);
