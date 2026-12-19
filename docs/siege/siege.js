@@ -2191,9 +2191,9 @@ function makeCrystal(m, g, body) {
     const sp = new THREE.Mesh(crystalGeo, mat); sp.scale.set(w, h, w); sp.position.set(x, h * 0.75, z); sp.rotation.set(z * 1.4, lean * 2, -x * 1.6 + lean * 0.3); body.add(sp);
   }
   const core = new THREE.Mesh(sphGeo, glowMat(col, 0.35)); core.scale.setScalar(0.28); core.position.y = 0.45; body.add(core);
-  const base = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.55, depthWrite: false }));
+  const base = new THREE.Mesh(new THREE.CircleGeometry(0.63, 16), new THREE.MeshBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.55, depthWrite: false }));
   base.rotation.x = -Math.PI / 2; base.position.y = 0.06; g.add(base);
-  g.userData.gem = true; g.userData.born = performance.now(); g.userData.s = 1.35; g.userData.core = core;
+  g.userData.gem = true; g.userData.born = performance.now(); g.userData.s = 1.35 * 1.5; g.userData.core = core;   // drawn 1.5x (looks only)
   board.add(g); return g;
 }
 // rises out of the ground fast with a little overshoot, glints, and sinks a bit / dims as it loses health

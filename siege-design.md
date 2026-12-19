@@ -232,3 +232,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-19: Fossil claws: cone 70 -> 50 degrees, dmg 7.5 -> 15, rate 2.4 -> 1.2 (same damage per second to one pest, fewer pests per swipe, armor blocks less).
 - 2026-12-19: Fossil claw slashes now cut diagonally (tilted 0.75 rad about the swipe's forward axis, high to low, alternating) and last a bit longer; claw sound gets a short landing thud to match the slower, heavier swipes.
 - 2026-12-19: Fossil claw slashes redone: three big tapered claw-mark sprites (canvas textures: gem-colour body, additive halo, white-hot core) fanned like a paw (left leans left, middle straight, right leans right), raking down over the target one after another; replaces the flat 3D arcs.
+- 2026-12-19: Fossil crystal drawn 1.5x bigger (looks only).
