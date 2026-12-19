@@ -1000,6 +1000,7 @@ function fitWalker(scene, clip) {
   return { scene, clip, k, off: new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k) };
 }
 const WALKER_H = 0.7;   // a level-0 walker's height, in tiles
+const WALKER_BIG = 2;   // every walker drawn twice as big (looks only; the sim is unchanged)
 function glbWalker(petId) {
   const src = walkerGlb[petId]; if (!src) return null;
   const m = cloneSkinned(src.scene);
@@ -1090,7 +1091,7 @@ function makePest(e) {
 // A Summoner's walker (placeholder until it gets its own model): a little plush blob, bigger when it has more health.
 function makeMinion(m) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const s = Math.min(2, Math.max(1, Math.sqrt(m.max / S.ROLES.Summoner.dmg)));
+  const s = WALKER_BIG * Math.min(2, Math.max(1, Math.sqrt(m.max / S.ROLES.Summoner.dmg)));   // 2-4x: bigger with more health
   const pet = G.towers.find(t => t.id === m.t)?.spec.pet, w = pet && glbWalker(pet);
   if (w) { body.add(w.obj); g.userData.mixer = w.mixer; g.userData.s = s; board.add(g); return g; }
   const mat = new THREE.MeshStandardMaterial({ color: KIND_COLOR.plush, roughness: 0.9 });
