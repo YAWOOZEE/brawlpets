@@ -181,12 +181,13 @@ const SOUNDS = {
     noise(o, { ff0: 300, ff1: 60, t: 0.7, a: 0.15, d: 0.9, v: 0.12 });
     [1568, 2093, 2637].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: 0.05 + i * 0.04, d: 0.5, v: 0.03 }));
   } },
-  // Gem Fossil claw swipe: a fast airy "shhk" whoosh across the cone with a gritty scrape of claws on top and a tiny
-  // crystalline glint at the end (rapid, so it's short and quiet)
-  claw: { gap: 65, len: 0.16, fn: (o, p) => {
-    noise(o, { kind: 'bandpass', ff0: 1400 * p, ff1: 5200 * p, q: 1.4, a: 0.025, d: 0.06, v: 0.2 });
-    noise(o, { kind: 'highpass', ff0: 4200, ff1: 2600, q: 4, t: 0.02, a: 0.003, d: 0.045, v: 0.12 });
-    tone(o, { type: 'triangle', f0: 3100 * p, f1: 2900 * p, t: 0.06, d: 0.07, v: 0.018 });
+  // Gem Fossil claw swipe: an airy "shhk" whoosh across the cone, a gritty scrape of claws, a short thud as they land
+  // and a tiny crystalline glint at the end
+  claw: { gap: 90, len: 0.25, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 1100 * p, ff1: 4600 * p, q: 1.3, a: 0.035, d: 0.08, v: 0.24 });
+    noise(o, { kind: 'highpass', ff0: 4200, ff1: 2400, q: 4, t: 0.03, a: 0.003, d: 0.06, v: 0.14 });
+    tone(o, { f0: 160 * p, f1: 70, t: 0.035, d: 0.1, v: 0.16 });   // the claws landing: a short meaty thud
+    tone(o, { type: 'triangle', f0: 3100 * p, f1: 2900 * p, t: 0.08, d: 0.08, v: 0.02 });
   } },
   // Gem Fossil crystal bursting out of the ground: a deep earthy crunch and rumble, then a huge glassy chime that rings
   // upward (a bright crystal chord) with a shimmer on top

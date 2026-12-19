@@ -7,7 +7,7 @@ import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
 import * as S from './sim.js?v=90';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=4';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2135,19 +2135,22 @@ function clawFx(o, ev) {
   const wedge = new THREE.Mesh(arcGeos.get(wk), glowMat(col, 0.12));
   wedge.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(wedge); wg.position.set(tx, 0.07, tz); wg.rotation.y = face;
   gfx(wg, 0.16, f => { wedge.material.opacity = 0.14 * (1 - f); });
+  // The marks are tilted about the swipe's forward axis, so each slash cuts diagonally: from high on the side it starts
+  // to low on the side it ends (the next swipe comes back the other way).
   for (let trail = 0; trail < 3; trail++) {
-    const g = new THREE.Group(); g.position.set(tx, 0.32 + trail * 0.0, tz);
+    const g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt); g.position.set(tx, 0.5, tz);
+    tilt.rotation.z = -dir * 0.75;
     for (let i = -1; i <= 1; i++) {
-      const m = new THREE.Mesh(arcGeo(L + i * 0.13), glowMat(trail ? col : 0xffffff, trail ? 0.55 : 0.95));
-      m.rotation.x = -Math.PI / 2; m.position.y = i * 0.05; g.add(m);
+      const m = new THREE.Mesh(arcGeo(L + i * 0.15), glowMat(trail ? col : 0xffffff, trail ? 0.55 : 0.95));
+      m.rotation.x = -Math.PI / 2; m.position.y = i * 0.06; tilt.add(m);
     }
-    gfx(g, 0.14, f => {
+    gfx(g, 0.2, f => {
       const k = Math.max(0, f - trail * 0.12) / (1 - trail * 0.12);
       g.rotation.y = face + dir * half * (1 - 2 * ease.out(k)) * 0.9;
-      g.children.forEach(m => { m.material.opacity = (trail ? 0.5 / trail : 0.95) * (1 - f) ; });
-    }, trail * 0.015);
+      tilt.children.forEach(m => { m.material.opacity = (trail ? 0.5 / trail : 0.95) * (1 - f); });
+    }, trail * 0.02);
   }
-  sparks(ev.x, 0.3, ev.z, col, 3, 1.6, 0.25, 0.035);
+  sparks(ev.x, 0.3, ev.z, col, 5, 1.8, 0.3, 0.04);
 }
 // The crystal itself: a big cluster of faceted gem spikes (one tall, four leaning), glassy with a glow inside.
 function makeCrystal(m, g, body) {
