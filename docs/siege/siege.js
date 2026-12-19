@@ -2129,11 +2129,11 @@ function arcGeo(r) {
 let clawTex = null;
 function clawTextures() {
   if (clawTex) return clawTex;
-  const make = (w, blur) => {
+  const make = (w, blur, flip) => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 256; const k = c.getContext('2d');
     const pts = [], N = 40;
     for (let i = 0; i <= N; i++) {
-      const t = i / N, y = 10 + t * 236, x = 32 + Math.sin(t * Math.PI) * 7 - 3;   // a gentle hook
+      const t = i / N, y = 10 + t * 236, x = 32 + (Math.sin(t * Math.PI) * 7 - 3) * (flip ? -1 : 1);   // a gentle hook (mirrored for right slashes)
       const hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.02)), 0.6) * (1.15 - 0.75 * t);
       pts.push([x, y, Math.max(0.3, hw)]);
     }
@@ -2141,11 +2141,11 @@ function clawTextures() {
     for (let i = pts.length - 1; i >= 0; i--) k.lineTo(pts[i][0] + pts[i][2], pts[i][1]);
     k.closePath();
     if (blur) { k.shadowColor = '#fff'; k.shadowBlur = blur; }
-    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0.15)');
+    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0.55)');
     k.fillStyle = gr; k.fill(); if (blur) k.fill();
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
   };
-  return (clawTex = { glow: make(26, 16), core: make(9, 0) });
+  return (clawTex = { glow: make(26, 16), core: make(9, 0), glowM: make(26, 16, true), coreM: make(9, 0, true) });
 }
 // Claw swipe: a cone flash on the ground toward the target, then three claw marks rake down over the target in quick
 // succession, fanned like real claws (left one leans left, middle straight, right one leans right): each a white-hot
@@ -2159,25 +2159,31 @@ function clawFx(o, ev) {
   const wedge = new THREE.Mesh(arcGeos.get(wk), glowMat(col, 0.12));
   wedge.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(wedge); wg.position.set(tx, 0.07, tz); wg.rotation.y = face;
   gfx(wg, 0.22, f => { wedge.material.opacity = 0.18 * (1 - f); });
-  const right = V(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize();
-  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.0, tilt = 0.21, spread = 0.5;   // tops spread out, tails close in: \\ | /
-  const order = ev.side ? [-1, 0, 1] : [1, 0, -1];
-  order.forEach((i, n) => {
-    const g = new THREE.Group(), top = V(ev.x, 1.95, ev.z).addScaledVector(right, i * spread);
+  // Swipes alternate: a left slash on the left of the target tilted 45° (\\), then its mirror image on the right (/).
+  // Each is three parallel, equal claw marks; the right one uses mirrored textures so the two match exactly.
+  const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
+  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.46;
+  const sd = ev.side ? -1 : 1;   // -1: left slash, +1: right slash
+  const dir = [-sd * Math.sin(A), -Math.cos(A)], perp = [Math.cos(A), -sd * Math.sin(A)];   // down the stroke / across it, in (right, up)
+  const cx = sd * 0.25, cy = 1.0;   // the slash's middle, beside the target
+  const glowT = sd < 0 ? T.glow : T.glowM, coreT = sd < 0 ? T.core : T.coreM;
+  [-1, 0, 1].forEach((i, n) => {
+    const g = new THREE.Group();
+    const ox = cx - dir[0] * H / 2 + perp[0] * i * gap, oy = cy - dir[1] * H / 2 + perp[1] * i * gap;
+    g.position.set(ev.x, 0, ev.z).addScaledVector(right, ox).addScaledVector(up, oy);   // laid out in the screen's plane, like the sprites
     const mk = (map, color, w, op, add) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, depthTest: false, rotation: -i * tilt }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, depthTest: false, rotation: -sd * A }));
       sp.center.set(0.5, 1); sp.renderOrder = 20; sp.userData.w = w; sp.userData.op = op; g.add(sp); return sp;
     };
     // a soft halo of light, the mark itself in solid gem colour, and a white-hot core down its middle
-    mk(T.glow, col, 1.25, 0.3, true); mk(T.glow, col, 0.66, 0.95, false); mk(T.core, tint, 0.22, 1, true);
-    g.position.copy(top);
+    mk(glowT, col, 1.25, 0.3, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
     gfx(g, 0.34, f => {
       const draw = Math.min(1, f / 0.28), k = ease.out(draw), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
       for (const sp of g.children) {
         sp.scale.set(sp.userData.w * (f < 0.45 ? 1 : 0.4 + 0.6 * fade), H * k, 1);
         sp.material.opacity = sp.userData.op * fade;
       }
-    }, n * 0.035);
+    });   // all three marks draw in together, so the slash is symmetrical at every moment
   });
   sparks(ev.x, 0.45, ev.z, col, 7, 2.2, 0.35, 0.04, 0.05);
   sparks(ev.x, 0.45, ev.z, 0xffffff, 3, 1.6, 0.25, 0.03, 0.05);

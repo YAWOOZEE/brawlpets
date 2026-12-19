@@ -233,3 +233,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-19: Fossil claw slashes now cut diagonally (tilted 0.75 rad about the swipe's forward axis, high to low, alternating) and last a bit longer; claw sound gets a short landing thud to match the slower, heavier swipes.
 - 2026-12-19: Fossil claw slashes redone: three big tapered claw-mark sprites (canvas textures: gem-colour body, additive halo, white-hot core) fanned like a paw (left leans left, middle straight, right leans right), raking down over the target one after another; replaces the flat 3D arcs.
 - 2026-12-19: Fossil crystal drawn 1.5x bigger (looks only).
+- 2026-12-19: Fossil slashes alternate: a left slash tilted 45 degrees (\) left of the target, then its mirror (/) on the right (mirrored textures). Each is three equal parallel marks that draw in together, so it stays symmetrical.
