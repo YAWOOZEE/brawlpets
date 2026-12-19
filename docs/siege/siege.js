@@ -2124,66 +2124,67 @@ function arcGeo(r) {
   if (!arcGeos.has(k)) { const len = 0.6; arcGeos.set(k, new THREE.RingGeometry(k - 0.035, k + 0.035, 18, 1, -Math.PI / 2 - len / 2, len)); }
   return arcGeos.get(k);
 }
-// Claw slash textures (white, tinted per gem): one tapered claw mark, drawn top to bottom: sharp point, fat belly just
-// past the top where the claw bites in, long thin tail, with a slight curve. "glow" is soft and wide, "core" sharp and thin.
-let clawTex = null;
-function clawTextures() {
-  if (clawTex) return clawTex;
-  const make = (w, blur, flip) => {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const k = c.getContext('2d');
-    const pts = [], N = 40;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, y = 10 + t * 236, x = 32 + (Math.sin(t * Math.PI) * 4 - 2) * (flip ? -1 : 1);   // a slight curve (mirrored for right slashes)
-      const hw = (w / 2) * Math.min(1, t / 0.12, (1 - t) / 0.12);   // a full-width line with short pointed ends
-      pts.push([x, y, Math.max(0.3, hw)]);
+// A claw mark as a 3D tube along a curve: full width with short pointed ends. Built fresh per swipe (it draws in with
+// drawRange) and thrown away when the swipe ends.
+function clawTube(pts, R, seg = 28, rad = 8) {
+  const curve = new THREE.CatmullRomCurve3(pts), frames = curve.computeFrenetFrames(seg, false);
+  const pos = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, p = curve.getPointAt(t), r = R * Math.max(0.05, Math.min(1, t / 0.14, (1 - t) / 0.14));
+    for (let j = 0; j < rad; j++) {
+      const a = (j / rad) * Math.PI * 2, n = frames.normals[i], b = frames.binormals[i];
+      pos.push(p.x + r * (Math.cos(a) * n.x + Math.sin(a) * b.x), p.y + r * (Math.cos(a) * n.y + Math.sin(a) * b.y), p.z + r * (Math.cos(a) * n.z + Math.sin(a) * b.z));
     }
-    k.beginPath(); pts.forEach(([x, y, hw], i) => i ? k.lineTo(x - hw, y) : k.moveTo(x - hw, y));
-    for (let i = pts.length - 1; i >= 0; i--) k.lineTo(pts[i][0] + pts[i][2], pts[i][1]);
-    k.closePath();
-    if (blur) { k.shadowColor = '#fff'; k.shadowBlur = blur; }
-    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
-    k.fillStyle = gr; k.fill(); if (blur) k.fill();
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
-  };
-  return (clawTex = { glow: make(26, 16), core: make(9, 0), glowM: make(26, 16, true), coreM: make(9, 0, true) });
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
+    const a = i * rad + j, b2 = i * rad + (j + 1) % rad, c = a + rad, d = b2 + rad; idx.push(a, c, b2, b2, c, d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  g.userData.per = rad * 6; g.userData.seg = seg; return g;
 }
-// Claw swipe: a cone flash on the ground toward the target, then three claw marks rake down over the target in quick
-// succession, fanned like real claws (left one leans left, middle straight, right one leans right): each a white-hot
-// core over a glow in the gem's colour that draws in from the top, holds, then thins and fades. Sparks and a white
-// glint burst where they bite.
+// Claw swipe: a cone flash on the ground toward the target, then a slash of three parallel 3D claw marks cuts through
+// the air over the target. The slash stands upright across the Fossil's line of attack (it turns with the Fossil, it
+// doesn't face the camera), tilted 45 degrees, and the marks bow out away from the Fossil like a real swipe. Swipes
+// alternate: a left slash (\) on the left of the target, then its mirror (/) on the right; side by side the two just miss.
+// Each mark: a glossy lit body in the gem's colour, a soft glow around it and a white-hot streak down its front.
+// They draw in together from the top, hold, then fade.
 function clawFx(o, ev) {
-  const col = towerGem(ev.id), tx = o.position.x, tz = o.position.z, T = clawTextures();
+  const col = towerGem(ev.id), tx = o.position.x, tz = o.position.z;
   const face = Math.atan2(ev.x - tx, ev.z - tz), half = (ev.cone / 2) * Math.PI / 180;
   const wk = `${Math.round(ev.r * 20)}:${ev.cone}`;
   if (!arcGeos.has(wk)) arcGeos.set(wk, new THREE.CircleGeometry(Math.round(ev.r * 20) / 20, 20, -Math.PI / 2 - half, half * 2));
   const wedge = new THREE.Mesh(arcGeos.get(wk), glowMat(col, 0.12));
   wedge.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(wedge); wg.position.set(tx, 0.07, tz); wg.rotation.y = face;
   gfx(wg, 0.22, f => { wedge.material.opacity = 0.18 * (1 - f); });
-  // Swipes alternate: a left slash on the left of the target tilted 45° (\\), then its mirror image on the right (/).
-  // Each is three parallel, equal claw marks; the right one uses mirrored textures so the two match exactly.
-  const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
-  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.46;
-  const sd = ev.side ? -1 : 1;   // -1: left slash, +1: right slash
-  const dir = [-sd * Math.sin(A), -Math.cos(A)], perp = [Math.cos(A), -sd * Math.sin(A)];   // down the stroke / across it, in (right, up)
-  const cx = sd * (Math.sin(A) * H / 2 + Math.cos(A) * gap + 0.12), cy = 1.0;   // beside the target: a left and a right slash would just miss touching (a V)
-  const glowT = sd < 0 ? T.glow : T.glowM, coreT = sd < 0 ? T.core : T.coreM;
-  [-1, 0, 1].forEach((i, n) => {
-    const g = new THREE.Group();
-    const ox = cx - dir[0] * H / 2 + perp[0] * i * gap, oy = cy - dir[1] * H / 2 + perp[1] * i * gap;
-    g.position.set(ev.x, 0, ev.z).addScaledVector(right, ox).addScaledVector(up, oy);   // laid out in the screen's plane, like the sprites
-    const mk = (map, color, w, op, add) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, depthTest: false, rotation: -sd * A }));
-      sp.center.set(0.5, 1); sp.renderOrder = 20; sp.userData.w = w; sp.userData.op = op; g.add(sp); return sp;
-    };
-    // a soft halo of light, the mark itself in solid gem colour, and a white-hot core down its middle
-    mk(glowT, col, 1.25, 0.3, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
-    gfx(g, 0.34, f => {
-      const draw = Math.min(1, f / 0.28), k = ease.out(draw), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
-      for (const sp of g.children) {
-        sp.scale.set(sp.userData.w * (f < 0.45 ? 1 : 0.4 + 0.6 * fade), H * k, 1);
-        sp.material.opacity = sp.userData.op * fade;
-      }
-    });   // all three marks draw in together, so the slash is symmetrical at every moment
+  // the slash's frame: across (sideways to the attack, pointing to the camera's right), up, and fwd (away from the Fossil)
+  const fwd = V(Math.sin(face), 0, Math.cos(face)), across = V(fwd.z, 0, -fwd.x);
+  if (across.dot(V(1, 0, 0).applyQuaternion(camera.quaternion)) < 0) across.negate();
+  const L = 1.5, gap = 0.27, R = 0.06, A = Math.PI / 4, sd = ev.side ? -1 : 1;   // sd -1: left slash, +1: right slash
+  const d = [-sd * Math.sin(A), -Math.cos(A)], pp = [Math.cos(A), -sd * Math.sin(A)];   // down the stroke / across it, in (across, up)
+  const off = sd * (Math.sin(A) * L * 0.36 + Math.cos(A) * gap * 0.55), mid = V(ev.x, 0.7, ev.z).addScaledVector(across, off);   // the two slashes' tips just about meet
+  // the slash leans back ~35 degrees (top away from the Fossil) so the high camera sees its face, not just its edge
+  const lean = 0.6, upL = V(0, Math.cos(lean), 0).addScaledVector(fwd, Math.sin(lean)), fwL = fwd.clone().multiplyScalar(Math.cos(lean)).add(V(0, -Math.sin(lean), 0));
+  const P = (u, v, w) => mid.clone().addScaledVector(across, u).addScaledVector(upL, v).addScaledVector(fwL, w);
+  const camDir = V(0, 0, 1).applyQuaternion(camera.quaternion);   // toward the camera: the white streak sits on the side we see
+  const g = new THREE.Group(); const meshes = [];
+  const bodyMat = new THREE.MeshStandardMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.4), roughness: 0.25, metalness: 0.2, transparent: true });
+  const glowM = glowMat(col, 0.22), hotM = glowMat(0xffffff, 0.9);
+  for (const i of [-1, 0, 1]) {
+    const pts = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6, s = (t - 0.5) * L, bow = Math.sin(t * Math.PI);
+      pts.push(P(d[0] * s + pp[0] * (i * gap + bow * 0.06), d[1] * s + pp[1] * (i * gap + bow * 0.06), bow * 0.22));
+    }
+    const hot = pts.map(q => q.clone().addScaledVector(camDir, R * 0.9));
+    for (const [geo, mat] of [[clawTube(pts, R), bodyMat], [clawTube(pts, R * 2.4, 28, 10), glowM], [clawTube(hot, R * 0.3, 28, 6), hotM]]) {
+      const m = new THREE.Mesh(geo, mat); m.renderOrder = 12; g.add(m); meshes.push(m);
+    }
+  }
+  gfx(g, 0.34, f => {
+    const draw = ease.out(Math.min(1, f / 0.26)), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
+    for (const m of meshes) { const u = m.geometry.userData; m.geometry.setDrawRange(0, Math.ceil(u.seg * draw) * u.per); }
+    bodyMat.opacity = fade; glowM.opacity = 0.22 * fade; hotM.opacity = 0.9 * fade;
+    if (f >= 1) { for (const m of meshes) m.geometry.dispose(); bodyMat.dispose(); glowM.dispose(); hotM.dispose(); }
   });
   sparks(ev.x, 0.45, ev.z, col, 7, 2.2, 0.35, 0.04, 0.05);
   sparks(ev.x, 0.45, ev.z, 0xffffff, 3, 1.6, 0.25, 0.03, 0.05);
