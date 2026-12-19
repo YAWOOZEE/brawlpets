@@ -2124,33 +2124,63 @@ function arcGeo(r) {
   if (!arcGeos.has(k)) { const len = 0.6; arcGeos.set(k, new THREE.RingGeometry(k - 0.035, k + 0.035, 18, 1, -Math.PI / 2 - len / 2, len)); }
   return arcGeos.get(k);
 }
-// Claw swipe: three parallel claw marks sweep across the cone at the target's distance (alternating left/right each swipe),
-// leaving a short fading trail, over a faint flash of the cone on the ground.
+// Claw slash textures (white, tinted per gem): one tapered claw mark, drawn top to bottom: sharp point, fat belly just
+// past the top where the claw bites in, long thin tail, with a slight curve. "glow" is soft and wide, "core" sharp and thin.
+let clawTex = null;
+function clawTextures() {
+  if (clawTex) return clawTex;
+  const make = (w, blur) => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const k = c.getContext('2d');
+    const pts = [], N = 40;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, y = 10 + t * 236, x = 32 + Math.sin(t * Math.PI) * 7 - 3;   // a gentle hook
+      const hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.02)), 0.6) * (1.15 - 0.75 * t);
+      pts.push([x, y, Math.max(0.3, hw)]);
+    }
+    k.beginPath(); pts.forEach(([x, y, hw], i) => i ? k.lineTo(x - hw, y) : k.moveTo(x - hw, y));
+    for (let i = pts.length - 1; i >= 0; i--) k.lineTo(pts[i][0] + pts[i][2], pts[i][1]);
+    k.closePath();
+    if (blur) { k.shadowColor = '#fff'; k.shadowBlur = blur; }
+    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0.15)');
+    k.fillStyle = gr; k.fill(); if (blur) k.fill();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  };
+  return (clawTex = { glow: make(26, 16), core: make(9, 0) });
+}
+// Claw swipe: a cone flash on the ground toward the target, then three claw marks rake down over the target in quick
+// succession, fanned like real claws (left one leans left, middle straight, right one leans right): each a white-hot
+// core over a glow in the gem's colour that draws in from the top, holds, then thins and fades. Sparks and a white
+// glint burst where they bite.
 function clawFx(o, ev) {
-  const col = towerGem(ev.id), tx = o.position.x, tz = o.position.z;
-  const L = Math.min(ev.r, Math.max(0.6, Math.hypot(ev.x - tx, ev.z - tz))), face = Math.atan2(ev.x - tx, ev.z - tz);
-  const half = (ev.cone / 2) * Math.PI / 180, dir = ev.side ? 1 : -1;
+  const col = towerGem(ev.id), tx = o.position.x, tz = o.position.z, T = clawTextures();
+  const face = Math.atan2(ev.x - tx, ev.z - tz), half = (ev.cone / 2) * Math.PI / 180;
   const wk = `${Math.round(ev.r * 20)}:${ev.cone}`;
   if (!arcGeos.has(wk)) arcGeos.set(wk, new THREE.CircleGeometry(Math.round(ev.r * 20) / 20, 20, -Math.PI / 2 - half, half * 2));
   const wedge = new THREE.Mesh(arcGeos.get(wk), glowMat(col, 0.12));
   wedge.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(wedge); wg.position.set(tx, 0.07, tz); wg.rotation.y = face;
-  gfx(wg, 0.16, f => { wedge.material.opacity = 0.14 * (1 - f); });
-  // The marks are tilted about the swipe's forward axis, so each slash cuts diagonally: from high on the side it starts
-  // to low on the side it ends (the next swipe comes back the other way).
-  for (let trail = 0; trail < 3; trail++) {
-    const g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt); g.position.set(tx, 0.5, tz);
-    tilt.rotation.z = -dir * 0.75;
-    for (let i = -1; i <= 1; i++) {
-      const m = new THREE.Mesh(arcGeo(L + i * 0.15), glowMat(trail ? col : 0xffffff, trail ? 0.55 : 0.95));
-      m.rotation.x = -Math.PI / 2; m.position.y = i * 0.06; tilt.add(m);
-    }
-    gfx(g, 0.2, f => {
-      const k = Math.max(0, f - trail * 0.12) / (1 - trail * 0.12);
-      g.rotation.y = face + dir * half * (1 - 2 * ease.out(k)) * 0.9;
-      tilt.children.forEach(m => { m.material.opacity = (trail ? 0.5 / trail : 0.95) * (1 - f); });
-    }, trail * 0.02);
-  }
-  sparks(ev.x, 0.3, ev.z, col, 5, 1.8, 0.3, 0.04);
+  gfx(wg, 0.22, f => { wedge.material.opacity = 0.18 * (1 - f); });
+  const right = V(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize();
+  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.0, tilt = 0.21, spread = 0.5;   // tops spread out, tails close in: \\ | /
+  const order = ev.side ? [-1, 0, 1] : [1, 0, -1];
+  order.forEach((i, n) => {
+    const g = new THREE.Group(), top = V(ev.x, 1.95, ev.z).addScaledVector(right, i * spread);
+    const mk = (map, color, w, op, add) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, depthTest: false, rotation: -i * tilt }));
+      sp.center.set(0.5, 1); sp.renderOrder = 20; sp.userData.w = w; sp.userData.op = op; g.add(sp); return sp;
+    };
+    // a soft halo of light, the mark itself in solid gem colour, and a white-hot core down its middle
+    mk(T.glow, col, 1.25, 0.3, true); mk(T.glow, col, 0.66, 0.95, false); mk(T.core, tint, 0.22, 1, true);
+    g.position.copy(top);
+    gfx(g, 0.34, f => {
+      const draw = Math.min(1, f / 0.28), k = ease.out(draw), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
+      for (const sp of g.children) {
+        sp.scale.set(sp.userData.w * (f < 0.45 ? 1 : 0.4 + 0.6 * fade), H * k, 1);
+        sp.material.opacity = sp.userData.op * fade;
+      }
+    }, n * 0.035);
+  });
+  sparks(ev.x, 0.45, ev.z, col, 7, 2.2, 0.35, 0.04, 0.05);
+  sparks(ev.x, 0.45, ev.z, 0xffffff, 3, 1.6, 0.25, 0.03, 0.05);
 }
 // The crystal itself: a big cluster of faceted gem spikes (one tall, four leaning), glassy with a glow inside.
 function makeCrystal(m, g, body) {
