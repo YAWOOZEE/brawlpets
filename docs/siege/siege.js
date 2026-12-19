@@ -2133,15 +2133,15 @@ function clawTextures() {
     const c = document.createElement('canvas'); c.width = 64; c.height = 256; const k = c.getContext('2d');
     const pts = [], N = 40;
     for (let i = 0; i <= N; i++) {
-      const t = i / N, y = 10 + t * 236, x = 32 + (Math.sin(t * Math.PI) * 7 - 3) * (flip ? -1 : 1);   // a gentle hook (mirrored for right slashes)
-      const hw = (w / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.02)), 0.6) * (1.15 - 0.75 * t);
+      const t = i / N, y = 10 + t * 236, x = 32 + (Math.sin(t * Math.PI) * 4 - 2) * (flip ? -1 : 1);   // a slight curve (mirrored for right slashes)
+      const hw = (w / 2) * Math.min(1, t / 0.12, (1 - t) / 0.12);   // a full-width line with short pointed ends
       pts.push([x, y, Math.max(0.3, hw)]);
     }
     k.beginPath(); pts.forEach(([x, y, hw], i) => i ? k.lineTo(x - hw, y) : k.moveTo(x - hw, y));
     for (let i = pts.length - 1; i >= 0; i--) k.lineTo(pts[i][0] + pts[i][2], pts[i][1]);
     k.closePath();
     if (blur) { k.shadowColor = '#fff'; k.shadowBlur = blur; }
-    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0.55)');
+    const gr = k.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
     k.fillStyle = gr; k.fill(); if (blur) k.fill();
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
   };
@@ -2162,7 +2162,7 @@ function clawFx(o, ev) {
   // Swipes alternate: a left slash on the left of the target tilted 45° (\\), then its mirror image on the right (/).
   // Each is three parallel, equal claw marks; the right one uses mirrored textures so the two match exactly.
   const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
-  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.46;
+  const tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.75), H = 2.2, A = Math.PI / 4, gap = 0.3;   // lines just about touching
   const sd = ev.side ? -1 : 1;   // -1: left slash, +1: right slash
   const dir = [-sd * Math.sin(A), -Math.cos(A)], perp = [Math.cos(A), -sd * Math.sin(A)];   // down the stroke / across it, in (right, up)
   const cx = sd * 0.25, cy = 1.0;   // the slash's middle, beside the target
@@ -2176,7 +2176,7 @@ function clawFx(o, ev) {
       sp.center.set(0.5, 1); sp.renderOrder = 20; sp.userData.w = w; sp.userData.op = op; g.add(sp); return sp;
     };
     // a soft halo of light, the mark itself in solid gem colour, and a white-hot core down its middle
-    mk(glowT, col, 1.25, 0.3, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
+    mk(glowT, col, 0.95, 0.22, true); mk(glowT, col, 0.66, 0.95, false); mk(coreT, tint, 0.22, 1, true);
     gfx(g, 0.34, f => {
       const draw = Math.min(1, f / 0.28), k = ease.out(draw), fade = f < 0.45 ? 1 : 1 - ease.in((f - 0.45) / 0.55);
       for (const sp of g.children) {
