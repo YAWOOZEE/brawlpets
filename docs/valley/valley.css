@@ -164,3 +164,10 @@ img.f-Glitch { filter: drop-shadow(2px 0 0 #ff3b6b) drop-shadow(-2px 0 0 #3bf0ff
 .game canvas { display: block; margin: 0 auto; width: min(320px, calc(100vw - 48px), 52vh); aspect-ratio: 3 / 4; background: #0c0820; border-radius: 12px; touch-action: none; }
 .game .gtop { display: flex; justify-content: space-between; font: 900 15px Nunito, system-ui; margin-bottom: 8px; gap: 10px; }
 .game h3 { font-family: "Lilita One"; font-weight: 400; color: #ff3bd1; margin: 4px 0 8px; font-size: 24px; }
+/* visiting a friend's valley: look-only */
+.visiting #r-coins, .visiting .res.coins, .visiting #r-mats-box, .visiting #r-bld, .visiting #r-todo, .visiting #m-build,
+.visiting [data-act="collect"], .visiting [data-act="collectall"], .visiting [data-act="auto"], .visiting [data-act="up"], .visiting [data-act="move"],
+.visiting [data-act="remove"], .visiting [data-act="pick"], .visiting [data-act="unjob"], .visiting [data-act="pickavatar"], .visiting [data-act="mile"],
+.visiting [data-act="claimday"], .visiting [data-act="away"], .visiting .upg { display: none !important; }
+.res.visitpill { background: linear-gradient(180deg, #ffd75e, #f0a92e); color: #3a2400; text-decoration: none; font-weight: 900; white-space: nowrap; }
+.res.visitpill b { color: #3a2400; }

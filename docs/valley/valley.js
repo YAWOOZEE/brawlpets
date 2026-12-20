@@ -18,21 +18,29 @@ const LSV = { get(k, d) { try { return JSON.parse(localStorage.getItem('bpv_' + 
 function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 
 // ---------- data ----------
-let BP = null, V = null, KEY = '', ctx = null, BYID = {}, MODELS = new Set(), MYPETS = [], BYUID = {}, town = null;
+let BP = null, V = null, KEY = '', HOST = '', VISIT = false, ME_AV = null, ctx = null, BYID = {}, MODELS = new Set(), MYPETS = [], BYUID = {}, town = null;
 const MAT = () => V.materials;
 const bname = b => V.buildings[b.type].name;
 const bicon = type => V.buildings[type].icon;
 const petName = p => BYID[p.id]?.name || p.id;
 const petLine = p => [p.finish, p.size].filter(Boolean).join(' ');
-const events = () => BP.valleyEvents(BP.ME);
+const events = () => BP.valleyEvents(HOST);   // HOST: whose valley this is (you, or a friend you're visiting)
+const hostName = () => BP.CFG.players.find(p => p.tag === HOST)?.name || HOST;
 const now = () => Date.now();
 function refreshTown() { town = S.replay(V, ctx, events(), now()); return town; }
-function refreshPets() { MYPETS = BP.myPets(); BYUID = Object.fromEntries(MYPETS.map(x => [x.uid, x])); }
+function refreshPets() {
+  MYPETS = BP.myPets(HOST); BYUID = Object.fromEntries(MYPETS.map(x => [x.uid, x]));
+  if (VISIT) {   // you walk in as the pet you walk as at home (or your best one)
+    const mine = BP.myPets(BP.ME), home = S.replay(V, BP.valleyCtx(BP.ME), BP.valleyEvents(BP.ME), now());
+    ME_AV = mine.find(x => x.uid === home.avatar) || mine.slice().sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet))[0] || null;
+    if (ME_AV) BYUID[ME_AV.uid] = ME_AV;
+  }
+}
 
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=61');
+    await import('../app.js?v=62');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -41,30 +49,40 @@ async function boot() {
   if (!V) return fail('Pet Valley isn’t switched on yet.');
   if (!BP.ME) return fail('Open Brawl Pets first and pick who you are, then come back.');
   if (!BP.dbUrl()) return fail('Pet Valley needs the shared database.');
-  KEY = BP.syncKey(BP.ME); ctx = BP.valleyCtx(BP.ME);
+  HOST = BP.ME;
+  const vq = new URLSearchParams(location.search).get('visit');
+  if (vq) {
+    const tag = '#' + vq.replace(/^#/, '').toUpperCase();
+    if (!BP.CFG.players.some(p => p.tag === tag)) return fail('There’s no player with that tag.');
+    if (tag !== BP.ME) { HOST = tag; VISIT = true; document.body.classList.add('visiting'); }
+  }
+  KEY = BP.syncKey(HOST); ctx = BP.valleyCtx(HOST);
   const [roster, models] = await Promise.all([fetch('roster.json').then(r => r.json()).catch(() => ({ pets: [] })), fetch('art/models/index.json').then(r => r.ok ? r.json() : []).catch(() => [])]);
   for (const p of roster.pets || []) BYID[p.id] = p;
   MODELS = new Set(models || []);
   $('r-mats-box').title = MAT().name; $('r-mats-box').firstChild.textContent = MAT().icon + ' ';
   refreshPets(); refreshTown();
+  if (VISIT && !town.founded) return fail(`${esc(hostName())} hasn’t started a Pet Valley yet.`);
   initThree();
   wireUI();
   $('loading').hidden = true;
-  if (!town.founded) foundFlow();
+  if (VISIT) visitIntro();
+  else if (!town.founded) foundFlow();
   else awayFlow();
   syncWorld(true);
   setInterval(tick, 1000); tick();
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden) { LSV.set('seen_' + KEY, now()); return; }
+    if (document.hidden) { if (!VISIT) LSV.set('seen_' + KEY, now()); return; }
     try { await BP.sync(); } catch { }
-    refreshPets(); refreshTown(); syncWorld(); awayFlow();
+    refreshPets(); refreshTown(); syncWorld(); if (!VISIT) awayFlow();
   });
-  addEventListener('pagehide', () => LSV.set('seen_' + KEY, now()));
+  addEventListener('pagehide', () => { if (!VISIT) LSV.set('seen_' + KEY, now()); });
 }
 
 // ---------- saving events ----------
 let lastMs = 0, saving = false;
 async function save(ev, { quiet = false } = {}) {
+  if (VISIT) { if (!quiet) toast(`👋 You’re visiting ${hostName()}’s valley: only they can build, collect or change things here.`, 3500); return false; }
   const ms = Math.max(now(), lastMs + 1); lastMs = ms;
   const body = Object.fromEntries(Object.entries({ ...ev, t: new Date(ms).toISOString() }).filter(([, v]) => v !== undefined));
   const why = S.check(V, ctx, S.replay(V, ctx, events(), ms), body);
@@ -192,7 +210,7 @@ function renderSheet(soft = false) {
   else if (sheetFor.fish) box.innerHTML = fishHTML();
   else if (sheetFor.news) box.innerHTML = newsHTML();
   else if (sheetFor.map) box.innerHTML = mapHTML();
-  else if (sheetFor.museum) box.innerHTML = head('🖼️ Collection Museum', 'Every pet you own, on show') + `<div class="sbody">${museumHTML()}</div>`;
+  else if (sheetFor.museum) box.innerHTML = head('🖼️ Collection Museum', VISIT ? `Every pet ${esc(hostName())} owns, on show` : 'Every pet you own, on show') + `<div class="sbody">${museumHTML()}</div>`;
   else if (sheetFor.html) box.innerHTML = sheetFor.html();
   else { const b = town.b[sheetFor.bid]; if (!b) return closeSheet(); box.innerHTML = buildingHTML(b); }
   const body = box.querySelector('.sbody'); if (body) body.scrollTop = sc;
@@ -295,7 +313,25 @@ function petCardHTML(u) {
     <div><b>${b ? `+${fmt(S.power(V, ctx, b, p))}${b.type === 'bank' ? '🪙' : MAT().icon}` : j === 'roam' ? '🐾' : '—'}</b><span>${b ? `a day in the ${esc(bname(b))}` : j === 'roam' ? 'roaming the valley' : 'not in town'}</span></div></div>
     <div class="btnrow">${j ? `<button class="btn" data-act="unjob" data-u="${u}">Send home</button>` : ''}<button class="btn" data-act="avatar" data-u="${u}">🐾 Walk as this pet</button></div></div>`;
 }
+function visitMenuHTML() {
+  const n = Object.keys(town.jobs).length, sp = ownedSpecies().size;
+  return head(`👋 ${esc(hostName())}’s valley`, 'You’re visiting: look around, ride, swim and play') + `<div class="sbody">
+    <div class="stats"><div><b>${S.hallLvl(town)}</b><span>Town Hall</span></div><div><b>${S.list(town).filter(b => b.lvl >= 1 && b.type !== 'hall').length}</b><span>buildings</span></div><div><b>⭐ ${S.charm(V, town)}</b><span>City Charm</span></div><div><b>${n}</b><span>pets in town</span></div><div><b>${sp}</b><span>different pets</span></div></div>
+    <div class="btnrow col">
+      <button class="btn" data-act="map">🗺️ City map and fast travel</button>
+      ${otherValleys().map(p => `<a class="btn" href="valley.html?visit=${encodeURIComponent(p.tag.replace(/^#/, ''))}">👋 Visit ${esc(p.name)}’s valley</a>`).join('')}
+      <a class="btn gold" href="valley.html">🏠 Back to my valley</a>
+    </div>
+    <p class="note">Visiting is look-only: you can ride, swim, sit, play and explore, but building, collecting and rewards only happen in your own valley.</p></div>`;
+}
+const otherValleys = () => BP.CFG.players.filter(p => p.tag !== BP.ME && p.tag !== HOST && BP.valleyFounded(p.tag));
+function visitIntro() {
+  const pill = document.createElement('a'); pill.className = 'res visitpill'; pill.href = 'valley.html'; pill.title = 'Back to my valley';
+  pill.innerHTML = `👋 <b>${esc(hostName())}</b>’s valley · 🏠`; $('r-charm').after(pill);
+  toast(`👋 Welcome to ${hostName()}’s valley! Look around: you can’t change anything here.`, 4000);
+}
 function menuHTML() {
+  if (VISIT) return visitMenuHTML();
   const bank = V.buildings.bank;
   return head('🏡 Pet Valley', esc(BP.CFG.players.find(p => p.tag === BP.ME)?.name || '')) + `<div class="sbody">
     <div class="btnrow col">
@@ -306,6 +342,7 @@ function menuHTML() {
       <button class="btn" data-act="board">📋 Today's to-dos and places</button>
       <button class="btn" data-act="fishj">🐟 Fish Journal</button>
       <button class="btn" data-act="map">🗺️ City map and fast travel</button>
+      ${otherValleys().map(p => `<a class="btn" href="valley.html?visit=${encodeURIComponent(p.tag.replace(/^#/, ''))}">👋 Visit ${esc(p.name)}’s valley</a>`).join('')}
     </div>
     <h3>How it works</h3>
     <ul class="pts">
@@ -367,6 +404,7 @@ function wireUI() {
 }
 let mode = 'walk';
 function setMode(m) {
+  if (VISIT && m === 'build') return;
   mode = m; $('m-walk').classList.toggle('on', m === 'walk'); $('m-build').classList.toggle('on', m === 'build');
   $('buildbar').hidden = m !== 'build'; $('joy').hidden = m !== 'walk' || !TOUCH;
   controls.enabled = m === 'build';
@@ -631,8 +669,8 @@ function updateLabels() {
       o.label.position.set(x, b.type === 'hall' ? 7 : isDeco(b.type) ? 3 : b.type === 'wheel' ? 8.5 : V.buildings[b.type].size >= 3 ? 6 : 4.6, z); world.add(o.label);
     }
     o.label.visible = isDeco(b.type) ? mode === 'build' && !!placing : mode === 'build' || !!b.up || (avatar && Math.hypot(avatar.obj.position.x - x, avatar.obj.position.z - z) < n * CELL * 0.9 + 3);
-    const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = st && st.st >= 1 && (st.full || st.slow || st.st >= pileOf(st) * 0.25);
-    const gifts = b.type === 'hall' && S.giftsWaiting(V, town).length;
+    const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = !VISIT && st && st.st >= 1 && (st.full || st.slow || st.st >= pileOf(st) * 0.25);
+    const gifts = !VISIT && b.type === 'hall' && S.giftsWaiting(V, town).length;
     if ((show || gifts) && !o.bubble) { o.bubble = bubbleSprite(gifts ? '🎁' : b.type === 'bank' ? '🪙' : MAT().icon); o.bubble.userData.collect = gifts ? 'gift' : b.id; o.bubble.position.set(x, b.type === 'hall' ? 5.6 : 3.4, z); world.add(o.bubble); }
     else if (!(show || gifts) && o.bubble) { o.bubble.removeFromParent(); o.bubble = null; }
     if (o.bubble) o.bubble.userData.full = !!(st && st.full);
@@ -685,7 +723,7 @@ let petSig = '';
 function syncPets() {
   // which pets to draw: your avatar, then pets in town by power (phones draw fewer)
   const inTown = Object.keys(town.jobs).filter(u => BYUID[u]).sort((a, b) => BP.petRate(BYUID[b].pet) - BP.petRate(BYUID[a].pet) || (a < b ? -1 : 1));
-  const av = town.avatar && BYUID[town.avatar] ? town.avatar : (inTown[0] || MYPETS.slice().sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet))[0]?.uid);
+  const av = VISIT ? ME_AV?.uid : town.avatar && BYUID[town.avatar] ? town.avatar : (inTown[0] || MYPETS.slice().sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet))[0]?.uid);
   const draw = inTown.filter(u => u !== av).slice(0, DRAW_MAX);
   // the rest of your collection visits the city too (no job, no pay): a different few every day
   const day = todayKey(), seenIds = new Set(draw.map(u => BYUID[u].pet.id));
@@ -1910,7 +1948,7 @@ function fishMain() {   // the big button (also Space / E)
       const f = F.fish, cm = Math.round(rnd(...f.cm) * 10) / 10, j = journal(), had = j[f.id];
       j[f.id] = { n: (had?.n || 0) + 1, best: Math.max(had?.best || 0, cm) }; LSV.set('fish_' + KEY, j);
       F.state = 'got'; F.cm = cm; F.isNew = !had; F.best = j[f.id].best; F.paid = '…';
-      claim({ k: 'fish', r: f.r, f: f.id, cm }).then(w => { if (FISHING === F) { F.paid = w ? rewardTxt(w) : 'no reward: today’s fishing limit reached'; fishUI(); } });
+      claim({ k: 'fish', r: f.r, f: f.id, cm }).then(w => { if (FISHING === F) { F.paid = w ? rewardTxt(w) : VISIT ? 'no reward while visiting' : 'no reward: today’s fishing limit reached'; fishUI(); } });
       burst(FX.cast.bx, 0.5, FX.cast.bz, [0x7ad9ff, 0xffffff, RAR[f.r].c === '#ffc93c' ? 0xffd75e : 0x5cc8ff], 40, 3); emote(avatar.p, f.e, 2.5); avatar.p.hop = 1; todo('fish');
     } else F.state = 'snap';
     fishUI(); return;
@@ -1954,6 +1992,7 @@ function todos() {
   return st;
 }
 function todo(id) {
+  if (VISIT) return;
   const st = todos(); if (!st.list.includes(id) || st.done.includes(id)) return;
   st.done.push(id); LSV.set('todo_' + KEY, st); renderTodoChip();
   const n = st.done.length;
@@ -2355,7 +2394,7 @@ async function gameOver() {
   const G = GAME; G.over = true; todo('arcade');
   const best = Math.max(LSV.get('arcade_' + KEY, 0), G.score); LSV.set('arcade_' + KEY, best);
   let msg = `Score <b>${G.score}</b> · best ${best}.`;
-  if (G.score >= 30 && RW()?.game) { const w = await claim({ k: 'game' }); msg += w ? ` 🎉 ${rewardTxt(w)}` : ' (today’s Arcade rewards are used up)'; }
+  if (G.score >= 30 && RW()?.game) { const w = await claim({ k: 'game' }); msg += w ? ` 🎉 ${rewardTxt(w)}` : VISIT ? ' (Arcade rewards only count in your own valley)' : ' (today’s Arcade rewards are used up)'; }
   else if (RW()?.game) msg += ` Score 30 or more for ${MAT().icon} ${RW().game}.`;
   $('g-msg').innerHTML = msg;
   $('g-x').parentElement.innerHTML = '<button class="btn gold" id="g-again">Play again</button><button class="btn" id="g-x">Leave</button>';

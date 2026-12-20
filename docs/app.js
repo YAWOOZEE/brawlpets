@@ -1152,7 +1152,7 @@ function equipPanel(tag) {
   if (valleyFounded(tag)) {
     const mine = tag === ME, town = valleyTown(tag), n = town ? Object.keys(town.jobs).length : 0;
     return `<div class="equip"><div class="eqhead"><b>🏡 Pet Valley</b><span>${mine ? `<b data-coins>${fmtC(coinsNow())}</b> ${esc(COIN().name)}` : ''}</span>
-      <a class="btn" href="valley.html">Open ${mine ? 'your' : 'the'} valley</a></div>
+      <a class="btn" href="valley.html${mine ? '' : `?visit=${encodeURIComponent(tag.replace(/^#/, ''))}`}">${mine ? 'Open your valley' : 'Visit their valley'}</a></div>
       <p class="note" style="margin:6px 0 0">${mine ? 'Your' : `${esc(player(tag)?.name)}'s`} pets work jobs in Pet Valley now (${n} in town, about 🪙 ${fmtC(valleyRate(tag))}/day from the Coin Bank when it's collected in time).</p></div>`;
   }
   const eq = equippedNow(tag), mine = tag === ME, n = COIN().slots, rate = eq.reduce((s, u) => s + petRate(eggByUid(u).egg.pet), 0);
@@ -1488,7 +1488,7 @@ async function headless() {
     synced: () => !!SYNC.ok,   // false when the last sync couldn't reach the database (pets may be missing)
     coins: () => (refreshCoins(), coinsNow()),
     // pets you own right now, hatched (not unopened eggs), as { uid, pet, tier }
-    myPets: () => ME ? petsOf(ME).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],
+    myPets: (tag = ME) => tag ? petsOf(tag).filter(x => !x.mystery && x.uid).map(x => ({ uid: x.uid, pet: x.egg.pet, tier: x.egg.tier })) : [],   // (or another player's, for visiting their valley)
     siegeRuns: tag => SIEGE[syncKey(tag)] || {},
     // ids of every hatched pet anyone on the team owns (Siege bosses are corrupted versions of these)
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
