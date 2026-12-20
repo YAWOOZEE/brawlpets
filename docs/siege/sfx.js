@@ -228,6 +228,57 @@ const SOUNDS = {
     tone(o, { type: 'sawtooth', f0: 110, f1: 82, a: 0.3, d: 1.5, v: 0.1, lp: 800 });
     noise(o, { ff0: 300, ff1: 80, a: 0.4, d: 1.4, v: 0.18 });
   } },
+  // Space Titan throwing its cosmic ball: a deep "whum" as it gathers, a slow wobbling space hum (two detuned voices
+  // beating against each other), a soft rushing launch and a high starry shimmer that twinkles over it
+  orb: { gap: 250, len: 1.4, big: true, fn: (o, p) => {
+    tone(o, { f0: 55 * p, f1: 130 * p, a: 0.12, d: 0.5, v: 0.34 });
+    tone(o, { type: 'sawtooth', f0: 98 * p, f1: 82 * p, a: 0.08, d: 1.1, v: 0.07, lp: 900, vib: [5, 6] });
+    tone(o, { type: 'sawtooth', f0: 99.5 * p, f1: 83 * p, a: 0.08, d: 1.1, v: 0.07, lp: 900, vib: [6.3, 5] });
+    noise(o, { kind: 'bandpass', ff0: 250, ff1: 1600, q: 0.8, a: 0.18, d: 0.55, v: 0.22 });
+    [1568, 1976, 2349, 2960, 3136].forEach((f, i) => tone(o, { f0: f * p, f1: f * 1.02 * p, t: 0.1 + i * 0.07, a: 0.01, d: 0.5, v: 0.028, vib: [11, 18] }));
+  } },
+  // the pest swallowing the ball: an inhale that swells up (a backwards-sounding hiss), then a deep warbling gulp that
+  // sinks away, and a glassy chord sliding down after it
+  absorb: { gap: 150, len: 1.3, big: true, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 400, ff1: 4200, q: 1.2, a: 0.22, d: 0.06, v: 0.26 });
+    tone(o, { type: 'triangle', f0: 620 * p, f1: 70 * p, t: 0.2, a: 0.01, d: 0.6, v: 0.24, vib: [16, 40] });
+    tone(o, { f0: 90 * p, f1: 40, t: 0.2, a: 0.01, d: 0.7, v: 0.3 });
+    [1047, 1319, 1568].forEach((f, i) => tone(o, { f0: f * p, f1: f * 0.5 * p, t: 0.24 + i * 0.04, a: 0.01, d: 0.8, v: 0.035, vib: [7, 12] }));
+  } },
+  // each pulse of the absorbed ball eating into the pest: a soft hollow throb
+  drain: { gap: 110, len: 0.35, fn: (o, p) => {
+    tone(o, { f0: 240 * p, f1: 150 * p, a: 0.01, d: 0.22, v: 0.13, vib: [22, 25] });
+    tone(o, { type: 'triangle', f0: 1760 * p, f1: 1500 * p, t: 0.02, a: 0.005, d: 0.18, v: 0.025 });
+  } },
+  // a black hole tearing open: a sub-bass drop that keeps sinking, a dark detuned drone that wobbles slower and slower,
+  // a long inhaling rush of air, and an eerie whistle bending down
+  hole: { gap: 500, len: 3.4, big: true, fn: (o, p) => {
+    tone(o, { f0: 95 * p, f1: 28, a: 0.05, d: 2.6, v: 0.4 });
+    tone(o, { type: 'sawtooth', f0: 55 * p, f1: 41 * p, a: 0.3, d: 2.6, v: 0.11, lp: 420, vib: [3, 3] });
+    tone(o, { type: 'sawtooth', f0: 56 * p, f1: 40 * p, a: 0.3, d: 2.6, v: 0.11, lp: 420, vib: [1.7, 4] });
+    noise(o, { kind: 'bandpass', ff0: 5000, ff1: 220, q: 1.4, a: 0.9, d: 2.0, v: 0.22 });
+    tone(o, { f0: 1900 * p, f1: 520 * p, t: 0.15, a: 0.4, d: 2.2, v: 0.035, vib: [6, 30] });
+  } },
+  // a pest getting pulled in: a quick rising slurp with a little twist of pitch
+  suck: { gap: 70, len: 0.4, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 500, ff1: 3800, q: 2.5, a: 0.12, d: 0.12, v: 0.18 });
+    tone(o, { type: 'triangle', f0: 300 * p, f1: 1300 * p, a: 0.02, d: 0.22, v: 0.07, vib: [28, 60] });
+  } },
+  // the black hole bursting: everything goes quiet for a split second (a tiny reverse swell), then a huge deep boom with a
+  // crack on top, a rush of debris, and a bright cosmic chord ringing out as the stars scatter
+  holeBoom: { gap: 300, len: 2.6, big: true, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 600, ff1: 6000, a: 0.18, d: 0.02, v: 0.12 });
+    noise(o, { ff0: 2400, ff1: 50, t: 0.2, a: 0.004, d: 1.4, v: 0.6 });
+    tone(o, { f0: 120 * p, f1: 26, t: 0.2, a: 0.004, d: 1.3, v: 0.5 });
+    noise(o, { kind: 'highpass', ff0: 3500, ff1: 1200, t: 0.2, a: 0.002, d: 0.12, v: 0.3 });
+    noise(o, { kind: 'bandpass', ff0: 3000, ff1: 500, q: 0.6, t: 0.25, a: 0.05, d: 0.9, v: 0.16 });
+    [523, 784, 1047, 1568, 2093].forEach((f, i) => tone(o, { type: i % 2 ? 'triangle' : 'sine', f0: f * 0.97 * p, f1: f * p, t: 0.26 + i * 0.05, a: 0.01, d: 1.4 - i * 0.15, v: 0.045, vib: [5 + i, 6] }));
+  } },
+  // a ball with nothing left to chase fading out: a soft sparkly fizz
+  orbFizz: { gap: 150, len: 0.6, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 5000, ff1: 2500, a: 0.02, d: 0.4, v: 0.08 });
+    tone(o, { f0: 900 * p, f1: 300 * p, a: 0.01, d: 0.4, v: 0.05, vib: [14, 30] });
+  } },
   cleared: { gap: 500, len: 0.8, big: true, fn: (o) => { [523, 659, 784, 1047].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.08, d: 0.3, v: 0.08 })); } },
   won: { gap: 1000, len: 2.0, big: true, fn: (o) => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.13, d: 0.45, v: 0.11 })); } },
   lost: { gap: 1000, len: 2.0, big: true, fn: (o) => { [392, 349, 311, 233].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: i * 0.28, d: 0.5, v: 0.11 })); } },

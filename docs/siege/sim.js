@@ -171,6 +171,12 @@ export const ROLES = {
   // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
   // pests that touch it trade health with it. When it breaks (or after `life` s) it shatters: `shard` to every pest within `sr`.
   Fossil:          { cost: 1400, range: 2.6, dmg: 15, rate: 1.2, kind: 'claw', cone: 50, crystal: { cd: 15, reach: 1.85, pop: 10, r: 0.8, knock: 0.7, hp: 80, shard: 40, sr: 1.4, life: 20 }, icon: '💎' },
+  // Space Titans throw a huge, slow cosmic ball at one pest. It flies at `orb.speed` tiles/s and homes in on it (if the pest
+  // dies first it turns to the pest nearest the ball). The pest absorbs it: the damage lands over `orb.hold` s in `orb.pulses`
+  // pulses, ignoring armor, and the pest can't move meanwhile (bosses can). Every `hole.cd` s a black hole opens over its target:
+  // for `hole.dur` s it sucks in every pest within `hole.r` (not bosses), up to `hole.cap`. Then (or as soon as it's full) it
+  // bursts: `hole.boom` to every pest inside and within `hole.r`, and the ones it held drop back onto the path a little behind.
+  Titan:           { cost: 1800, range: 4.4, dmg: 170, rate: 0.3, kind: 'orb', pierce: true, orb: { speed: 2.6, hold: 2.5, pulses: 5 }, hole: { cd: 14, dur: 4, r: 1.3, cap: 10, boom: 72, drop: [0.4, 1.3], daze: 0.6 }, icon: '🪐' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -224,6 +230,9 @@ export function towerStats(spec, level = 0) {
     crystal: r.crystal ? { ...r.crystal, pop: r.crystal.pop * (sz.dmg || 1) * up, hp: r.crystal.hp * (sz.dmg || 1) * up, shard: r.crystal.shard * (sz.dmg || 1) * up,
       cd: r.crystal.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     cone: r.cone || 0,
+    orb: r.orb || null,
+    // the black hole grows like the ball: its burst with damage, how often with attack speed
+    hole: r.hole ? { ...r.hole, boom: r.hole.boom * (sz.dmg || 1) * up, cd: r.hole.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -596,6 +605,94 @@ function shatter(g, m) {
   g.events.push({ e: 'shatter', id: m.t, x, z, r: m.sr });
 }
 
+// ---------- Space Titans ----------
+const towerOr = (g, id, p) => g.towers.find(o => o.id === id) || { p, spec: {} };
+// The ball creeps toward its pest's current spot. If the pest is gone (or swallowed by a black hole) it turns to the pest
+// nearest it within 3 tiles; with none it fizzles out. On contact the pest absorbs it (see drainTick).
+export const ORB_HIT = 0.3, ORB_SEEK = 3;
+function moveOrbs(g) {
+  for (const o of g.orbs) {
+    o.px = o.x; o.pz = o.z;
+    const R = ROLES.Titan.orb;
+    let e = g.enemies.find(x => x.id === o.to && x.hp > 0 && !x.hole);
+    if (!e) {
+      let best = null, bd = ORB_SEEK;
+      for (const x of g.enemies) {
+        if (x.hp <= 0 || x.hole || (x.hidden && !o.det)) continue;
+        const [ex, ez] = epos(g, x), d = hyp(ex - o.x, ez - o.z); if (d < bd) { bd = d; best = x; }
+      }
+      if (!best) { o.gone = 1; g.events.push({ e: 'orbFizz', orb: o.id, x: o.x, z: o.z }); continue; }
+      e = best; o.to = e.id;
+    }
+    const [ex, ez] = epos(g, e), dx = ex - o.x, dz = ez - o.z, d = hyp(dx, dz), step = R.speed * DT;
+    if (d <= step + ORB_HIT) {
+      o.gone = 1;
+      const every = Math.round(R.hold * TPS / R.pulses);
+      (g.drains ||= []).push({ t: o.t, p: o.p, e: e.id, n: R.pulses, next: g.tick + every, every, dmg: o.dmg / R.pulses });
+      if (!isBoss(e)) e.frozeT = Math.max(e.frozeT, R.hold);
+      e.cosT = Math.max(e.cosT || 0, R.hold);
+      g.events.push({ e: 'absorb', id: o.t, orb: o.id, to: e.id, dur: R.hold, boss: isBoss(e) });
+    } else { o.x += dx / d * step; o.z += dz / d * step; }
+  }
+  g.orbs = g.orbs.filter(o => !o.gone);
+}
+function drainTick(g) {
+  for (const d of g.drains) {
+    if (g.tick < d.next) continue;
+    const e = g.enemies.find(x => x.id === d.e && x.hp > 0); if (!e) { d.n = 0; continue; }
+    const t = towerOr(g, d.t, d.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true };
+    onHit(g, t, st, e, d.dmg); d.n--; d.next += d.every;
+    g.events.push({ e: 'drain', to: e.id, last: d.n === 0 });
+  }
+  g.drains = g.drains.filter(d => d.n > 0);
+}
+// Black hole: on its own timer (starts half charged), opens over the pest the Titan would pick (any pest, bosses too).
+function holeTick(g, t, st, a) {
+  const H = st.hole;
+  if (t.hcd === undefined) t.hcd = H.cd * 0.5;
+  if (t.hcd > 0) { t.hcd -= DT * a.rate; return; }
+  const range = st.range * a.range, det = st.detect || a.detect, cand = [];
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || e.hole || (e.hidden && !det)) continue;
+    const [x, z] = epos(g, e); if (hyp(x - t.x, z - t.z) > range) continue;
+    if ((g.holes || []).some(h => hyp(x - h.x, z - h.z) <= h.r + 0.3)) continue;   // another black hole already has this spot
+    cand.push(e);
+  }
+  if (!cand.length) return;
+  const e = cand.sort(pickFn(g, t))[0], [x, z] = epos(g, e);
+  (g.holes ||= []).push({ id: g.nextId++, t: t.id, p: t.p, x, z, r: H.r, cap: H.cap, n: 0, until: g.tick + Math.round(H.dur * TPS), boom: H.boom * a.dmg, det: !!det });
+  g.events.push({ e: 'hole', id: t.id, x, z, r: H.r, dur: H.dur });
+  t.hcd = H.cd;
+}
+function holeStep(g) {
+  const H = ROLES.Titan.hole;
+  for (const h of g.holes) {
+    if (h.n < h.cap) for (const e of g.enemies) {
+      if (e.hp <= 0 || e.hole || isBoss(e) || (e.hidden && !h.det)) continue;
+      const [ex, ez] = epos(g, e); if (hyp(ex - h.x, ez - h.z) > h.r) continue;
+      e.hole = h.id; h.n++;
+      g.events.push({ e: 'suck', h: h.id, to: e.id });
+      if (h.n >= h.cap) { h.until = Math.min(h.until, g.tick + Math.round(0.5 * TPS)); break; }   // full: a beat to swallow the last one, then burst
+    }
+    if (g.tick < h.until) continue;
+    h.gone = 1;
+    const t = towerOr(g, h.t, h.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, ids = [];
+    for (const e of g.enemies) {
+      if (e.hp <= 0) continue;
+      const held = e.hole === h.id;
+      if (!held) { const [ex, ez] = epos(g, e); if (hyp(ex - h.x, ez - h.z) > h.r || (e.hidden && !h.det)) continue; }
+      if (held) {   // dropped back onto the path a little behind where it was caught, dazed for a moment
+        e.hole = 0; ids.push(e.id);
+        e.d = Math.max(0, e.d - (H.drop[0] + g.rnd() * (H.drop[1] - H.drop[0]))); e.pd = e.d;
+        e.frozeT = Math.max(e.frozeT, H.daze);
+      }
+      onHit(g, t, st, e, h.boom);
+    }
+    g.events.push({ e: 'holeBoom', h: h.id, id: h.t, x: h.x, z: h.z, r: h.r, ids });
+  }
+  g.holes = g.holes.filter(h => !h.gone);
+}
+
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; t.pings = 0; t.pcd = 0; }
@@ -644,7 +741,9 @@ export function step(g) {
   for (const e of g.enemies) {
     e.pd = e.d;
     if (e.hp <= 0) continue;
-    if (e.frozeT > 0) e.frozeT -= DT;
+    if (e.cosT > 0) e.cosT -= DT;   // absorbing a Titan's cosmic ball (looks only; the hold itself is frozeT)
+    if (e.hole) { /* caught in a black hole: goes nowhere until it bursts */ }
+    else if (e.frozeT > 0) e.frozeT -= DT;
     else e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * DT;
     if (e.slowT > 0) { e.slowT -= DT; if (e.slowT <= 0) e.slowF = 0; }
     if (e.vulnT > 0) e.vulnT -= DT;
@@ -689,6 +788,7 @@ export function step(g) {
     if (st.kind === 'music') { music(g, t, st, a, range); continue; }
     if (st.bolt) boltTick(g, t, st, a);
     if (st.crystal) crystalTick(g, t, st, a);
+    if (st.hole) holeTick(g, t, st, a);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -727,6 +827,15 @@ export function step(g) {
       g.events.push({ e: 'claw', id: t.id, to: e.id, x: ex, z: ez, r: range, cone: st.cone, n, side: t.sw % 2 });
       continue;
     }
+    if (st.kind === 'orb') {   // Space Titan: a slow homing cosmic ball. Prefer a pest no ball is already on its way to / in.
+      const busy = new Set([...(g.orbs || []).map(o => o.to), ...(g.drains || []).map(d => d.e)]);
+      const tg = inRange.find(o => !busy.has(o.id)) || e, [tx, tz] = epos(g, tg);
+      t.face = Math.atan2(tx - t.x, tz - t.z);
+      const id = g.nextId++, sx = t.x + Math.sin(t.face) * 0.35, sz2 = t.z + Math.cos(t.face) * 0.35;
+      (g.orbs ||= []).push({ id, t: t.id, p: t.p, to: tg.id, x: sx, z: sz2, px: sx, pz: sz2, dmg, det: !!(st.detect || a.detect) });
+      g.events.push({ e: 'orb', id: t.id, orb: id, to: tg.id });
+      continue;
+    }
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
@@ -749,6 +858,9 @@ export function step(g) {
       }
     } else onHit(g, t, st, e, dmg);
   }
+  if (g.orbs?.length) moveOrbs(g);       // Space Titan balls in flight
+  if (g.drains?.length) drainTick(g);    // ...and the ones being absorbed
+  if (g.holes?.length) holeStep(g);      // ...and their black holes
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
@@ -783,6 +895,8 @@ export function stateHash(g) {
   for (const p of g.players) { mix(Math.round(p.cash * 100)); mix(p.kills); }
   for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
   for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); mix(Math.round((t.bcd || 0) * 10000)); }
+  for (const o of g.orbs || []) { mix(o.id); mix(Math.round(o.x * 10000)); mix(Math.round(o.z * 10000)); }
+  for (const h of g.holes || []) { mix(h.id); mix(h.n); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }

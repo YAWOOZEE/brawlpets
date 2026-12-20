@@ -4,10 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=98';
+import * as S from './sim.js?v=100';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=5';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=6';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil', titan: 'Titan' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0, jaeger: 0xff8a3d };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
@@ -77,6 +77,7 @@ const ROLE_DESC = {
   Candy: 'Lobs a bottle of magic syrup that bursts into a huge splash, leaving a purple residue that slows and hurts every pest walking on it.',
   Olympian: 'Shoots big peas that hit one pest hard. Every few seconds it calls a bolt of lightning down from the sky onto the biggest crowd in its long reach, hitting every pest under it, flyers too.',
   Fossil: 'Rakes everything in a cone in front of it with fast claw swipes. Every so often a huge crystal of its gem bursts out of the ground under a pest, knocking pests back. The crystal stays on the path, blocking pests like a walker that never moves, and when it breaks it shatters into shards that hit every pest around.',
+  Titan: 'Hurls a huge, slow cosmic ball that homes in on one pest. The pest swallows it and is eaten from the inside for big damage over a few seconds, frozen in place (bosses keep walking). Every so often it opens a black hole over its target that sucks in up to 10 pests, then bursts, hurting them all and dropping them back down the path behind where they were.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -101,7 +102,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -121,6 +122,7 @@ function howItWorks(spec, st, mx) {
     L.push(`70% of it is steady damage every moment; the other 30% lands once a beat (every ${(1 / st.rate).toFixed(1)}s) as a hit on each pest, and that's what triggers the finish`);
   } else {
     const how = {
+      orb: `Throws a cosmic ball every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that flies ${st.orb?.speed} tiles/s and homes in on one pest (if it dies first, the ball turns to the nearest other pest). The pest absorbs it: ${hit(d0, d1)} over ${st.orb?.hold}s in ${st.orb?.pulses} pulses (finishes apply to each), and it can't move meanwhile (bosses can). It aims for pests no other ball is already after`,
       claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
@@ -129,10 +131,11 @@ function howItWorks(spec, st, mx) {
         : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
     }[k];
     if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
-    if (k !== 'single' && k !== 'music' && k !== 'claw') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
+  if (st.hole) { const h = st.hole, h1 = mx.hole; L.push(`🕳️ Black hole every ${two(h.cd.toFixed(1), h1.cd.toFixed(1), 's')} over the pest it's targeting: for ${h.dur}s it sucks in every pest within ${h.r} tiles (not bosses), up to ${h.cap}. Then, or as soon as it's full, it bursts: ${hit(h.boom, h1.boom)} to every pest it held and every pest within ${h.r} tiles, ignoring armor. The ones it held drop back onto the path ${h.drop[0]}–${h.drop[1]} tiles behind where they were, dazed for ${h.daze}s`); }
   if (st.crystal) { const c = st.crystal, c1 = mx.crystal; L.push(`💎 Crystal every ${two(c.cd.toFixed(1), c1.cd.toFixed(1), 's')}: bursts out under a ground pest within ${two((st.range * c.reach).toFixed(1), (mx.range * c.reach).toFixed(1), ' tiles')}, hitting pests within ${c.r} tiles for ${hit(c.pop, c1.pop)} and knocking them back ${c.knock} tiles (not bosses)`, `The crystal stays on the path with ${hit(c.hp, c1.hp)} health: like a walker, pests that touch it take damage and it loses the same health. When it breaks (or after ${c.life}s) it shatters: ${hit(c.shard, c1.shard)} to every pest within ${c.sr} tiles, flyers too, ignoring armor`); }
   if (st.bolt) { const b = st.bolt, b1 = mx.bolt; L.push(`⚡ Lightning every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}: strikes the biggest group of pests within ${two(b.range.toFixed(1), b1.range.toFixed(1), ' tiles')} and hits every pest within ${b.r} tile of where it lands for ${hit(b.dmg, b1.dmg)} (flyers too; finishes apply)`); }
   if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
@@ -1263,7 +1266,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -1351,6 +1354,13 @@ function eventSfx(ev) {
     case 'bolt': return sfx('charge', pan);
     case 'strike': return sfx('thunder', pan);
     case 'claw': return sfx('claw', pan);
+    case 'orb': return sfx('orb', pan);
+    case 'absorb': return sfx('absorb', pan);
+    case 'drain': return sfx('drain', pan);
+    case 'hole': return sfx('hole', pan);
+    case 'suck': return sfx('suck', pan);
+    case 'holeBoom': return sfx('holeBoom', pan);
+    case 'orbFizz': return sfx('orbFizz', pan);
     case 'crystal': return sfx('crystal', pan);
     case 'shatter': return sfx('shatter', pan);
     case 'ab': sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
@@ -1392,6 +1402,13 @@ function handleEvents() {
     else if (ev.e === 'claw') { const o = towerObjs.get(ev.id); if (o) { o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; clawFx(o, ev); } }
     else if (ev.e === 'crystal') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; crystalPop(ev); }
     else if (ev.e === 'shatter') shardBurst(ev);
+    else if (ev.e === 'orb') { const o = towerObjs.get(ev.id); if (o) { o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; orbLaunch(o); } }
+    else if (ev.e === 'absorb') absorbFx(ev);
+    else if (ev.e === 'drain') drainFx(ev);
+    else if (ev.e === 'hole') { const o = towerObjs.get(ev.id); if (o) o.userData.hop = 1; holeOpen(ev); }
+    else if (ev.e === 'suck') suckFx(ev);
+    else if (ev.e === 'holeBoom') holeBoom(ev);
+    else if (ev.e === 'orbFizz') orbFizz(ev);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -1570,7 +1587,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
-  const fx2 = [S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1586,7 +1603,7 @@ function drawPanel() {
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>`}
     ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
-    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
+    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' || S.ROLES[t.spec.role].kind === 'orb') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
     ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
   el.hidden = false;
 }
@@ -1799,6 +1816,7 @@ function frame(now) {
     o.scale.setScalar(warp ?? 1);   // shrinking into / growing out of a wormhole
     const fly = e.flying ? 1.1 + (o.userData.flap ? 0 : Math.sin(time * 4 + o.userData.phase) * 0.12) : 0;   // flappers bob with their wingbeat instead
     o.position.set(x, fly, z); o.rotation.y = hd;
+    if (e.hole || o.userData.sk != null || o.userData.fall) heldPose(o, e, dt, time);   // caught in / dropping out of a black hole
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
     const ph = time * sp * 9 + o.userData.phase;
     if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * (0.6 + sp * 0.55));
@@ -1823,7 +1841,7 @@ function frame(now) {
     if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
     // Frozen pests turn icy; poisoned ones glow a pulsing toxic green.
     const tox = e.poisonT > 0 && e.hp > 0;
-    const tint = e.frozeT > 0 ? 0x9fe3ff : tox ? TOX.body : null;
+    const tint = e.cosT > 0 ? COS.tint : e.frozeT > 0 ? 0x9fe3ff : tox ? TOX.body : null;
     if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (m.material.userData.fin) { if (tint != null) { m.material.emissive.set(tint); m.material.emissiveIntensity = .8; o.userData.tintMats.push(m.material); } else m.material.emissiveIntensity = 1; return; } if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
     if (tint === TOX.body) { const k = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(time * 7 + o.userData.phase)); for (const m of o.userData.tintMats) m.emissiveIntensity = k; }
     toxicLook(o, e, tox, time);
@@ -1845,6 +1863,7 @@ function frame(now) {
     const f = Math.max(0.35, m.hp / m.max); o.children[0].scale.setScalar(o.userData.s * (0.6 + 0.4 * f));   // shrinks as it gets hurt
   }
   for (const [id, o] of minionObjs) if (!aliveM.has(id)) { o.removeFromParent(); minionObjs.delete(id); }
+  syncTitan(alpha, dt, time);
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;
@@ -2255,6 +2274,281 @@ function shardBurst(ev) {
       mat.opacity = f < 0.6 ? 1 : (1 - f) / 0.4;
     });
   }
+}
+// ---------- Space Titans ----------
+// The cosmic ball: a swirling nebula sphere with a white-hot heart, two tilted rings and little moons circling it, a soft
+// violet halo and a trail of star dust. The pest that swallows it glows violet inside, ringed and shedding stars, while it's
+// eaten. The black hole: a pitch-black sphere with a burning golden photon ring, a tilted accretion disk spinning round it
+// (hot white inside, fading through orange and pink to violet), a void that darkens what's behind it, a spiral turning on the
+// ground out to its reach and star dust spiralling in. Pests caught in it are pulled up and whirl round it, shrinking; when it
+// bursts (white flash, a violet shell, cosmic rays, a nebula cloud and rings racing out) they tumble back down to the path.
+const COS = { violet: 0x9b7bff, deep: 0x4b2bd6, pink: 0xff7ad9, cyan: 0x7fe8ff, gold: 0xffd27a, tint: 0x8a5cff };
+const COS_STAR = [0xffffff, 0xc9b8ff, 0x9b7bff, 0x7fe8ff, 0xff9ce6];
+const HOLE_Y = 1.15;
+const orbObjs = new Map(), holeObjs = new Map();
+let nebTex = null, nebSoft = null, glowTex = null, darkTex = null, diskTex = null, spiralTex = null;
+const cosStar = () => COS_STAR[(Math.random() * COS_STAR.length) | 0];
+const addSprite = (map, color, opacity, additive = true) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+function cosTextures() {
+  if (nebTex) return;
+  const canvas = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+  const radial = (k, n, stops) => { const g = k.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); stops.forEach(([o, c]) => g.addColorStop(o, c)); k.fillStyle = g; k.fillRect(0, 0, n, n); };
+  // nebula: deep violet with pink, cyan, gold and lilac clouds and a scatter of stars
+  const nc = canvas(128); let k = nc.getContext('2d');
+  const lg = k.createLinearGradient(0, 0, 128, 128); lg.addColorStop(0, '#2a1470'); lg.addColorStop(0.5, '#5a2fd0'); lg.addColorStop(1, '#1d0f55'); k.fillStyle = lg; k.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 44; i++) {
+    const x = Math.random() * 128, y = Math.random() * 128, r = 8 + Math.random() * 26, c = ['255,122,217', '127,232,255', '190,160,255', '255,210,122'][i % 4];
+    const g = k.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c},${0.25 + Math.random() * 0.35})`); g.addColorStop(1, `rgba(${c},0)`); k.fillStyle = g; k.fillRect(0, 0, 128, 128);
+  }
+  for (let i = 0; i < 80; i++) { k.fillStyle = `rgba(255,255,255,${0.4 + Math.random() * 0.6})`; const z = Math.random() < 0.15 ? 2 : 1; k.fillRect(Math.random() * 128, Math.random() * 128, z, z); }
+  nebTex = new THREE.CanvasTexture(nc);
+  // the same nebula in a soft round cloud (for sprites)
+  const sc = canvas(128); k = sc.getContext('2d'); k.drawImage(nc, 0, 0);
+  k.globalCompositeOperation = 'destination-in'; radial(k, 128, [[0, 'rgba(0,0,0,1)'], [0.45, 'rgba(0,0,0,.7)'], [1, 'rgba(0,0,0,0)']]);
+  nebSoft = new THREE.CanvasTexture(sc);
+  let c = canvas(64); radial(c.getContext('2d'), 64, [[0, 'rgba(255,255,255,1)'], [0.22, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']]); glowTex = new THREE.CanvasTexture(c);
+  c = canvas(64); radial(c.getContext('2d'), 64, [[0, 'rgba(0,0,0,1)'], [0.4, 'rgba(6,0,22,.85)'], [1, 'rgba(12,0,36,0)']]); darkTex = new THREE.CanvasTexture(c);
+  // accretion disk: hundreds of glowing arcs, white-hot at the inner edge, then gold, pink and violet outward
+  c = canvas(256); k = c.getContext('2d'); k.translate(128, 128);
+  const base = k.createRadialGradient(0, 0, 44, 0, 0, 128);   // a solid glowing band under the swirls
+  [[0, 'rgba(255,236,190,.95)'], [0.1, 'rgba(255,170,60,.9)'], [0.32, 'rgba(255,80,140,.75)'], [0.6, 'rgba(150,70,255,.5)'], [1, 'rgba(80,40,200,0)']].forEach(([o, col]) => base.addColorStop(o, col));
+  k.fillStyle = base; k.beginPath(); k.arc(0, 0, 128, 0, 6.29); k.fill();
+  for (let i = 0; i < 460; i++) {
+    const f = Math.pow(Math.random(), 1.3), r = (0.36 + f * 0.62) * 128, a0 = Math.random() * 6.28, len = 0.4 + Math.random() * 1.8;
+    const col = f < 0.06 ? '255,244,214' : f < 0.22 ? '255,176,64' : f < 0.45 ? '255,96,150' : f < 0.72 ? '176,92,255' : '96,64,230';
+    k.strokeStyle = `rgba(${col},${(0.3 + Math.random() * 0.45) * (1 - f * 0.6)})`; k.lineWidth = 1.5 + Math.random() * 3.5 * (1 - f * 0.5);
+    k.beginPath(); k.arc(0, 0, r, a0, a0 + len); k.stroke();
+  }
+  diskTex = new THREE.CanvasTexture(c);
+  // the ground under the hole: a dark violet pool with four lighter spiral arms
+  c = canvas(256); k = c.getContext('2d'); radial(k, 256, [[0, 'rgba(14,0,32,.92)'], [0.5, 'rgba(60,22,140,.4)'], [1, 'rgba(60,22,140,0)']]); k.translate(128, 128);
+  for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 140; i++) {
+    const f = i / 140, r = 128 * (0.06 + f * 0.9), a = arm * Math.PI / 2 + f * 5.5;
+    k.fillStyle = `rgba(185,150,255,${0.55 * Math.sin(f * Math.PI)})`; k.beginPath(); k.arc(Math.cos(a) * r, Math.sin(a) * r, 1.5 + f * 6, 0, 6.28); k.fill();
+  }
+  spiralTex = new THREE.CanvasTexture(c);
+  for (const t of [nebTex, nebSoft, glowTex, darkTex, diskTex, spiralTex]) t.colorSpace = THREE.SRGBColorSpace;   // true colours, not washed out
+}
+// a speck of star dust that drifts and fades
+function starMote(p, spread = 0.15, col = cosStar()) {
+  const m = new THREE.Mesh(sphGeo, glowMat(col, 0.9)), s = rr(0.025, 0.06);
+  const x = p.x + rr(-spread, spread), y = p.y + rr(-spread, spread), z = p.z + rr(-spread, spread), dy = rr(-0.1, 0.25);
+  gfx(m, rr(0.4, 0.75), f => { m.position.set(x, y + dy * f, z); m.scale.setScalar(s * (1 - f)); m.material.opacity = 0.9 * (1 - f); });
+}
+function makeOrb() {
+  cosTextures();
+  const g = new THREE.Group(), body = new THREE.Group();
+  const halo = addSprite(glowTex, COS.violet, 0.55); halo.scale.setScalar(1.8);
+  const neb = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ map: nebTex, toneMapped: false })); neb.scale.setScalar(0.36);
+  const shell = new THREE.Mesh(sphGeo, glowMat(COS.violet, 0.3)); shell.scale.setScalar(0.44);
+  const core = addSprite(glowTex, 0xffffff, 0.9); core.scale.setScalar(0.45); core.material.depthTest = false; core.renderOrder = 6;
+  const r1 = new THREE.Mesh(torGeo, glowMat(0xb9a6ff, 0.8)); r1.scale.setScalar(0.6);
+  const r2 = new THREE.Mesh(torGeo, glowMat(COS.cyan, 0.55)); r2.scale.setScalar(0.72);
+  const t1 = new THREE.Group(), t2 = new THREE.Group(); t1.rotation.x = 1.15; t2.rotation.set(0.35, 0, 0.95); t1.add(r1); t2.add(r2);
+  const moons = [0, 1, 2].map(i => { const m = new THREE.Mesh(sphGeo, glowMat(i ? COS.cyan : 0xffffff, 0.95)); m.scale.setScalar(0.045); return m; });
+  body.add(neb, shell, t1, t2, ...moons); g.add(halo, body, core);
+  Object.assign(g.userData, { body, neb, shell, core, halo, r1, r2, moons, age: 0, trail: 0 });
+  board.add(g); return g;
+}
+// the Titan winding up: specks of light rush into it and a violet ring pulses out round its feet
+function orbLaunch(o) {
+  const x = o.position.x, z = o.position.z;
+  flashLight(x, 1.0, z, COS.violet, 25, 0.35);
+  shockRing(x, z, 0.9, COS.violet, 0.4, 0, 0.1, 0.6);
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(sphGeo, glowMat(COS_STAR[i % 5], 0.9)), a = rr(0, 6.28), r0 = rr(0.6, 1.0), y0 = rr(0.4, 1.6), s = rr(0.03, 0.055);
+    gfx(m, 0.3, f => { const k = ease.in(f); m.position.set(x + Math.cos(a) * r0 * (1 - k), y0 + (1 - y0) * k, z + Math.sin(a) * r0 * (1 - k)); m.scale.setScalar(s); m.material.opacity = 0.9 * (1 - f * 0.5); });
+  }
+}
+// the ball hits: a white flash collapses into the pest, a ring and stars are pulled in, then the ball glows inside it
+function absorbFx(ev) {
+  const eo = enemyObjs.get(ev.to); if (!eo) return;
+  cosTextures();
+  const big = ev.boss ? 1.8 : 1, p0 = eo.position.clone(), cy = 0.33 * big;
+  const fl = new THREE.Mesh(sphGeo, glowMat(0xffffff, 0.9)); fl.position.set(p0.x, p0.y + cy, p0.z);
+  gfx(fl, 0.3, f => { fl.scale.setScalar((0.5 - 0.4 * ease.out(f)) * big); fl.material.opacity = 0.9 * (1 - f); });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), glowMat(COS.violet, 0.8)); ring.material.side = THREE.DoubleSide; ring.rotation.x = -Math.PI / 2; ring.position.set(p0.x, 0.12, p0.z);
+  gfx(ring, 0.35, f => { ring.scale.setScalar(Math.max(0.01, (1.2 - ease.in(f) * 1.1) * big)); ring.material.opacity = 0.8 * Math.min(1, f * 3) * (1 - f * 0.5); });
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Mesh(sphGeo, glowMat(cosStar(), 0.9)), a = rr(0, 6.28), r0 = rr(0.5, 0.9) * big, dy = rr(-0.2, 0.5), s = rr(0.03, 0.05);
+    gfx(m, 0.28, f => { const k = ease.in(f); m.position.set(p0.x + Math.cos(a) * r0 * (1 - k), p0.y + cy + dy * (1 - k), p0.z + Math.sin(a) * r0 * (1 - k)); m.scale.setScalar(s); m.material.opacity = 0.9; });
+  }
+  const g = new THREE.Group();
+  const neb = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ map: nebTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const halo = addSprite(glowTex, COS.violet, 0.75);
+  const r1 = new THREE.Mesh(torGeo, glowMat(0xd9ccff, 0.7)), r2 = new THREE.Mesh(torGeo, glowMat(COS.cyan, 0.5));
+  g.add(neb, halo, r1, r2);
+  let last = 0, mote = 0;
+  gfx(g, ev.dur, function (f) {
+    const d = (f - last) * this.dur; last = f;
+    const o = enemyObjs.get(ev.to), on = o ? 1 : 0;
+    if (o) g.position.set(o.position.x, o.position.y + cy * o.scale.x, o.position.z);
+    const fade = (f < 0.1 ? f / 0.1 : f > 0.85 ? (1 - f) / 0.15 : 1) * on, br = 1 + 0.1 * Math.sin(f * this.dur * 10), sc = o ? o.scale.x : 1;
+    neb.scale.setScalar(0.42 * big * br * sc); neb.rotation.y += d * 3; neb.rotation.x += d; neb.material.opacity = 0.45 * fade;
+    halo.scale.setScalar(1.3 * big * br * sc); halo.material.opacity = 0.75 * fade;
+    r1.scale.setScalar(0.5 * big * sc); r1.rotation.set(1.2, 0, f * this.dur * 5);
+    r2.scale.setScalar(0.62 * big * sc); r2.rotation.set(0.5, f * this.dur * 3, -f * this.dur * 4);
+    r1.material.opacity = 0.7 * fade; r2.material.opacity = 0.5 * fade;
+    mote -= d; if (on && mote <= 0 && d > 0) { mote = 0.05; starMote(g.position, 0.3 * big); }
+  });
+}
+// each pulse of damage from the swallowed ball: a pink-violet throb and a few stars (the last one brighter)
+function drainFx(ev) {
+  const o = enemyObjs.get(ev.to); if (!o) return;
+  const p = o.position, y = p.y + 0.33 * o.scale.x;
+  const sh = new THREE.Mesh(sphGeo, glowMat(ev.last ? 0xffffff : COS.pink, 0.6)); sh.position.set(p.x, y, p.z);
+  gfx(sh, 0.3, f => { sh.scale.setScalar(0.2 + ease.out(f) * (ev.last ? 0.7 : 0.42)); sh.material.opacity = 0.6 * (1 - f); });
+  sparks(p.x, y, p.z, cosStar(), ev.last ? 12 : 5, 2, 0.4, 0.035);
+}
+// a ball with nothing left to chase breaks up into star dust
+function orbFizz(ev) {
+  sparks(ev.x, 1.05, ev.z, COS.violet, 10, 1.6, 0.6, 0.04);
+  sparks(ev.x, 1.05, ev.z, 0xffffff, 5, 1.2, 0.5, 0.03);
+  flashLight(ev.x, 1.05, ev.z, COS.violet, 15, 0.3);
+}
+// space tearing open where the black hole forms
+function holeOpen(ev) {
+  flashLight(ev.x, HOLE_Y, ev.z, COS.violet, 20, 0.45);
+  shockRing(ev.x, ev.z, ev.r * 1.3, COS.violet, 0.5);
+  shake = Math.max(shake, 0.06);
+  const tear = new THREE.Mesh(sphGeo, glowMat(0xffffff, 0.95)); tear.position.set(ev.x, HOLE_Y, ev.z);
+  gfx(tear, 0.35, f => { const w = 0.04 + 0.45 * Math.sin(f * Math.PI); tear.scale.set(w, 0.9 * (1 - f) + 0.05, w); tear.material.opacity = 0.95 * (1 - f); });
+}
+function makeHole(h) {
+  cosTextures();
+  const g = new THREE.Group(), top = new THREE.Group(); g.position.set(h.x, 0, h.z); top.position.y = HOLE_Y; g.add(top);
+  const outer = addSprite(glowTex, 0x1a0838, 0.6, false); outer.scale.setScalar(2.6); outer.renderOrder = 1;   // a dark violet haze round it
+  const rim = addSprite(glowTex, COS.violet, 0.4); rim.scale.setScalar(1.15); rim.renderOrder = 2;
+  const dark = addSprite(darkTex, 0xffffff, 0.92, false); dark.scale.setScalar(1.5); dark.renderOrder = 2;   // the void dims what's behind it
+  const horizon = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: 0x000000 })); horizon.scale.setScalar(0.34);
+  const diskMat = new THREE.MeshBasicMaterial({ map: diskTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const disk = new THREE.Mesh(new THREE.RingGeometry(0.35, 1, 72, 1), diskMat), disk2 = new THREE.Mesh(disk.geometry, diskMat.clone());
+  diskMat.opacity = 1; disk.scale.setScalar(1.05); disk2.scale.setScalar(1.5); disk2.material.opacity = 0.22; disk2.material.color.set(0xb9a6ff); disk.renderOrder = disk2.renderOrder = 3;
+  const tilt = new THREE.Group(); tilt.rotation.set(-Math.PI / 2 - 0.22, 0, 0.3); tilt.add(disk, disk2);
+  const photon = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), glowMat(COS.gold, 0.9)); photon.scale.setScalar(0.38); photon.renderOrder = 4;
+  const photon2 = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 64), glowMat(COS.violet, 0.5)); photon2.scale.setScalar(0.47); photon2.renderOrder = 4;
+  top.add(outer, rim, dark, horizon, tilt, photon, photon2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: spiralTex, transparent: true, depthWrite: false }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = 0.065; ground.scale.setScalar(h.r);
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64), glowMat(COS.violet, 0.3)); edge.material.side = THREE.DoubleSide; edge.rotation.x = -Math.PI / 2; edge.position.y = 0.07; edge.scale.setScalar(h.r);
+  const pull = new THREE.Mesh(coneGeo, glowMat(COS.violet, 0.1)); pull.position.y = HOLE_Y / 2; pull.scale.set(h.r * 0.8, HOLE_Y, h.r * 0.8);   // a faint funnel of pull
+  g.add(ground, edge, pull);
+  Object.assign(g.userData, { top, disk, disk2, photon, photon2, outer, ground, edge, pull, r: h.r, age: 0, mote: 0 });
+  board.add(g); return g;
+}
+// star dust spiralling in from round the hole's reach
+function inflow(x, z, r) {
+  const m = new THREE.Mesh(sphGeo, glowMat(cosStar(), 0.85)), a0 = rr(0, 6.28), r0 = r + rr(0, 0.5), y0 = rr(0.1, 1.9), s = rr(0.025, 0.05), spin = rr(3, 5);
+  gfx(m, rr(0.5, 0.8), f => {
+    const k = ease.in(f), a = a0 + spin * f, rad = r0 * (1 - k);
+    m.position.set(x + Math.cos(a) * rad, y0 + (HOLE_Y - y0) * k, z + Math.sin(a) * rad);
+    m.scale.setScalar(s * (1 - 0.5 * k)); m.material.opacity = 0.85 * Math.min(1, f * 4);
+  });
+}
+// a pest getting caught: a streak of stars from it up into the hole, and a little ring where it stood
+function suckFx(ev) {
+  const o = enemyObjs.get(ev.to), h = holeObjs.get(ev.h); if (!o || !h) return;
+  const a = o.position.clone(), b = V(h.position.x, HOLE_Y, h.position.z);
+  ringFx(a.x, a.z, 0.4, COS.violet, 0.3);
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(sphGeo, glowMat(COS_STAR[i % 5], 0.9)), off = V(rr(-0.15, 0.15), rr(0, 0.4), rr(-0.15, 0.15)), s = rr(0.03, 0.05);
+    gfx(m, 0.4, f => { const k = ease.in(f); m.position.copy(a).add(off).lerp(b, k); m.scale.setScalar(s * (1 - k * 0.5)); m.material.opacity = 0.9 * (1 - k * 0.4); }, i * 0.03);
+  }
+}
+// The black hole bursting: a white flash, a violet shell and a nebula cloud blowing out, a tilted ring of light, rings racing
+// out along the ground, cosmic rays shooting off and a spray of stars.
+function holeBoom(ev) {
+  cosTextures();
+  const { x, z, r } = ev, y = HOLE_Y;
+  shake = Math.max(shake, 0.22);
+  flashLight(x, y, z, COS.violet, 20, 0.4);
+  const core = new THREE.Mesh(sphGeo, glowMat(0xffffff, 1)); core.position.set(x, y, z);
+  gfx(core, 0.3, f => { core.scale.setScalar(0.15 + ease.out(f) * 0.55); core.material.opacity = 1 - f; });
+  const shell = new THREE.Mesh(sphGeo, tintMat(COS.violet, 0.35)); shell.position.set(x, y, z);
+  gfx(shell, 0.6, f => { shell.scale.setScalar(0.3 + ease.out(f) * r * 1.3); shell.material.opacity = 0.35 * (1 - f) * (1 - f); });
+  const neb = addSprite(nebSoft, 0xffffff, 0.9, false); neb.position.set(x, y, z);
+  gfx(neb, 1.0, f => { neb.scale.setScalar(0.5 + ease.out(f) * r * 2.8); neb.material.opacity = 0.9 * (1 - f) * Math.min(1, f * 6); neb.material.rotation = f * 1.5; });
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 64), tintMat(COS.pink, 0.85)); halo.material.side = THREE.DoubleSide; halo.position.set(x, y, z); halo.rotation.set(-Math.PI / 2 - 0.22, 0, 0.3);
+  gfx(halo, 0.55, f => { halo.scale.setScalar(0.3 + ease.out(f) * r * 2.2); halo.material.opacity = 0.85 * (1 - f); });
+  for (const [col, rr2, dur, th] of [[0x7a4dff, r * 1.9, 0.65, 0.84], [COS.pink, r * 1.35, 0.45, 0.9]]) {   // rings of violet and pink racing out along the ground
+    const ring = new THREE.Mesh(new THREE.RingGeometry(th, 1, 64), tintMat(col, 0.85)); ring.material.side = THREE.DoubleSide; ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.1, z);
+    gfx(ring, dur, f => { ring.scale.setScalar(Math.max(0.01, rr2 * ease.out(f))); ring.material.opacity = 0.85 * (1 - f); });
+  }
+  for (let i = 0; i < 12; i++) {
+    const dir = V(rr(-1, 1), rr(-0.35, 1), rr(-1, 1)).normalize(), len = rr(0.8, 1.7) * r, ray = new THREE.Mesh(boxGeo, glowMat(COS_STAR[i % 5], 0.9));
+    ray.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
+    gfx(ray, 0.4, f => { const k = ease.out(f), w = 0.035 * (1 - f) + 0.003; ray.scale.set(w, w, len * k + 0.01); ray.position.set(x + dir.x * len * k * 0.5, y + dir.y * len * k * 0.5, z + dir.z * len * k * 0.5); ray.material.opacity = 0.9 * (1 - f); });
+  }
+  sparks(x, y, z, 0xffffff, 14, 4.5, 0.7, 0.05);
+  sparks(x, y, z, COS.violet, 14, 3.5, 0.8, 0.045);
+  sparks(x, y, z, COS.cyan, 8, 3, 0.8, 0.04);
+}
+// Balls in flight and open black holes, kept in step with the sim every frame.
+function syncTitan(alpha, dt, time) {
+  const gdt = paused ? 0 : dt * speed, live = new Set();
+  for (const b of G.orbs || []) {
+    live.add(b.id);
+    let o = orbObjs.get(b.id); if (!o) { o = makeOrb(); orbObjs.set(b.id, o); }
+    const u = o.userData; u.age += gdt;
+    const x = b.px + (b.x - b.px) * alpha, z = b.pz + (b.z - b.pz) * alpha, tg = enemyObjs.get(b.to);
+    const ty = tg ? tg.position.y + 0.35 * tg.scale.x : 0.5, dist = tg ? Math.hypot(tg.position.x - x, tg.position.z - z) : 2;
+    const cruise = 1.05 + Math.sin(u.age * 3) * 0.06;
+    o.position.set(x, ty + (cruise - ty) * Math.min(1, dist / 1.2), z);   // floats high, dips into the pest at the end
+    o.scale.setScalar(Math.max(0.01, ease.out(Math.min(1, u.age / 0.3)) * (1 + 0.05 * Math.sin(u.age * 9))));
+    u.neb.rotation.y += gdt * 1.6; u.neb.rotation.x += gdt * 0.5;
+    u.r1.rotation.z += gdt * 2.4; u.r2.rotation.z -= gdt * 1.7;
+    u.moons.forEach((m, i) => { const a = u.age * (2.5 + i) + i * 2.1; m.position.set(Math.cos(a) * 0.54, Math.sin(a * 1.3) * 0.2, Math.sin(a) * 0.54); });
+    u.shell.material.opacity = 0.22 + 0.12 * Math.sin(u.age * 7);
+    u.halo.material.opacity = 0.5 + 0.12 * Math.sin(u.age * 5);
+    u.core.material.opacity = 0.8 + 0.2 * Math.sin(u.age * 11);
+    u.trail -= gdt; if (u.trail <= 0 && gdt > 0) { u.trail = 0.035; starMote(o.position, 0.2); }
+  }
+  for (const [id, o] of orbObjs) if (!live.has(id)) { o.removeFromParent(); orbObjs.delete(id); }
+  const liveH = new Set();
+  for (const h of G.holes || []) {
+    liveH.add(h.id);
+    let o = holeObjs.get(h.id); if (!o) { o = makeHole(h); holeObjs.set(h.id, o); }
+    const u = o.userData; u.age += gdt;
+    const left = (h.until - G.tick) / S.TPS, op = Math.min(1, u.age / 0.45);
+    const open = ease.out(op) * (1 + 0.18 * Math.sin(op * Math.PI));        // opens with an overshoot
+    const end = left < 0.35 ? Math.max(0.25, left / 0.35) : 1;               // collapses just before it bursts
+    const full = h.n / h.cap;                                                 // swells as it fills up
+    u.top.scale.setScalar(Math.max(0.01, open * end * (1 + 0.3 * full) * (1 + 0.04 * Math.sin(time * 14))));
+    u.disk.rotation.z -= gdt * (3 + 4 * full); u.disk2.rotation.z -= gdt * 1.6;
+    u.photon.quaternion.copy(camera.quaternion); u.photon2.quaternion.copy(camera.quaternion);
+    u.photon.material.opacity = 0.7 + 0.3 * Math.sin(time * 9);
+    u.photon.material.color.set(end < 1 ? 0xffffff : COS.gold);
+    u.ground.rotation.z -= gdt * 1.8; u.ground.material.opacity = Math.min(1, u.age * 3) * end;
+    u.edge.material.opacity = (0.22 + 0.1 * Math.sin(time * 6)) * end;
+    u.pull.material.opacity = (0.07 + 0.04 * Math.sin(time * 5)) * end;
+    u.mote -= gdt; if (u.mote <= 0 && gdt > 0) { u.mote = 0.035; inflow(o.position.x, o.position.z, u.r); }
+  }
+  for (const [id, o] of holeObjs) if (!liveH.has(id)) { o.removeFromParent(); holeObjs.delete(id); }
+}
+// A pest in a black hole is pulled up off the path and whirls round it, shrinking; when the hole bursts it tumbles back
+// down onto the path (the sim has already moved it back a little).
+function heldPose(o, e, dt, time) {
+  const u = o.userData, gdt = paused ? 0 : dt * speed, h = e.hole && G.holes?.find(x => x.id === e.hole);
+  if (h) {
+    if (u.sk == null) { u.sk = 0; u.hpos = o.position.clone(); u.fall = null; }
+    u.sk += gdt;
+    const k = ease.inOut(Math.min(1, u.sk / 0.5)), a = u.phase * 7 + time * 4.5, orbit = 0.45 + 0.15 * Math.sin(u.phase * 3);
+    const tx = h.x + Math.cos(a) * orbit, ty = HOLE_Y - 0.25 + Math.sin(time * 3 + u.phase) * 0.12, tz = h.z + Math.sin(a) * orbit;
+    const sx = o.position.x, sy = o.position.y, sz = o.position.z;
+    o.position.set(sx + (tx - sx) * k, sy + (ty - sy) * k, sz + (tz - sz) * k);
+    o.scale.multiplyScalar(1 - 0.5 * k);
+    o.rotation.y += time * 6 * k; o.rotation.z = Math.sin(time * 5 + u.phase) * 0.5 * k;
+    u.hpos.copy(o.position);
+    return;
+  }
+  if (u.sk != null) { u.sk = null; u.fall = { t: 0, from: u.hpos.clone() }; }
+  const F = u.fall; if (!F) return;
+  F.t += gdt; const f = Math.min(1, F.t / 0.55);
+  if (f >= 1) { u.fall = null; o.rotation.z = 0; return; }
+  const k = ease.out(f), bx = o.position.x, by = o.position.y, bz = o.position.z;
+  o.position.set(F.from.x + (bx - F.from.x) * k, F.from.y * (1 - f) + by * f + Math.sin(f * Math.PI) * 0.5, F.from.z + (bz - F.from.z) * k);
+  o.scale.multiplyScalar(0.5 + 0.5 * f);
+  o.rotation.y += (1 - f) * 12; o.rotation.z = (1 - f) * 0.8 * Math.sin(time * 9);
 }
 function sparks(x, y, z, color, n = 16, spd = 3, dur = 0.6, size = 0.06, delay = 0, up = 1) {
   for (let i = 0; i < n; i++) {
