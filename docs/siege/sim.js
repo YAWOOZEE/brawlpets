@@ -171,7 +171,7 @@ export const ROLES = {
   // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
   // pests that touch it trade health with it. When it breaks (or after `life` s) it shatters: `shard` to every pest within `sr`.
   Fossil:          { cost: 1400, range: 2.6, dmg: 15, rate: 1.2, kind: 'claw', cone: 50, crystal: { cd: 15, reach: 1.85, pop: 10, r: 0.8, knock: 0.7, hp: 80, shard: 40, sr: 1.4, life: 20 }, icon: '💎' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 115.5, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, limit: 1, beam: 1, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 115.5, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
