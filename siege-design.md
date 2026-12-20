@@ -242,3 +242,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-19: Sizes now scale boosts from Support/Artist (AURA_SIZE): Huge/Tiny x1.15, Titanic/Mini x1.3 on the +X% they give (on top of level). Size notes and How it works show it.
 - 2026-12-19: AURA_SIZE -> Huge/Tiny x1.25, Titanic/Mini x1.5.
 - 2026-12-19: Magma Ring pest health ×0.9 (map hp 0.95 → 0.855), hardest map.
+- 2026-12-19: Kaiju damage ×1.1 (105 → 115.5).
