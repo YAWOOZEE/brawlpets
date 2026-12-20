@@ -241,3 +241,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-19: Boss leak scales with health left and is doubled: lives lost = ceil(60 x BOSS_LEAK(2) x hp/max), at least 1 (full 120, half 60, 10% 12). A boss leak floats '-N ❤️'.
 - 2026-12-19: Sizes now scale boosts from Support/Artist (AURA_SIZE): Huge/Tiny x1.15, Titanic/Mini x1.3 on the +X% they give (on top of level). Size notes and How it works show it.
 - 2026-12-19: AURA_SIZE -> Huge/Tiny x1.25, Titanic/Mini x1.5.
+- 2026-12-19: Magma Ring pest health ×0.9 (map hp 0.95 → 0.855), hardest map.

@@ -42,7 +42,7 @@ export const MAPS = {
     water: [[14, 4], [15, 4], [14, 5], [15, 5], [4, 8], [5, 8], [4, 9], [5, 9]],
   },
   magma: {
-    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. Only swimmers can stand on lava', w: 18, h: 14, hp: 0.95,
+    name: 'Magma Ring', theme: 'volcano', blurb: 'Circles the crater, then charges the fortress. Only swimmers can stand on lava', w: 18, h: 14, hp: 0.855,
     lanes: [[[-1, 1], [16, 1], [16, 12], [1, 12], [1, 4], [8, 4], [8, 8], [13, 8]]],
     // Lava: a crater and the river running out of it. Only swimmers can stand in lava (like water).
     lava: [[11, 3], [12, 3], [13, 3], [11, 4], [12, 4], [13, 4], [11, 5], [12, 5], [13, 5],
