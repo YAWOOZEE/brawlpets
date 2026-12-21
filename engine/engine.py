@@ -295,8 +295,55 @@ def active_event(cfg, t):
     return None
 
 
+# Pets each player has unlocked outside game.json (shop buys, Siege reward eggs, pets received in trades), keyed by sync key.
+# Read once per run from the sync database (read-only). If it can't be read, only the eggs in game.json count.
+UNLOCKED_EXTRA = {}
+
+
+def sync_key(tag):
+    return re.sub(r"[^A-Za-z0-9]", "", tag)
+
+
+def load_unlocked(cfg, state):
+    url = (cfg.get("sync") or {}).get("url", "").rstrip("/")
+    if not url:
+        return {}
+    def get(path):
+        req = urllib.request.Request(f"{url}/{path}.json", headers={"User-Agent": "brawl-pets"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r) or {}
+    buys, siege, trades = get("buys"), get("siege"), get("trades")
+    out, pet_of = {}, {}   # pet_of: egg uid "<key>_<egg id>" -> pet id
+    for tag, eggs in state.get("eggs", {}).items():
+        for e in eggs:
+            pet_of[f"{sync_key(tag)}_{e['id']}"] = e["pet"]["id"]
+    for lst in buys.values():
+        for eid, b in (lst or {}).items():
+            for key, pet in ((b or {}).get("pets") or {}).items():
+                if pet and pet.get("id"):
+                    out.setdefault(key, set()).add(pet["id"]); pet_of[f"{key}_{eid}"] = pet["id"]
+    for key, runs in siege.items():
+        for run in (runs or {}).values():
+            for eid, x in (((run or {}).get("end") or {}).get("eggs") or {}).items():
+                if (x or {}).get("pet", {}).get("id"):
+                    out.setdefault(key, set()).add(x["pet"]["id"]); pet_of[f"{key}_{eid}"] = x["pet"]["id"]
+    for tr in trades.values():
+        if (tr or {}).get("status") != "accepted":
+            continue
+        for side, to in (("give", tr.get("to")), ("get", tr.get("from"))):
+            for uid in (tr.get(side) or {}):
+                if to and uid in pet_of:
+                    out.setdefault(sync_key(to), set()).add(pet_of[uid])
+    return out
+
+
+def unlocked(state, tag):
+    got = {e["pet"]["id"] for e in (state or {}).get("eggs", {}).get(tag, [])}
+    return got | UNLOCKED_EXTRA.get(sync_key(tag), set())
+
+
 def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=None):
-    """Egg tier sets the kaiju, candy, fruit, plush, olympian, titan, gem, jaeger, toy, patient, alchemy, prism, artist and sin chances and the variant boost; the pet is picked evenly from its kind.
+    """Egg tier sets the kaiju, candy, fruit, plush, olympian, titan, gem, jaeger, toy, patient, alchemy, prism, artist and sin chances and the variant boost; the pet is picked from its kind, with pets this player hasn't unlocked newPetWeight times as likely.
     Pets only drop once their art is in docs/art/pets."""
     rng = rng_for(cfg, "pet", egg_id, tag)
     e = cfg["eggs"]
@@ -326,7 +373,9 @@ def roll_pet(cfg, roster, egg_id, tag, tier, t=None, state=None, force_event=Non
         pool = [p for p in roster["pets"] if p["kind"] == kind and has_art(p)]
         if not pool:   # none of this kind has art yet: fall back to a brawler pet
             kind, pool = "brawler", [p for p in roster["pets"] if p["kind"] == "brawler" and has_art(p)]
-        pet = rng.choice(pool)
+        # pets this player hasn't unlocked yet are newPetWeight times as likely (their own collection only)
+        got, nw = unlocked(state, tag), e.get("newPetWeight", 1)
+        pet = rng.choices(pool, weights=[1 if p["id"] in got else nw for p in pool])[0]
     def pick(table):
         r, acc = rng.random(), 0.0
         for name, p in table.items():
@@ -507,6 +556,11 @@ def main():
     for eggs in state["eggs"].values():
         for e in eggs:
             e["pet"]["finish"] = {"Shiny": "Frost", "Golden": "Cosmic"}.get(e["pet"]["finish"], e["pet"]["finish"])
+    global UNLOCKED_EXTRA
+    try:
+        UNLOCKED_EXTRA = load_unlocked(cfg, state)
+    except Exception as ex:   # sync database unreachable: new-pet weighting uses game.json eggs only this run
+        print(f"collections unavailable: {ex}")
     advance(state, ledger, cfg, pools, now)
     ranked = None
     if cfg.get("bonusEggs", {}).get("rankedSource") and not a.file:

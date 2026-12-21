@@ -1169,7 +1169,13 @@ function equipPanel(tag) {
 }
 // ---- the shop
 const KIND_ROLL = ['kaiju', 'candy', 'fruit', 'plush', 'olympian', 'titan', 'gem', 'jaeger', 'toy', 'patient', 'alchemy', 'prism', 'artist', 'sin'];
-function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
+// Pets this player has unlocked: every egg dealt to them (hatched or not: boss, bonus, shop, Siege) and pets they own now (trades)
+function unlockedPets(tag) {
+  const got = new Set((STATE.eggs[tag] || []).map(e => e.pet?.id));
+  try { const { own } = ownership(); for (const [u, t] of Object.entries(own)) if (t === tag) { const x = eggByUidRaw(u); if (x) got.add(x.egg.pet.id); } } catch (err) { /* trades not loaded: eggs alone */ }
+  return got;
+}
+function rollPet(tier, { kind = null, event = null, vt = tier, tag = ME } = {}) {
   const e = CFG.eggs, R = Math.random, boost = e.boostByTier[vt];
   const hasArt = p => !Object.keys(ARTV).length || !!ARTV[`art/pets/${p.id}.png`];
   let k = kind;
@@ -1189,7 +1195,10 @@ function rollPet(tier, { kind = null, event = null, vt = tier } = {}) {
   } else {
     let pool = ROSTER.pets.filter(p => p.kind === k && hasArt(p));
     if (!pool.length) { k = 'brawler'; pool = ROSTER.pets.filter(p => p.kind === 'brawler' && hasArt(p)); }
-    pet = pool[Math.floor(R() * pool.length)];
+    // pets this player hasn't unlocked yet are newPetWeight times as likely (their own collection only)
+    const got = unlockedPets(tag), nw = e.newPetWeight || 1, w = pool.map(p => got.has(p.id) ? 1 : nw);
+    let x = R() * w.reduce((a, b) => a + b, 0);
+    pet = pool.find((p, i) => (x -= w[i]) < 0) || pool[pool.length - 1];
   }
   const pick = t => { const r = R(); let acc = 0; for (const [n, p] of Object.entries(t)) { acc += p * boost; if (r < acc) return n; } return null; };
   return { kind: k, id: pet.id, finish: pick(e.finishes), size: pick(e.sizes) };
@@ -1243,7 +1252,7 @@ function buyFlow(key) {
     $('#bgo', m).onclick = async e => {
       e.target.disabled = true; e.target.textContent = 'Buying…';
       const id = `b${Date.now()}-3`, msg = $('#bmsg', m), opts = buyOpts(key, x.tier);
-      const pets = Object.fromEntries(CFG.players.map(p => [syncKey(p.tag), rollPet(x.tier, opts)]));
+      const pets = Object.fromEntries(CFG.players.map(p => [syncKey(p.tag), rollPet(x.tier, { ...opts, tag: p.tag })]));
       try {
         await pullCoins(); refreshCoins();
         if (coinsNow() < x.price) throw new Error('poor');
