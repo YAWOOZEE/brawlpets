@@ -177,6 +177,12 @@ export const ROLES = {
   // for `hole.dur` s it sucks in every pest within `hole.r` (not bosses), up to `hole.cap`. Then (or as soon as it's full) it
   // bursts: `hole.boom` to every pest inside and within `hole.r`, and the ones it held drop back onto the path a little behind.
   Titan:           { cost: 1800, range: 4.4, dmg: 170, rate: 0.3, kind: 'orb', pierce: true, orb: { speed: 2.6, hold: 2.5, pulses: 5 }, hole: { cd: 14, dur: 4, r: 1.3, cap: 10, boom: 72, drop: [0.4, 1.3], daze: 0.6 }, icon: '🪐' },
+  // Sloth (Deadly Sin) blows a big, slow soap bubble (`bubble.speed` tiles/s) that drifts after one pest and pops on it:
+  // `dmg` to it, and it falls asleep for `sleep.dur` s (bosses only nod off for `sleep.boss` s). While it sleeps it takes
+  // `sleep.dream` damage in its dreams, in `sleep.pulses` pulses, ignoring armor. The pop splashes pests within `bubble.pop`
+  // tiles for `bubble.popK` of the hit and makes them drowsy (slowed `bubble.drowsy`). Passive: a sleepy aura slows every pest
+  // within `aura.r` tiles by `aura.slow` (+`aura.up` per level; bosses half as much). Stacks with other slows.
+  Sloth:           { cost: 800, range: 3.6, dmg: 18, rate: 0.5, kind: 'bubble', bubble: { speed: 2.2, pop: 0.8, popK: 0.4, drowsy: [0.35, 1.2] }, sleep: { dur: 2, boss: 0.4, dream: 48, pulses: 4 }, drowse: { r: 2.2, slow: 0.25, up: 0.04, boss: 0.5 }, icon: '🦥' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -233,6 +239,11 @@ export function towerStats(spec, level = 0) {
     orb: r.orb || null,
     // the black hole grows like the ball: its burst with damage, how often with attack speed
     hole: r.hole ? { ...r.hole, boom: r.hole.boom * (sz.dmg || 1) * up, cd: r.hole.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
+    bubble: r.bubble || null,
+    // the dream grows like the pop: damage with damage upgrades and size
+    sleep: r.sleep ? { ...r.sleep, dream: r.sleep.dream * (sz.dmg || 1) * up } : null,
+    // the sleepy aura: stronger and a little wider each level
+    drowse: r.drowse ? { ...r.drowse, slow: r.drowse.slow + r.drowse.up * level, r: r.drowse.r * (1 + 0.06 * level) } : null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -693,6 +704,56 @@ function holeStep(g) {
   g.holes = g.holes.filter(h => !h.gone);
 }
 
+// ---------- Sloth ----------
+// The bubble drifts toward its pest's current spot. If the pest is gone it turns to the pest nearest it within BUB_SEEK
+// tiles; with none it pops on its own. On contact it pops: the pest falls asleep and dreams (see dreamTick).
+export const BUB_HIT = 0.28, BUB_SEEK = 2;
+function moveBubbles(g) {
+  const R = ROLES.Sloth;
+  for (const b of g.bubbles) {
+    b.px = b.x; b.pz = b.z;
+    let e = g.enemies.find(x => x.id === b.to && x.hp > 0 && !x.hole);
+    if (!e) {
+      let best = null, bd = BUB_SEEK;
+      for (const x of g.enemies) {
+        if (x.hp <= 0 || x.hole || (x.hidden && !b.det)) continue;
+        const [ex, ez] = epos(g, x), d = hyp(ex - b.x, ez - b.z); if (d < bd) { bd = d; best = x; }
+      }
+      if (!best) { b.gone = 1; g.events.push({ e: 'bubFizz', b: b.id, x: b.x, z: b.z }); continue; }
+      e = best; b.to = e.id;
+    }
+    const [ex, ez] = epos(g, e), dx = ex - b.x, dz = ez - b.z, d = hyp(dx, dz), step = R.bubble.speed * DT;
+    if (d > step + BUB_HIT) { b.x += dx / d * step; b.z += dz / d * step; continue; }
+    b.gone = 1;
+    const t = towerOr(g, b.t, b.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+    onHit(g, t, st, e, b.dmg);
+    const boss = isBoss(e), sl = boss ? R.sleep.boss : R.sleep.dur;
+    if (e.hp > 0) {
+      e.frozeT = Math.max(e.frozeT, sl); e.sleepT = Math.max(e.sleepT || 0, R.sleep.dur);
+      const every = Math.round(R.sleep.dur * TPS / R.sleep.pulses);
+      (g.dreams ||= []).push({ t: b.t, p: b.p, e: e.id, n: R.sleep.pulses, next: g.tick + every, every, dmg: b.dream / R.sleep.pulses });
+    }
+    const ids = [];   // the pop splashes the pests right around it and makes them drowsy
+    for (const o of g.enemies) {
+      if (o === e || o.hp <= 0 || (o.hidden && !b.det)) continue;
+      const [ox, oz] = epos(g, o); if (hyp(ox - ex, oz - ez) > R.bubble.pop) continue;
+      onHit(g, t, st, o, b.dmg * R.bubble.popK); slowE(o, R.bubble.drowsy[0], R.bubble.drowsy[1]); ids.push(o.id);
+    }
+    g.events.push({ e: 'bubPop', id: b.t, b: b.id, to: e.id, x: ex, z: ez, r: R.bubble.pop, dur: R.sleep.dur, boss, ids });
+  }
+  g.bubbles = g.bubbles.filter(b => !b.gone);
+}
+function dreamTick(g) {
+  for (const d of g.dreams) {
+    if (g.tick < d.next) continue;
+    const e = g.enemies.find(x => x.id === d.e && x.hp > 0); if (!e) { d.n = 0; continue; }
+    const t = towerOr(g, d.t, d.p), st = t.id ? towerStats(t.spec, t.level) : {};
+    onHit(g, t, { ...st, pierce: true }, e, d.dmg); d.n--; d.next += d.every;   // dreams ignore armor
+    g.events.push({ e: 'dream', to: e.id, last: d.n === 0 });
+  }
+  g.dreams = g.dreams.filter(d => d.n > 0);
+}
+
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; t.pings = 0; t.pcd = 0; }
@@ -737,14 +798,20 @@ export function step(g) {
     while (g.spawns.length && g.spawns[0].at <= g.waveTick) { const x = g.spawns.shift(); spawn(g, x.type, 0, null, x.w); }
     g.waveTick++;
   }
+  // Sloth auras: every pest inside one is drowsy (slowed; the strongest aura counts, bosses half).
+  const sleepy = [];
+  for (const t of g.towers) if (t.spec.role === 'Sloth') { const D = towerStats(t.spec, t.level).drowse; sleepy.push([t.x, t.z, D.r, D.slow, D.boss]); }
   // Pests move, heal and take poison.
   for (const e of g.enemies) {
     e.pd = e.d;
     if (e.hp <= 0) continue;
+    e.drowsy = 0;
+    if (sleepy.length) { const [ex, ez] = epos(g, e); for (const [x, z, r, f, bk] of sleepy) if (hyp(ex - x, ez - z) <= r) e.drowsy = Math.max(e.drowsy, isBoss(e) ? f * bk : f); }
+    if (e.sleepT > 0) e.sleepT -= DT;   // asleep from a Sloth bubble (looks only; the hold itself is frozeT)
     if (e.cosT > 0) e.cosT -= DT;   // absorbing a Titan's cosmic ball (looks only; the hold itself is frozeT)
     if (e.hole) { /* caught in a black hole: goes nowhere until it bursts */ }
     else if (e.frozeT > 0) e.frozeT -= DT;
-    else e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * DT;
+    else e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * (1 - e.drowsy) * DT;
     if (e.slowT > 0) { e.slowT -= DT; if (e.slowT <= 0) e.slowF = 0; }
     if (e.vulnT > 0) e.vulnT -= DT;
     if (e.poisonT > 0) {
@@ -836,6 +903,15 @@ export function step(g) {
       g.events.push({ e: 'orb', id: t.id, orb: id, to: tg.id });
       continue;
     }
+    if (st.kind === 'bubble') {   // Sloth: a slow drifting bubble. Prefer a pest that isn't asleep or already being chased by one.
+      const busy = new Set([...(g.bubbles || []).map(o => o.to), ...g.enemies.filter(o => o.sleepT > 0).map(o => o.id)]);
+      const tg = inRange.find(o => !busy.has(o.id)) || e, [tx, tz] = epos(g, tg);
+      t.face = Math.atan2(tx - t.x, tz - t.z);
+      const id = g.nextId++, sx = t.x + Math.sin(t.face) * 0.3, sz2 = t.z + Math.cos(t.face) * 0.3;
+      (g.bubbles ||= []).push({ id, t: t.id, p: t.p, to: tg.id, x: sx, z: sz2, px: sx, pz: sz2, dmg, dream: st.sleep.dream * a.dmg, det: !!(st.detect || a.detect) });
+      g.events.push({ e: 'blow', id: t.id, b: id, to: tg.id });
+      continue;
+    }
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
@@ -861,6 +937,8 @@ export function step(g) {
   if (g.orbs?.length) moveOrbs(g);       // Space Titan balls in flight
   if (g.drains?.length) drainTick(g);    // ...and the ones being absorbed
   if (g.holes?.length) holeStep(g);      // ...and their black holes
+  if (g.bubbles?.length) moveBubbles(g); // Sloth bubbles in flight
+  if (g.dreams?.length) dreamTick(g);    // ...and the pests dreaming
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
@@ -897,6 +975,7 @@ export function stateHash(g) {
   for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); mix(Math.round((t.bcd || 0) * 10000)); }
   for (const o of g.orbs || []) { mix(o.id); mix(Math.round(o.x * 10000)); mix(Math.round(o.z * 10000)); }
   for (const h of g.holes || []) { mix(h.id); mix(h.n); }
+  for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }

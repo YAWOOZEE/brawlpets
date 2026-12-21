@@ -88,18 +88,24 @@ export const charmBonus = (V, town) => V.charm ? Math.min(V.charm.max, charm(V, 
 
 // What one pet makes in a building, per day: coins in the Coin Bank (its Brawl Pets coin rate x the bank's rate, 0.5),
 // materials in the Workshop (that rate x the Workshop's level rate x matRate, +kindBonus if its kind matches).
-export function power(V, ctx, b, pet) {
+// The Bricks rate at time t: V.matRates lists [from ms, rate] in order (so a lower rate never shrinks Bricks already made).
+export function matRateAt(V, t = Date.now()) {
+  let r = V.matRates?.length ? V.matRates[0][1] : V.matRate;
+  for (const [from, x] of V.matRates || []) if (t >= from) r = x;
+  return r;
+}
+export function power(V, ctx, b, pet, t = Date.now()) {
   if (!pet || b.lvl < 1) return 0;
   const r = ctx.rate(pet), def = V.buildings[b.type];
   if (b.type === 'bank') return r * (at(def.rate, b.lvl) || 1);
-  if (RES[b.type] === 'mats') return r * V.matRate * at(def.rate, b.lvl) * (def.kind && pet.kind === def.kind ? 1 + (def.kindBonus ?? V.kindBonus) : 1);
+  if (RES[b.type] === 'mats') return r * matRateAt(V, t) * at(def.rate, b.lvl) * (def.kind && pet.kind === def.kind ? 1 + (def.kindBonus ?? V.kindBonus) : 1);
   return 0;
 }
 export const kindBonusOf = (V, type) => V.buildings[type].kindBonus ?? V.kindBonus;
 export const resOf = b => RES[b.type] || null;
 function perDay(V, ctx, town, b, t) {
   let n = 0;
-  for (const u of jobsIn(town, b.id)) n += power(V, ctx, b, ctx.petAt(u, t));
+  for (const u of jobsIn(town, b.id)) n += power(V, ctx, b, ctx.petAt(u, t), t);
   return RES[b.type] === 'mats' ? n * (1 + charmBonus(V, town)) : n;
 }
 // Storage: fills at full speed for capHours, then (if the building has slowHours) at slowRate of the speed for
@@ -314,11 +320,16 @@ export function newTown(key) {
 }
 export function replay(V, ctx, events, until = Date.now()) {
   const town = newTown(ctx.key);
+  const turns = (V.matRates || []).map(x => x[0]).filter(x => x > 0);   // Bricks-rate changes: storage grows at the old rate up to each one
+  let k = 0;
+  const upTo = t => { while (k < turns.length && turns[k] <= t) advance(V, ctx, town, turns[k++]); };
   for (const ev of Array.isArray(events) ? events : sortEvents(events)) {
     if (ev.ms > until) break;
+    upTo(ev.ms);
     advance(V, ctx, town, ev.ms);
     if (apply(V, ctx, town, ev, ev.ms)) town.last = ev.ms;
   }
+  upTo(until);
   advance(V, ctx, town, until);
   return town;
 }

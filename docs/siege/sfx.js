@@ -275,6 +275,39 @@ const SOUNDS = {
     [523, 784, 1047, 1568, 2093].forEach((f, i) => tone(o, { type: i % 2 ? 'triangle' : 'sine', f0: f * 0.97 * p, f1: f * p, t: 0.26 + i * 0.05, a: 0.01, d: 1.4 - i * 0.15, v: 0.045, vib: [5 + i, 6] }));
   } },
   // a ball with nothing left to chase fading out: a soft sparkly fizz
+  // Sloth blowing its bubble: a slow breathy blow, then a soft wobbly "bloop" swelling up as the bubble grows
+  blow: { gap: 200, len: 0.9, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 700, ff1: 1400, q: 0.7, a: 0.12, d: 0.35, v: 0.12 });
+    tone(o, { f0: 260 * p, f1: 520 * p, t: 0.12, a: 0.08, d: 0.45, v: 0.13, vib: [7, 18] });
+    tone(o, { type: 'triangle', f0: 780 * p, f1: 1170 * p, t: 0.2, a: 0.05, d: 0.35, v: 0.03, vib: [9, 25] });
+  } },
+  // the bubble popping on a pest: a bright wet "pop" with a tiny click, droplets tinkling and a soft splash of foam
+  bpop: { gap: 80, len: 0.5, fn: (o, p) => {
+    tone(o, { f0: 700 * p, f1: 2400 * p, a: 0.002, d: 0.06, v: 0.22 });
+    noise(o, { kind: 'highpass', ff0: 3000, ff1: 7000, a: 0.001, d: 0.04, v: 0.2 });
+    noise(o, { kind: 'bandpass', ff0: 2200, ff1: 700, q: 1, t: 0.03, a: 0.005, d: 0.22, v: 0.1 });
+    [2637, 3136, 3951].forEach((f, i) => tone(o, { f0: f * p, f1: f * 0.9 * p, t: 0.05 + i * 0.04, a: 0.002, d: 0.09, v: 0.03 }));
+  } },
+  // a pest dozing off: a music-box lullaby falling asleep (three soft notes, slowing down), a sleepy yawn and a low hum
+  lull: { gap: 400, len: 1.8, big: true, fn: (o, p) => {
+    [[784, 0], [659, 0.2], [523, 0.46]].forEach(([f, t]) => { tone(o, { type: 'triangle', f0: f * p, t, a: 0.005, d: 0.7, v: 0.07 }); tone(o, { f0: f * 2 * p, t, a: 0.003, d: 0.35, v: 0.02 }); });
+    noise(o, { kind: 'bandpass', ff0: 900, ff1: 300, q: 2, t: 0.1, a: 0.35, d: 0.8, v: 0.07 });
+    tone(o, { type: 'sawtooth', f0: 220 * p, f1: 150 * p, t: 0.1, a: 0.3, d: 0.9, v: 0.035, lp: 600, vib: [4, 6] });
+    tone(o, { f0: 98, f1: 92, t: 0.4, a: 0.3, d: 1.0, v: 0.08 });
+  } },
+  // each pulse of dream damage: a dreamy celesta twinkle with an airy shimmer, sinking a little each time
+  dream: { gap: 90, len: 0.6, fn: (o, p) => {
+    const r = [1047, 1175, 1319, 1568][(Math.random() * 4) | 0] * p;
+    tone(o, { f0: r, f1: r * 0.985, a: 0.003, d: 0.45, v: 0.05, vib: [6, 8] });
+    tone(o, { type: 'triangle', f0: r * 1.5, a: 0.003, d: 0.25, v: 0.025 });
+    tone(o, { f0: 330 * p, f1: 220 * p, a: 0.01, d: 0.25, v: 0.07 });
+    noise(o, { kind: 'highpass', ff0: 6000, ff1: 4000, a: 0.05, d: 0.3, v: 0.04 });
+  } },
+  // a bubble with nothing to chase drifting apart: a tiny soft pop
+  bubFizz: { gap: 120, len: 0.3, fn: (o, p) => {
+    tone(o, { f0: 900 * p, f1: 1800 * p, a: 0.002, d: 0.05, v: 0.1 });
+    noise(o, { kind: 'highpass', ff0: 4000, ff1: 6000, a: 0.001, d: 0.1, v: 0.05 });
+  } },
   orbFizz: { gap: 150, len: 0.6, fn: (o, p) => {
     noise(o, { kind: 'highpass', ff0: 5000, ff1: 2500, a: 0.02, d: 0.4, v: 0.08 });
     tone(o, { f0: 900 * p, f1: 300 * p, a: 0.01, d: 0.4, v: 0.05, vib: [14, 30] });
