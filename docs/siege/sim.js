@@ -161,7 +161,7 @@ export const ROLES = {
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
-  Summoner:        { cost: 600, range: 1.2, dmg: 72, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
+  Summoner:        { cost: 600, range: 1.2, dmg: 86.4, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
@@ -535,7 +535,7 @@ export const farmDrops = (spec, level, a = { rate: 1 }) => Math.round(towerStats
 // they trade health: the pest takes the walker's health as damage (finishes apply), the walker loses the pest's health.
 // Whoever has health left keeps going. Walkers can't touch flyers. More walkers per wave at levels 2 and 4.
 export const SUMMON_N = level => 1 + Math.floor(level / 2);
-export const MINION_SPEED = 1.3, MINION_REACH = 0.3;
+export const MINION_SPEED = 1.3, MINION_REACH = 0.3, WALKER_GAP = 0.6;
 // Finishes on walkers (most finishes act after the health trade, so some get walker-only versions):
 // ghost = Shadow/Cosmic walkers lose only this share of the health they deal; cosmicHp = Cosmic walker health bonus;
 // glitch = a crit costs this share; frost = [freeze s, share]; aqua = [knockback chance, distance, share]; zap = Electric chain share.
@@ -562,7 +562,9 @@ function summon(g, t, st, a) {
   if (lane < 0) return;
   t.cd = 1 / st.rate;
   const n = SUMMON_N(t.level), hp = walkerHp(t.spec, t.level) * a.dmg, end = g.paths[lane].total;
-  for (let i = 0; i < n; i++) g.minions.push({ id: g.nextId++, t: t.id, p: t.p, lane, d: end + 0.45 * i, pd: end + 0.45 * i, hp, max: hp });
+  // walkers in one group come out one behind the other, spaced by how big they're drawn (bigger with more health)
+  const gap = WALKER_GAP * Math.min(2, Math.max(1, Math.sqrt(hp / ROLES.Summoner.dmg)));
+  for (let i = 0; i < n; i++) g.minions.push({ id: g.nextId++, t: t.id, p: t.p, lane, d: end + gap * i, pd: end + gap * i, hp, max: hp });
   g.events.push({ e: 'summon', id: t.id });
 }
 function moveMinions(g) {
