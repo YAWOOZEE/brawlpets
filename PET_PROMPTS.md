@@ -1,6 +1,6 @@
 # Brawl Pets: image prompts
 
-377 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 17 Space Titans, 19 Gem Fossils, 15 Disaster Jaegers, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
+472 pets (111 brawler hybrids, 62 artist pets, 16 kaiju hybrids, 30 candy hybrids, 30 fruit hybrids, 30 horror plushies, 30 Olympians, 17 Space Titans, 19 Gem Fossils, 15 Disaster Jaegers, 28 Living Toys, 23 Alchemist Creations, 16 Prismatic Beasts, 28 Patients, 7 Deadly Sins, 10 limited-time event pets) + 5 eggs.
 
 ## How to use
 
@@ -122,6 +122,30 @@ Gem egg (egg shop): glossy stone-and-amber shell with a swirling stripe of shini
 
 ```
 Jaeger egg (egg shop): glossy gunmetal-steel shell made of bolted armor plates, with a swirling stripe of stormy energy split into four elements (crackling lightning blue, molten lava orange, icy white and churning sea teal) and glowing rivet spots. A chunky robot-helmet visor with two glowing eyes on top, a little spinning tornado and a tiny thundercloud hovering beside it, small cracks of glowing magma at the base, and a round glowing reactor core set in the front. An electric orange-and-blue storm glow; a battle-ready egg.
+```
+
+### `toy.png`
+
+```
+Toy egg (egg shop): glossy shell in bright primary toy colors, red, royal blue and sunny yellow, with a swirling stripe like a candy-striped spinning top and little round building-brick studs as spots. A tiny wind-up key sticking out of the back, a little red-and-white parachute floating on top as a topper, a small rubber duck and a spinning yo-yo sitting beside it, and a few scattered marbles and a jack-in-the-box spring peeking from a crack at the base. A warm, cheerful playroom glow; an egg straight out of a toy box.
+```
+
+### `alchemy.png`
+
+```
+Alchemy egg (egg shop): glossy brass-and-copper shell with a swirling stripe of glowing bubbling potion (violet and emerald green), etched with small golden alchemy circles and rune spots. A little bubbling glass flask with a cork on top as a topper, a curled copper pipe winding around one side, a tiny leather spellbook and a mortar and pestle at the base, and a few drifting purple sparkles and potion bubbles floating up. A mysterious violet-and-gold glow; an egg brewed in a wizard's laboratory.
+```
+
+### `prism.png`
+
+```
+Prism egg (egg shop): glossy shell made of faceted iridescent crystal that shimmers opal pink, lilac, mint and gold like a soap bubble, with a swirling stripe of rainbow light and small cut-gem spots. A pair of tiny crystal dragon wings on the sides, a little crystal horn and a crown of prism shards on top as a topper, and a soft rainbow light beam refracting out of it onto the ground. A dazzling pastel rainbow glow; the most beautiful, exotic egg.
+```
+
+### `patient.png`
+
+```
+Patient egg (egg shop): glossy hospital-white shell with a swirling stripe of mint-green and soft baby-blue like scrubs, and little red plus-sign spots. A crisp white bandage wrapped around the middle with a small pink heart plaster stuck on it, a tiny nurse cap on top as a topper, a little stethoscope draped around one side, an ID wristband with a heart tag, and a small cartoon thermometer poking out. A soft, clean minty glow; a funny get-well-soon egg.
 ```
 
 ### `christmas.png`
@@ -659,6 +683,129 @@ Art made by hand (a Pacific Rim style giant robot x a natural disaster).
 | `jaeger-tsunami.png` | Tsunami |
 | `jaeger-volcanic-eruption.png` | Volcanic Eruption |
 | `jaeger-wildfire.png` | Wildfire |
+
+## Living Toys (28)
+
+Art made by hand (a toy come to life).
+
+| File | Name |
+|---|---|
+| `toy-parachute-trooper.png` | Parachute Trooper |
+| `toy-rubber-stamp.png` | Rubber Stamp |
+| `toy-bubble-wand.png` | Bubble Wand |
+| `toy-water-blaster.png` | Water Blaster |
+| `toy-fingertrap.png` | Finger Trap |
+| `toy-beadmaze.png` | Bead Maze |
+| `toy-windup-penguin.png` | Wind-Up Penguin |
+| `toy-nestingdoll.png` | Nesting Doll |
+| `toy-pogohopper.png` | Pogo Hopper |
+| `toy-barrelmonkey.png` | Barrel Monkey |
+| `toy-dominos.png` | Dominoes |
+| `toy-marbles.png` | Marbles |
+| `toy-ufo.png` | Toy UFO |
+| `toy-nutcracker.png` | Nutcracker |
+| `toy-chestmimic.png` | Toy Chest Mimic |
+| `toy-snowglobe.png` | Snow Globe |
+| `toy-clawmachine.png` | Claw Machine |
+| `toy-drawingboard.png` | Drawing Board |
+| `toy-submarine.png` | Toy Submarine |
+| `toy-jackinthebox.png` | Jack-in-the-Box |
+| `toy-pinwheel.png` | Pinwheel |
+| `toy-legos.png` | Building Bricks |
+| `toy-teddybear.png` | Teddy Bear |
+| `toy-rockinghorse.png` | Rocking Horse |
+| `toy-sockpuppet.png` | Sock Puppet |
+| `toy-yoyo.png` | Yo-Yo |
+| `toy-toysoldier.png` | Toy Soldier |
+| `toy-rubberduck.png` | Rubber Duck |
+
+## Alchemist Creations (23)
+
+Art made by hand (a creature brewed in an alchemy lab).
+
+| File | Name |
+|---|---|
+| `alchemy-solvent.png` | Solvent |
+| `alchemy-salt.png` | Salt |
+| `alchemy-grimroire.png` | Grimoire |
+| `alchemy-sublimation.png` | Sublimation |
+| `alchemy-catalystmoth.png` | Catalyst Moth |
+| `alchemy-calcination.png` | Calcination |
+| `alchemy-athanor.png` | Athanor |
+| `alchemy-elixerangel.png` | Elixir Angel |
+| `alchemy-aetherwisp.png` | Aether Wisp |
+| `alchemy-alchemicalchimera.png` | Alchemical Chimera |
+| `alchemy-sulfursalamander.png` | Sulfur Salamander |
+| `alchemy-vaporphantom.png` | Vapor Phantom |
+| `alchemy-crystalexperiment.png` | Crystal Experiment |
+| `alchemy-mortarbrute.png` | Mortar Brute |
+| `alchemy-runeguardian.png` | Rune Guardian |
+| `alchemy-flaskmimic.png` | Flask Mimic |
+| `alchemy-powerbomber.png` | Powder Bomber |
+| `alchemy-automaton.png` | Automaton |
+| `alchemy-elixrserpent.png` | Elixir Serpent |
+| `alchemy-mushroombrewer.png` | Mushroom Brewer |
+| `alchemy-cauldronbeast.png` | Cauldron Beast |
+| `alchemy-golem.png` | Ruby Golem |
+| `alchemy-potionimp.png` | Potion Imp |
+
+## Prismatic Beasts (16)
+
+Art made by hand (an exotic creature made of opal and crystal).
+
+| File | Name |
+|---|---|
+| `prism-chimera.png` | Prism Chimera |
+| `prism-dragon.png` | Prism Dragon |
+| `prism-phoenix.png` | Prism Phoenix |
+| `prism-colossus.png` | Prism Colossus |
+| `prism-wispwing.png` | Prism Wispwing |
+| `prism-seraph.png` | Prism Seraph |
+| `prism-stalker.png` | Prism Stalker |
+| `prism-drifter.png` | Prism Drifter |
+| `prism-wyvern.png` | Prism Wyvern |
+| `prism-owl.png` | Prism Owl |
+| `prism-scorpion.png` | Prism Scorpion |
+| `prism-axolotyl.png` | Prism Axolotl |
+| `prism-scarab.png` | Prism Scarab |
+| `prism-mantis.png` | Prism Mantis |
+| `prism-wolf.png` | Prism Wolf |
+| `prism-opalback.png` | Opalback |
+
+## Patients (28)
+
+Art made by hand (Dr. Mutagen's numbered lab experiments; Dr. Mutagen is ULTRA).
+
+| File | Name |
+|---|---|
+| `patient-000.png` | Specimen Zero |
+| `patient-001.png` | Brainling |
+| `patient-002.png` | Tri-Eye |
+| `patient-003.png` | Cyber Bunny |
+| `patient-004.png` | Molten Goo |
+| `patient-005.png` | Splice Twins |
+| `patient-006.png` | Glass Bones |
+| `patient-007.png` | Overgrowth |
+| `patient-008.png` | Toxic Pup |
+| `patient-009.png` | Patchwork Fox |
+| `patient-010.png` | Crystal Creep |
+| `patient-011.png` | Magnet Mutt |
+| `patient-012.png` | Stretch |
+| `patient-013.png` | Glitch Pup |
+| `patient-014.png` | Gumball Frog |
+| `patient-015.png` | Spiderbun |
+| `patient-016.png` | Big Mouth |
+| `patient-017.png` | Many-Arms |
+| `patient-018.png` | Bubble Suit |
+| `patient-019.png` | Jelly Bun |
+| `patient-020.png` | Virus |
+| `patient-021.png` | Bee Swarm |
+| `patient-022.png` | Spore Shroom |
+| `patient-023.png` | Grinner |
+| `patient-024.png` | Regen Axolotl |
+| `patient-025.png` | Bulk Bulldog |
+| `patient-999.png` | Final Experiment |
+| `patient-dr-mutagen.png` | Dr. Mutagen |
 
 ## Seven Deadly Sins (7)
 

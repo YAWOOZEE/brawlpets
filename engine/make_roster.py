@@ -440,6 +440,24 @@ EGG_PROMPTS = {
            "teal) and glowing rivet spots. A chunky robot-helmet visor with two glowing eyes on top, a little spinning tornado "
            "and a tiny thundercloud hovering beside it, small cracks of glowing magma at the base, and a round glowing reactor "
            "core set in the front. An electric orange-and-blue storm glow; a battle-ready egg.",
+ "toy": "Toy egg (egg shop): glossy shell in bright primary toy colors, red, royal blue and sunny yellow, with a swirling "
+        "stripe like a candy-striped spinning top and little round building-brick studs as spots. A tiny wind-up key sticking out "
+        "of the back, a little red-and-white parachute floating on top as a topper, a small rubber duck and a spinning yo-yo "
+        "sitting beside it, and a few scattered marbles and a jack-in-the-box spring peeking from a crack at the base. A warm, "
+        "cheerful playroom glow; an egg straight out of a toy box.",
+ "alchemy": "Alchemy egg (egg shop): glossy brass-and-copper shell with a swirling stripe of glowing bubbling potion (violet "
+            "and emerald green), etched with small golden alchemy circles and rune spots. A little bubbling glass flask with a cork "
+            "on top as a topper, a curled copper pipe winding around one side, a tiny leather spellbook and a mortar and pestle at "
+            "the base, and a few drifting purple sparkles and potion bubbles floating up. A mysterious violet-and-gold glow; an egg "
+            "brewed in a wizard's laboratory.",
+ "prism": "Prism egg (egg shop): glossy shell made of faceted iridescent crystal that shimmers opal pink, lilac, mint and gold "
+          "like a soap bubble, with a swirling stripe of rainbow light and small cut-gem spots. A pair of tiny crystal dragon wings "
+          "on the sides, a little crystal horn and a crown of prism shards on top as a topper, and a soft rainbow light beam "
+          "refracting out of it onto the ground. A dazzling pastel rainbow glow; the most beautiful, exotic egg.",
+ "patient": "Patient egg (egg shop): glossy hospital-white shell with a swirling stripe of mint-green and soft baby-blue like "
+            "scrubs, and little red plus-sign spots. A crisp white bandage wrapped around the middle with a small pink heart "
+            "plaster stuck on it, a tiny nurse cap on top as a topper, a little stethoscope draped around one side, an ID wristband "
+            "with a heart tag, and a small cartoon thermometer poking out. A soft, clean minty glow; a funny get-well-soon egg.",
  "christmas": "Christmas egg: candy-cane red shell with white and green swirling stripes and white spots. A little gold "
               "star on top, a sprig of holly with red berries on one side and a dusting of snow on the top "
               "(limited-time Christmas egg; already made).",
@@ -613,6 +631,117 @@ JAEGERS = ['Avalanche', 'Blizzard', 'Cyclone', 'Drought', 'Earthquake', 'Flood',
            'Thunderstorm', 'Tornado', 'Tsunami', 'Volcanic Eruption', 'Wildfire']
 for d in JAEGERS:
     pets.append({"id": f"jaeger-{slug(d)}", "kind": "jaeger", "base": d, "baseName": d, "animal": "Jaeger", "name": f"{d} Jaeger", "prompt": ""})
+# Living Toys (28): toys come to life. Alchemist Creations (23): creatures brewed in an alchemy lab. Prismatic Beasts (16):
+# exotic creatures made of opal and crystal. Art made by hand; the file names are the ids. (id, name)
+TOYS = [
+ ('toy-parachute-trooper', 'Parachute Trooper'),
+ ('toy-rubber-stamp', 'Rubber Stamp'),
+ ('toy-bubble-wand', 'Bubble Wand'),
+ ('toy-water-blaster', 'Water Blaster'),
+ ('toy-fingertrap', 'Finger Trap'),
+ ('toy-beadmaze', 'Bead Maze'),
+ ('toy-windup-penguin', 'Wind-Up Penguin'),
+ ('toy-nestingdoll', 'Nesting Doll'),
+ ('toy-pogohopper', 'Pogo Hopper'),
+ ('toy-barrelmonkey', 'Barrel Monkey'),
+ ('toy-dominos', 'Dominoes'),
+ ('toy-marbles', 'Marbles'),
+ ('toy-ufo', 'Toy UFO'),
+ ('toy-nutcracker', 'Nutcracker'),
+ ('toy-chestmimic', 'Toy Chest Mimic'),
+ ('toy-snowglobe', 'Snow Globe'),
+ ('toy-clawmachine', 'Claw Machine'),
+ ('toy-drawingboard', 'Drawing Board'),
+ ('toy-submarine', 'Toy Submarine'),
+ ('toy-jackinthebox', 'Jack-in-the-Box'),
+ ('toy-pinwheel', 'Pinwheel'),
+ ('toy-legos', 'Building Bricks'),
+ ('toy-teddybear', 'Teddy Bear'),
+ ('toy-rockinghorse', 'Rocking Horse'),
+ ('toy-sockpuppet', 'Sock Puppet'),
+ ('toy-yoyo', 'Yo-Yo'),
+ ('toy-toysoldier', 'Toy Soldier'),
+ ('toy-rubberduck', 'Rubber Duck'),
+]
+ALCHEMY = [
+ ('alchemy-solvent', 'Solvent'),
+ ('alchemy-salt', 'Salt'),
+ ('alchemy-grimroire', 'Grimoire'),
+ ('alchemy-sublimation', 'Sublimation'),
+ ('alchemy-catalystmoth', 'Catalyst Moth'),
+ ('alchemy-calcination', 'Calcination'),
+ ('alchemy-athanor', 'Athanor'),
+ ('alchemy-elixerangel', 'Elixir Angel'),
+ ('alchemy-aetherwisp', 'Aether Wisp'),
+ ('alchemy-alchemicalchimera', 'Alchemical Chimera'),
+ ('alchemy-sulfursalamander', 'Sulfur Salamander'),
+ ('alchemy-vaporphantom', 'Vapor Phantom'),
+ ('alchemy-crystalexperiment', 'Crystal Experiment'),
+ ('alchemy-mortarbrute', 'Mortar Brute'),
+ ('alchemy-runeguardian', 'Rune Guardian'),
+ ('alchemy-flaskmimic', 'Flask Mimic'),
+ ('alchemy-powerbomber', 'Powder Bomber'),
+ ('alchemy-automaton', 'Automaton'),
+ ('alchemy-elixrserpent', 'Elixir Serpent'),
+ ('alchemy-mushroombrewer', 'Mushroom Brewer'),
+ ('alchemy-cauldronbeast', 'Cauldron Beast'),
+ ('alchemy-golem', 'Ruby Golem'),
+ ('alchemy-potionimp', 'Potion Imp'),
+]
+PRISMS = [
+ ('prism-chimera', 'Prism Chimera'),
+ ('prism-dragon', 'Prism Dragon'),
+ ('prism-phoenix', 'Prism Phoenix'),
+ ('prism-colossus', 'Prism Colossus'),
+ ('prism-wispwing', 'Prism Wispwing'),
+ ('prism-seraph', 'Prism Seraph'),
+ ('prism-stalker', 'Prism Stalker'),
+ ('prism-drifter', 'Prism Drifter'),
+ ('prism-wyvern', 'Prism Wyvern'),
+ ('prism-owl', 'Prism Owl'),
+ ('prism-scorpion', 'Prism Scorpion'),
+ ('prism-axolotyl', 'Prism Axolotl'),
+ ('prism-scarab', 'Prism Scarab'),
+ ('prism-mantis', 'Prism Mantis'),
+ ('prism-wolf', 'Prism Wolf'),
+ ('prism-opalback', 'Opalback'),
+]
+for kind, animal, L in (("toy", "Living Toy", TOYS), ("alchemy", "Alchemist Creation", ALCHEMY), ("prism", "Prismatic Beast", PRISMS)):
+    for pid, name in L:
+        pets.append({"id": pid, "kind": kind, "base": name, "baseName": name, "animal": animal, "name": name, "prompt": ""})
+# Patients (28): Dr. Mutagen's numbered lab experiments, plus the doctor himself (ULTRA). Art made by hand. id = patient-<number>
+PATIENTS = [
+ ('000', 'Specimen Zero'),
+ ('001', 'Brainling'),
+ ('002', 'Tri-Eye'),
+ ('003', 'Cyber Bunny'),
+ ('004', 'Molten Goo'),
+ ('005', 'Splice Twins'),
+ ('006', 'Glass Bones'),
+ ('007', 'Overgrowth'),
+ ('008', 'Toxic Pup'),
+ ('009', 'Patchwork Fox'),
+ ('010', 'Crystal Creep'),
+ ('011', 'Magnet Mutt'),
+ ('012', 'Stretch'),
+ ('013', 'Glitch Pup'),
+ ('014', 'Gumball Frog'),
+ ('015', 'Spiderbun'),
+ ('016', 'Big Mouth'),
+ ('017', 'Many-Arms'),
+ ('018', 'Bubble Suit'),
+ ('019', 'Jelly Bun'),
+ ('020', 'Virus'),
+ ('021', 'Bee Swarm'),
+ ('022', 'Spore Shroom'),
+ ('023', 'Grinner'),
+ ('024', 'Regen Axolotl'),
+ ('025', 'Bulk Bulldog'),
+ ('999', 'Final Experiment'),
+]
+for num, name in PATIENTS:
+    pets.append({"id": f"patient-{num}", "kind": "patient", "base": name, "baseName": name, "animal": f"Patient {num}", "name": name, "prompt": ""})
+pets.append({"id": "patient-dr-mutagen", "kind": "patient", "ultra": True, "base": "Dr. Mutagen", "baseName": "Dr. Mutagen", "animal": "Mad Scientist", "name": "Dr. Mutagen", "prompt": ""})
 ids = [p["id"] for p in pets]
 assert len(ids) == len(set(ids)), "duplicate pet ids"
 
@@ -624,8 +753,9 @@ with open(os.path.join(ROOT, "docs", "roster.json"), "w") as f:
 nb = sum(p["kind"] == "brawler" for p in pets); na = sum(p["kind"] == "artist" for p in pets); nk = sum(p["kind"] == "kaiju" for p in pets)
 ne = sum(p["kind"] == "event" for p in pets); nc = sum(p["kind"] == "candy" for p in pets); nf = sum(p["kind"] == "fruit" for p in pets); npl = sum(p["kind"] == "plush" for p in pets); nol = sum(p["kind"] == "olympian" for p in pets)
 nsn = sum(p["kind"] == "sin" for p in pets); nti = sum(p["kind"] == "titan" for p in pets); ngm = sum(p["kind"] == "gem" for p in pets); nja = sum(p["kind"] == "jaeger" for p in pets)
+nty = sum(p["kind"] == "toy" for p in pets); nal = sum(p["kind"] == "alchemy" for p in pets); npr = sum(p["kind"] == "prism" for p in pets); npa = sum(p["kind"] == "patient" for p in pets)
 md = [f"# Brawl Pets: image prompts\n",
-      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {nti} Space Titans, {ngm} Gem Fossils, {nja} Disaster Jaegers, {nsn} Deadly Sins, {ne} limited-time event pets) + 5 eggs.\n",
+      f"{len(pets)} pets ({nb} brawler hybrids, {na} artist pets, {nk} kaiju hybrids, {nc} candy hybrids, {nf} fruit hybrids, {npl} horror plushies, {nol} Olympians, {nti} Space Titans, {ngm} Gem Fossils, {nja} Disaster Jaegers, {nty} Living Toys, {nal} Alchemist Creations, {npr} Prismatic Beasts, {npa} Patients, {nsn} Deadly Sins, {ne} limited-time event pets) + 5 eggs.\n",
       "## How to use\n",
       "1. For every image, paste the **master style** first, then the pet's line.",
       "2. Ask for a **square PNG with a transparent background** (1024×1024 is perfect).",
@@ -685,8 +815,11 @@ md += ["", f"## Gem Fossils ({ngm})\n", "Art made by hand (a gem or precious met
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "gem"]
 md += ["", f"## Disaster Jaegers ({nja})\n", "Art made by hand (a Pacific Rim style giant robot x a natural disaster).\n", "| File | Disaster |", "|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} |" for p in pets if p["kind"] == "jaeger"]
+for kind, n, title_, how in (("toy", nty, "Living Toys", "a toy come to life"), ("alchemy", nal, "Alchemist Creations", "a creature brewed in an alchemy lab"), ("prism", npr, "Prismatic Beasts", "an exotic creature made of opal and crystal"), ("patient", npa, "Patients", "Dr. Mutagen's numbered lab experiments; Dr. Mutagen is ULTRA")):
+    md += ["", f"## {title_} ({n})\n", f"Art made by hand ({how}).\n", "| File | Name |", "|---|---|"]
+    md += [f"| `{p['id']}.png` | {p['name']} |" for p in pets if p["kind"] == kind]
 md += ["", f"## Seven Deadly Sins ({nsn})\n", "Art made by hand. The rarest pets.\n", "| File | Sin | Animal |", "|---|---|---|"]
 md += [f"| `{p['id']}.png` | {p['baseName']} | {p['animal']} |" for p in pets if p["kind"] == "sin"]
 with open(os.path.join(ROOT, "PET_PROMPTS.md"), "w") as f:
     f.write("\n".join(md) + "\n")
-print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {nti} titan, {ngm} gem, {nja} jaeger, {nsn} sin, {ne} event")
+print(f"{len(pets)} pets: {nb} brawler, {na} artist, {nk} kaiju, {nc} candy, {nf} fruit, {npl} plush, {nol} olympian, {nti} titan, {ngm} gem, {nja} jaeger, {nty} toy, {nal} alchemy, {npr} prism, {npa} patient, {nsn} sin, {ne} event")

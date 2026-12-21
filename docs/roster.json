@@ -3153,6 +3153,767 @@
    "baseName": "Wildfire",
    "animal": "Jaeger",
    "name": "Wildfire Jaeger"
+  },
+  {
+   "id": "toy-parachute-trooper",
+   "kind": "toy",
+   "base": "Parachute Trooper",
+   "baseName": "Parachute Trooper",
+   "animal": "Living Toy",
+   "name": "Parachute Trooper"
+  },
+  {
+   "id": "toy-rubber-stamp",
+   "kind": "toy",
+   "base": "Rubber Stamp",
+   "baseName": "Rubber Stamp",
+   "animal": "Living Toy",
+   "name": "Rubber Stamp"
+  },
+  {
+   "id": "toy-bubble-wand",
+   "kind": "toy",
+   "base": "Bubble Wand",
+   "baseName": "Bubble Wand",
+   "animal": "Living Toy",
+   "name": "Bubble Wand"
+  },
+  {
+   "id": "toy-water-blaster",
+   "kind": "toy",
+   "base": "Water Blaster",
+   "baseName": "Water Blaster",
+   "animal": "Living Toy",
+   "name": "Water Blaster"
+  },
+  {
+   "id": "toy-fingertrap",
+   "kind": "toy",
+   "base": "Finger Trap",
+   "baseName": "Finger Trap",
+   "animal": "Living Toy",
+   "name": "Finger Trap"
+  },
+  {
+   "id": "toy-beadmaze",
+   "kind": "toy",
+   "base": "Bead Maze",
+   "baseName": "Bead Maze",
+   "animal": "Living Toy",
+   "name": "Bead Maze"
+  },
+  {
+   "id": "toy-windup-penguin",
+   "kind": "toy",
+   "base": "Wind-Up Penguin",
+   "baseName": "Wind-Up Penguin",
+   "animal": "Living Toy",
+   "name": "Wind-Up Penguin"
+  },
+  {
+   "id": "toy-nestingdoll",
+   "kind": "toy",
+   "base": "Nesting Doll",
+   "baseName": "Nesting Doll",
+   "animal": "Living Toy",
+   "name": "Nesting Doll"
+  },
+  {
+   "id": "toy-pogohopper",
+   "kind": "toy",
+   "base": "Pogo Hopper",
+   "baseName": "Pogo Hopper",
+   "animal": "Living Toy",
+   "name": "Pogo Hopper"
+  },
+  {
+   "id": "toy-barrelmonkey",
+   "kind": "toy",
+   "base": "Barrel Monkey",
+   "baseName": "Barrel Monkey",
+   "animal": "Living Toy",
+   "name": "Barrel Monkey"
+  },
+  {
+   "id": "toy-dominos",
+   "kind": "toy",
+   "base": "Dominoes",
+   "baseName": "Dominoes",
+   "animal": "Living Toy",
+   "name": "Dominoes"
+  },
+  {
+   "id": "toy-marbles",
+   "kind": "toy",
+   "base": "Marbles",
+   "baseName": "Marbles",
+   "animal": "Living Toy",
+   "name": "Marbles"
+  },
+  {
+   "id": "toy-ufo",
+   "kind": "toy",
+   "base": "Toy UFO",
+   "baseName": "Toy UFO",
+   "animal": "Living Toy",
+   "name": "Toy UFO"
+  },
+  {
+   "id": "toy-nutcracker",
+   "kind": "toy",
+   "base": "Nutcracker",
+   "baseName": "Nutcracker",
+   "animal": "Living Toy",
+   "name": "Nutcracker"
+  },
+  {
+   "id": "toy-chestmimic",
+   "kind": "toy",
+   "base": "Toy Chest Mimic",
+   "baseName": "Toy Chest Mimic",
+   "animal": "Living Toy",
+   "name": "Toy Chest Mimic"
+  },
+  {
+   "id": "toy-snowglobe",
+   "kind": "toy",
+   "base": "Snow Globe",
+   "baseName": "Snow Globe",
+   "animal": "Living Toy",
+   "name": "Snow Globe"
+  },
+  {
+   "id": "toy-clawmachine",
+   "kind": "toy",
+   "base": "Claw Machine",
+   "baseName": "Claw Machine",
+   "animal": "Living Toy",
+   "name": "Claw Machine"
+  },
+  {
+   "id": "toy-drawingboard",
+   "kind": "toy",
+   "base": "Drawing Board",
+   "baseName": "Drawing Board",
+   "animal": "Living Toy",
+   "name": "Drawing Board"
+  },
+  {
+   "id": "toy-submarine",
+   "kind": "toy",
+   "base": "Toy Submarine",
+   "baseName": "Toy Submarine",
+   "animal": "Living Toy",
+   "name": "Toy Submarine"
+  },
+  {
+   "id": "toy-jackinthebox",
+   "kind": "toy",
+   "base": "Jack-in-the-Box",
+   "baseName": "Jack-in-the-Box",
+   "animal": "Living Toy",
+   "name": "Jack-in-the-Box"
+  },
+  {
+   "id": "toy-pinwheel",
+   "kind": "toy",
+   "base": "Pinwheel",
+   "baseName": "Pinwheel",
+   "animal": "Living Toy",
+   "name": "Pinwheel"
+  },
+  {
+   "id": "toy-legos",
+   "kind": "toy",
+   "base": "Building Bricks",
+   "baseName": "Building Bricks",
+   "animal": "Living Toy",
+   "name": "Building Bricks"
+  },
+  {
+   "id": "toy-teddybear",
+   "kind": "toy",
+   "base": "Teddy Bear",
+   "baseName": "Teddy Bear",
+   "animal": "Living Toy",
+   "name": "Teddy Bear"
+  },
+  {
+   "id": "toy-rockinghorse",
+   "kind": "toy",
+   "base": "Rocking Horse",
+   "baseName": "Rocking Horse",
+   "animal": "Living Toy",
+   "name": "Rocking Horse"
+  },
+  {
+   "id": "toy-sockpuppet",
+   "kind": "toy",
+   "base": "Sock Puppet",
+   "baseName": "Sock Puppet",
+   "animal": "Living Toy",
+   "name": "Sock Puppet"
+  },
+  {
+   "id": "toy-yoyo",
+   "kind": "toy",
+   "base": "Yo-Yo",
+   "baseName": "Yo-Yo",
+   "animal": "Living Toy",
+   "name": "Yo-Yo"
+  },
+  {
+   "id": "toy-toysoldier",
+   "kind": "toy",
+   "base": "Toy Soldier",
+   "baseName": "Toy Soldier",
+   "animal": "Living Toy",
+   "name": "Toy Soldier"
+  },
+  {
+   "id": "toy-rubberduck",
+   "kind": "toy",
+   "base": "Rubber Duck",
+   "baseName": "Rubber Duck",
+   "animal": "Living Toy",
+   "name": "Rubber Duck"
+  },
+  {
+   "id": "alchemy-solvent",
+   "kind": "alchemy",
+   "base": "Solvent",
+   "baseName": "Solvent",
+   "animal": "Alchemist Creation",
+   "name": "Solvent"
+  },
+  {
+   "id": "alchemy-salt",
+   "kind": "alchemy",
+   "base": "Salt",
+   "baseName": "Salt",
+   "animal": "Alchemist Creation",
+   "name": "Salt"
+  },
+  {
+   "id": "alchemy-grimroire",
+   "kind": "alchemy",
+   "base": "Grimoire",
+   "baseName": "Grimoire",
+   "animal": "Alchemist Creation",
+   "name": "Grimoire"
+  },
+  {
+   "id": "alchemy-sublimation",
+   "kind": "alchemy",
+   "base": "Sublimation",
+   "baseName": "Sublimation",
+   "animal": "Alchemist Creation",
+   "name": "Sublimation"
+  },
+  {
+   "id": "alchemy-catalystmoth",
+   "kind": "alchemy",
+   "base": "Catalyst Moth",
+   "baseName": "Catalyst Moth",
+   "animal": "Alchemist Creation",
+   "name": "Catalyst Moth"
+  },
+  {
+   "id": "alchemy-calcination",
+   "kind": "alchemy",
+   "base": "Calcination",
+   "baseName": "Calcination",
+   "animal": "Alchemist Creation",
+   "name": "Calcination"
+  },
+  {
+   "id": "alchemy-athanor",
+   "kind": "alchemy",
+   "base": "Athanor",
+   "baseName": "Athanor",
+   "animal": "Alchemist Creation",
+   "name": "Athanor"
+  },
+  {
+   "id": "alchemy-elixerangel",
+   "kind": "alchemy",
+   "base": "Elixir Angel",
+   "baseName": "Elixir Angel",
+   "animal": "Alchemist Creation",
+   "name": "Elixir Angel"
+  },
+  {
+   "id": "alchemy-aetherwisp",
+   "kind": "alchemy",
+   "base": "Aether Wisp",
+   "baseName": "Aether Wisp",
+   "animal": "Alchemist Creation",
+   "name": "Aether Wisp"
+  },
+  {
+   "id": "alchemy-alchemicalchimera",
+   "kind": "alchemy",
+   "base": "Alchemical Chimera",
+   "baseName": "Alchemical Chimera",
+   "animal": "Alchemist Creation",
+   "name": "Alchemical Chimera"
+  },
+  {
+   "id": "alchemy-sulfursalamander",
+   "kind": "alchemy",
+   "base": "Sulfur Salamander",
+   "baseName": "Sulfur Salamander",
+   "animal": "Alchemist Creation",
+   "name": "Sulfur Salamander"
+  },
+  {
+   "id": "alchemy-vaporphantom",
+   "kind": "alchemy",
+   "base": "Vapor Phantom",
+   "baseName": "Vapor Phantom",
+   "animal": "Alchemist Creation",
+   "name": "Vapor Phantom"
+  },
+  {
+   "id": "alchemy-crystalexperiment",
+   "kind": "alchemy",
+   "base": "Crystal Experiment",
+   "baseName": "Crystal Experiment",
+   "animal": "Alchemist Creation",
+   "name": "Crystal Experiment"
+  },
+  {
+   "id": "alchemy-mortarbrute",
+   "kind": "alchemy",
+   "base": "Mortar Brute",
+   "baseName": "Mortar Brute",
+   "animal": "Alchemist Creation",
+   "name": "Mortar Brute"
+  },
+  {
+   "id": "alchemy-runeguardian",
+   "kind": "alchemy",
+   "base": "Rune Guardian",
+   "baseName": "Rune Guardian",
+   "animal": "Alchemist Creation",
+   "name": "Rune Guardian"
+  },
+  {
+   "id": "alchemy-flaskmimic",
+   "kind": "alchemy",
+   "base": "Flask Mimic",
+   "baseName": "Flask Mimic",
+   "animal": "Alchemist Creation",
+   "name": "Flask Mimic"
+  },
+  {
+   "id": "alchemy-powerbomber",
+   "kind": "alchemy",
+   "base": "Powder Bomber",
+   "baseName": "Powder Bomber",
+   "animal": "Alchemist Creation",
+   "name": "Powder Bomber"
+  },
+  {
+   "id": "alchemy-automaton",
+   "kind": "alchemy",
+   "base": "Automaton",
+   "baseName": "Automaton",
+   "animal": "Alchemist Creation",
+   "name": "Automaton"
+  },
+  {
+   "id": "alchemy-elixrserpent",
+   "kind": "alchemy",
+   "base": "Elixir Serpent",
+   "baseName": "Elixir Serpent",
+   "animal": "Alchemist Creation",
+   "name": "Elixir Serpent"
+  },
+  {
+   "id": "alchemy-mushroombrewer",
+   "kind": "alchemy",
+   "base": "Mushroom Brewer",
+   "baseName": "Mushroom Brewer",
+   "animal": "Alchemist Creation",
+   "name": "Mushroom Brewer"
+  },
+  {
+   "id": "alchemy-cauldronbeast",
+   "kind": "alchemy",
+   "base": "Cauldron Beast",
+   "baseName": "Cauldron Beast",
+   "animal": "Alchemist Creation",
+   "name": "Cauldron Beast"
+  },
+  {
+   "id": "alchemy-golem",
+   "kind": "alchemy",
+   "base": "Ruby Golem",
+   "baseName": "Ruby Golem",
+   "animal": "Alchemist Creation",
+   "name": "Ruby Golem"
+  },
+  {
+   "id": "alchemy-potionimp",
+   "kind": "alchemy",
+   "base": "Potion Imp",
+   "baseName": "Potion Imp",
+   "animal": "Alchemist Creation",
+   "name": "Potion Imp"
+  },
+  {
+   "id": "prism-chimera",
+   "kind": "prism",
+   "base": "Prism Chimera",
+   "baseName": "Prism Chimera",
+   "animal": "Prismatic Beast",
+   "name": "Prism Chimera"
+  },
+  {
+   "id": "prism-dragon",
+   "kind": "prism",
+   "base": "Prism Dragon",
+   "baseName": "Prism Dragon",
+   "animal": "Prismatic Beast",
+   "name": "Prism Dragon"
+  },
+  {
+   "id": "prism-phoenix",
+   "kind": "prism",
+   "base": "Prism Phoenix",
+   "baseName": "Prism Phoenix",
+   "animal": "Prismatic Beast",
+   "name": "Prism Phoenix"
+  },
+  {
+   "id": "prism-colossus",
+   "kind": "prism",
+   "base": "Prism Colossus",
+   "baseName": "Prism Colossus",
+   "animal": "Prismatic Beast",
+   "name": "Prism Colossus"
+  },
+  {
+   "id": "prism-wispwing",
+   "kind": "prism",
+   "base": "Prism Wispwing",
+   "baseName": "Prism Wispwing",
+   "animal": "Prismatic Beast",
+   "name": "Prism Wispwing"
+  },
+  {
+   "id": "prism-seraph",
+   "kind": "prism",
+   "base": "Prism Seraph",
+   "baseName": "Prism Seraph",
+   "animal": "Prismatic Beast",
+   "name": "Prism Seraph"
+  },
+  {
+   "id": "prism-stalker",
+   "kind": "prism",
+   "base": "Prism Stalker",
+   "baseName": "Prism Stalker",
+   "animal": "Prismatic Beast",
+   "name": "Prism Stalker"
+  },
+  {
+   "id": "prism-drifter",
+   "kind": "prism",
+   "base": "Prism Drifter",
+   "baseName": "Prism Drifter",
+   "animal": "Prismatic Beast",
+   "name": "Prism Drifter"
+  },
+  {
+   "id": "prism-wyvern",
+   "kind": "prism",
+   "base": "Prism Wyvern",
+   "baseName": "Prism Wyvern",
+   "animal": "Prismatic Beast",
+   "name": "Prism Wyvern"
+  },
+  {
+   "id": "prism-owl",
+   "kind": "prism",
+   "base": "Prism Owl",
+   "baseName": "Prism Owl",
+   "animal": "Prismatic Beast",
+   "name": "Prism Owl"
+  },
+  {
+   "id": "prism-scorpion",
+   "kind": "prism",
+   "base": "Prism Scorpion",
+   "baseName": "Prism Scorpion",
+   "animal": "Prismatic Beast",
+   "name": "Prism Scorpion"
+  },
+  {
+   "id": "prism-axolotyl",
+   "kind": "prism",
+   "base": "Prism Axolotl",
+   "baseName": "Prism Axolotl",
+   "animal": "Prismatic Beast",
+   "name": "Prism Axolotl"
+  },
+  {
+   "id": "prism-scarab",
+   "kind": "prism",
+   "base": "Prism Scarab",
+   "baseName": "Prism Scarab",
+   "animal": "Prismatic Beast",
+   "name": "Prism Scarab"
+  },
+  {
+   "id": "prism-mantis",
+   "kind": "prism",
+   "base": "Prism Mantis",
+   "baseName": "Prism Mantis",
+   "animal": "Prismatic Beast",
+   "name": "Prism Mantis"
+  },
+  {
+   "id": "prism-wolf",
+   "kind": "prism",
+   "base": "Prism Wolf",
+   "baseName": "Prism Wolf",
+   "animal": "Prismatic Beast",
+   "name": "Prism Wolf"
+  },
+  {
+   "id": "prism-opalback",
+   "kind": "prism",
+   "base": "Opalback",
+   "baseName": "Opalback",
+   "animal": "Prismatic Beast",
+   "name": "Opalback"
+  },
+  {
+   "id": "patient-000",
+   "kind": "patient",
+   "base": "Specimen Zero",
+   "baseName": "Specimen Zero",
+   "animal": "Patient 000",
+   "name": "Specimen Zero"
+  },
+  {
+   "id": "patient-001",
+   "kind": "patient",
+   "base": "Brainling",
+   "baseName": "Brainling",
+   "animal": "Patient 001",
+   "name": "Brainling"
+  },
+  {
+   "id": "patient-002",
+   "kind": "patient",
+   "base": "Tri-Eye",
+   "baseName": "Tri-Eye",
+   "animal": "Patient 002",
+   "name": "Tri-Eye"
+  },
+  {
+   "id": "patient-003",
+   "kind": "patient",
+   "base": "Cyber Bunny",
+   "baseName": "Cyber Bunny",
+   "animal": "Patient 003",
+   "name": "Cyber Bunny"
+  },
+  {
+   "id": "patient-004",
+   "kind": "patient",
+   "base": "Molten Goo",
+   "baseName": "Molten Goo",
+   "animal": "Patient 004",
+   "name": "Molten Goo"
+  },
+  {
+   "id": "patient-005",
+   "kind": "patient",
+   "base": "Splice Twins",
+   "baseName": "Splice Twins",
+   "animal": "Patient 005",
+   "name": "Splice Twins"
+  },
+  {
+   "id": "patient-006",
+   "kind": "patient",
+   "base": "Glass Bones",
+   "baseName": "Glass Bones",
+   "animal": "Patient 006",
+   "name": "Glass Bones"
+  },
+  {
+   "id": "patient-007",
+   "kind": "patient",
+   "base": "Overgrowth",
+   "baseName": "Overgrowth",
+   "animal": "Patient 007",
+   "name": "Overgrowth"
+  },
+  {
+   "id": "patient-008",
+   "kind": "patient",
+   "base": "Toxic Pup",
+   "baseName": "Toxic Pup",
+   "animal": "Patient 008",
+   "name": "Toxic Pup"
+  },
+  {
+   "id": "patient-009",
+   "kind": "patient",
+   "base": "Patchwork Fox",
+   "baseName": "Patchwork Fox",
+   "animal": "Patient 009",
+   "name": "Patchwork Fox"
+  },
+  {
+   "id": "patient-010",
+   "kind": "patient",
+   "base": "Crystal Creep",
+   "baseName": "Crystal Creep",
+   "animal": "Patient 010",
+   "name": "Crystal Creep"
+  },
+  {
+   "id": "patient-011",
+   "kind": "patient",
+   "base": "Magnet Mutt",
+   "baseName": "Magnet Mutt",
+   "animal": "Patient 011",
+   "name": "Magnet Mutt"
+  },
+  {
+   "id": "patient-012",
+   "kind": "patient",
+   "base": "Stretch",
+   "baseName": "Stretch",
+   "animal": "Patient 012",
+   "name": "Stretch"
+  },
+  {
+   "id": "patient-013",
+   "kind": "patient",
+   "base": "Glitch Pup",
+   "baseName": "Glitch Pup",
+   "animal": "Patient 013",
+   "name": "Glitch Pup"
+  },
+  {
+   "id": "patient-014",
+   "kind": "patient",
+   "base": "Gumball Frog",
+   "baseName": "Gumball Frog",
+   "animal": "Patient 014",
+   "name": "Gumball Frog"
+  },
+  {
+   "id": "patient-015",
+   "kind": "patient",
+   "base": "Spiderbun",
+   "baseName": "Spiderbun",
+   "animal": "Patient 015",
+   "name": "Spiderbun"
+  },
+  {
+   "id": "patient-016",
+   "kind": "patient",
+   "base": "Big Mouth",
+   "baseName": "Big Mouth",
+   "animal": "Patient 016",
+   "name": "Big Mouth"
+  },
+  {
+   "id": "patient-017",
+   "kind": "patient",
+   "base": "Many-Arms",
+   "baseName": "Many-Arms",
+   "animal": "Patient 017",
+   "name": "Many-Arms"
+  },
+  {
+   "id": "patient-018",
+   "kind": "patient",
+   "base": "Bubble Suit",
+   "baseName": "Bubble Suit",
+   "animal": "Patient 018",
+   "name": "Bubble Suit"
+  },
+  {
+   "id": "patient-019",
+   "kind": "patient",
+   "base": "Jelly Bun",
+   "baseName": "Jelly Bun",
+   "animal": "Patient 019",
+   "name": "Jelly Bun"
+  },
+  {
+   "id": "patient-020",
+   "kind": "patient",
+   "base": "Virus",
+   "baseName": "Virus",
+   "animal": "Patient 020",
+   "name": "Virus"
+  },
+  {
+   "id": "patient-021",
+   "kind": "patient",
+   "base": "Bee Swarm",
+   "baseName": "Bee Swarm",
+   "animal": "Patient 021",
+   "name": "Bee Swarm"
+  },
+  {
+   "id": "patient-022",
+   "kind": "patient",
+   "base": "Spore Shroom",
+   "baseName": "Spore Shroom",
+   "animal": "Patient 022",
+   "name": "Spore Shroom"
+  },
+  {
+   "id": "patient-023",
+   "kind": "patient",
+   "base": "Grinner",
+   "baseName": "Grinner",
+   "animal": "Patient 023",
+   "name": "Grinner"
+  },
+  {
+   "id": "patient-024",
+   "kind": "patient",
+   "base": "Regen Axolotl",
+   "baseName": "Regen Axolotl",
+   "animal": "Patient 024",
+   "name": "Regen Axolotl"
+  },
+  {
+   "id": "patient-025",
+   "kind": "patient",
+   "base": "Bulk Bulldog",
+   "baseName": "Bulk Bulldog",
+   "animal": "Patient 025",
+   "name": "Bulk Bulldog"
+  },
+  {
+   "id": "patient-999",
+   "kind": "patient",
+   "base": "Final Experiment",
+   "baseName": "Final Experiment",
+   "animal": "Patient 999",
+   "name": "Final Experiment"
+  },
+  {
+   "id": "patient-dr-mutagen",
+   "kind": "patient",
+   "ultra": true,
+   "base": "Dr. Mutagen",
+   "baseName": "Dr. Mutagen",
+   "animal": "Mad Scientist",
+   "name": "Dr. Mutagen"
   }
  ]
 }
