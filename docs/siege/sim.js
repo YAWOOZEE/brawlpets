@@ -165,7 +165,7 @@ export const ROLES = {
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
-  Olympian:        { cost: 1000, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 8, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
+  Olympian:        { cost: 1000, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 10, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
   // Gem Fossils rake a cone in front of them with fast claw swipes (every pest in the cone that's in range, aimed at the target).
   // Every `crystal.cd` s a crystal of their gem bursts out of the ground under a pest within `crystal.reach` x range: `pop` damage
   // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
@@ -176,7 +176,7 @@ export const ROLES = {
   // pulses, ignoring armor, and the pest can't move meanwhile (bosses can). Every `hole.cd` s a black hole opens over its target:
   // for `hole.dur` s it sucks in every pest within `hole.r` (not bosses), up to `hole.cap`. Then (or as soon as it's full) it
   // bursts: `hole.boom` to every pest inside and within `hole.r`, and the ones it held drop back onto the path a little behind.
-  Titan:           { cost: 1800, range: 4.4, dmg: 170, rate: 0.3, kind: 'orb', pierce: true, orb: { speed: 2.6, hold: 2.5, pulses: 5 }, hole: { cd: 14, dur: 4, r: 1.3, cap: 10, boom: 72, drop: [0.4, 1.3], daze: 0.6 }, icon: '🪐' },
+  Titan:           { cost: 1800, range: 4.4, dmg: 170, rate: 0.3, kind: 'orb', pierce: true, orb: { speed: 2.6, hold: 2.5, pulses: 5 }, hole: { cd: 14 / 0.75, dur: 4, r: 1.3, cap: 10, boom: 72, drop: [0.4, 1.3], daze: 0.6 }, icon: '🪐' },
   // Sloth (Deadly Sin) blows a big, slow soap bubble (`bubble.speed` tiles/s) that drifts after one pest and pops on it:
   // `dmg` to it, and it falls asleep for `sleep.dur` s (bosses never fall asleep or stop: they're only slowed `sleep.boss`, which doesn't stack). Meanwhile it takes
   // `sleep.dream` damage in its dreams, in `sleep.pulses` pulses, ignoring armor. The pop splashes pests within `bubble.pop`
