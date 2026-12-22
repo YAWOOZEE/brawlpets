@@ -11,7 +11,8 @@
 //   { a: 'collect', t, id }        empty a building's storage ('all' = every one, 'gift' = the gift box)
 //   { a: 'avatar', t, u }          the pet you walk around as
 //   { a: 'reward', t, k, ... }     a reward for playing (fish, goal, game, day, museum milestone r)
-//   { a: 'remove', t, id }         take a decoration away (nothing back)
+//   { a: 'remove', t, id, m }      sell a building or decoration: m = the Bricks given back (half of what it cost, see sellValue).
+//                                  Decorations taken away before selling existed have no m and gave nothing back.
 // Every phone replays the same events in the same order, so both of us always see the same town, the same
 // storage and the same coins. Events that break a rule (not enough materials, no free slot...) are skipped.
 //
@@ -75,6 +76,10 @@ export const costOf = (V, type, lvl) => { const c = V.buildings[type].cost[lvl];
 const evCost = (V, ev, type, lvl) => Number.isFinite(ev.m) && Number.isFinite(ev.c) && Number.isFinite(ev.d) ? { mats: ev.m, coins: ev.c, min: ev.d } : costOf(V, type, lvl);
 // the event to save for building / upgrading (with today's cost in it)
 export function costEvent(V, ev, type, lvl) { const c = costOf(V, type, lvl); return { ...ev, m: c.mats, c: c.coins, d: c.min }; }
+// Selling: half the Bricks spent on it (building and upgrades), rounded down. Never the Town Hall or the Coin Bank.
+export const SELL = 0.5;
+export const canSell = b => b.type !== 'hall' && b.type !== 'bank';
+export const sellValue = b => Math.floor((b.spent || 0) * SELL);
 export const footprint = (V, type) => V.buildings[type].size;
 
 // City Charm: fun buildings (charm x level) and decorations (their charm, up to charm.decoMax in all) make every
@@ -225,7 +230,16 @@ export function check(V, ctx, town, ev) {
     if (jobsIn(town, t.id).length >= slots(V, t)) return 'Every slot is taken';
     return null;
   }
-  if (a === 'remove') return !b ? 'No such building' : V.buildings[b.type].deco ? null : 'Only decorations can be taken away';
+  if (a === 'remove') {
+    if (!b) return 'No such building';
+    if (!canSell(b)) return `The ${V.buildings[b.type].name} can't be sold`;
+    if (ev.m == null && !V.buildings[b.type].deco) return 'Only decorations can be taken away';
+    if (b.type === 'house' && b.lvl >= 1) {   // pets in town need their beds
+      const over = placed(town) - (beds(V, town) - at(V.buildings.house.beds, b.lvl));
+      if (over > 0) return `Send ${over} pet${over > 1 ? 's' : ''} home first: they need these beds`;
+    }
+    return null;
+  }
   if (a === 'collect') return ev.id === 'all' || ev.id === 'gift' || (b && resOf(b)) ? null : 'Nothing to collect';
   if (a === 'avatar') return ctx.petAt(ev.u, town.now) ? null : "That pet isn't yours";
   if (a === 'reward') return rewardWhyNot(V, town, ev, ctx);
@@ -282,12 +296,12 @@ function apply(V, ctx, town, ev, t) {
   } else if (a === 'build') {
     const c = evCost(V, ev, ev.b, 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
-    town.b[ev.eid] = c.min > 0 ? { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t }
-      : { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 1, up: null, st: 0, at: t };   // decorations go up at once
+    town.b[ev.eid] = c.min > 0 ? { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 0, up: { to: 1, done: t + c.min * MIN }, st: 0, at: t, spent: c.mats }
+      : { id: ev.eid, type: ev.b, x: ev.x, y: ev.y, o: ev.o || 0, lvl: 1, up: null, st: 0, at: t, spent: c.mats };   // decorations go up at once
   } else if (a === 'up') {
     const b = town.b[ev.id], c = evCost(V, ev, b.type, b.lvl + 1);
     town.mats -= c.mats; town.coinsOut += c.coins;
-    b.up = { to: b.lvl + 1, done: t + c.min * MIN };
+    b.up = { to: b.lvl + 1, done: t + c.min * MIN }; b.spent = (b.spent || 0) + c.mats;
   } else if (a === 'move') { const b = town.b[ev.id]; b.x = ev.x; b.y = ev.y; if (ev.o != null) b.o = ev.o; }
   else if (a === 'job') { if (!ev.to) delete town.jobs[ev.u]; else town.jobs[ev.u] = ev.to; }
   else if (a === 'collect') {
@@ -295,7 +309,13 @@ function apply(V, ctx, town, ev, t) {
     if (ev.id === 'all') for (const b of list(town)) { if (resOf(b)) collectB(town, b); }
     else if (ev.id !== 'gift') collectB(town, town.b[ev.id]);
   } else if (a === 'avatar') town.avatar = ev.u;
-  else if (a === 'remove') delete town.b[ev.id];
+  else if (a === 'remove') {
+    const b = town.b[ev.id];
+    if (resOf(b)) collectB(town, b);   // whatever was waiting inside is yours
+    if (ev.m > 0) town.mats += Math.min(Math.floor(ev.m), sellValue(b));
+    for (const u of jobsIn(town, b.id)) town.jobs[u] = 'roam';   // its workers stay in town
+    delete town.b[b.id];
+  }
   else if (a === 'reward') {
     const w = rewardOf(V, ev), d = utcDay(t);
     town.mats += w.mats; town.coinsIn += w.coins; town.rewards.mats += w.mats; town.rewards.coins += w.coins;

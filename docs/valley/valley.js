@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=6';
+import * as S from './sim.js?v=7';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ function refreshPets() {
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=65');
+    await import('../app.js?v=66');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -271,7 +271,7 @@ function buildingHTML(b) {
   if (d.desc) h += `<p class="note">${esc(d.desc)}</p>`;
   if (d.group === 'fun') h += `<div class="stats"><div><b>⭐ ${d.charm * Math.max(1, b.lvl)}</b><span>City Charm (+${d.charm} a level)</span></div><div><b>${ROOMS.has(b.type) ? '🚪' : '🎟️'}</b><span>${ROOMS.has(b.type) ? 'walk up to the door to go in' : 'walk up to it to play'}</span></div></div>`;
   if (b.type === 'museum') h += museumHTML();
-  if (d.deco) h += `<div class="btnrow"><button class="btn" data-act="remove">🗑️ Take it away</button></div><p class="note">⭐ +${d.charm} City Charm (decorations count up to ${V.charm?.decoMax ?? '∞'} in all). Taking it away gives nothing back.</p>`;
+  if (d.deco) h += `<p class="note">⭐ +${d.charm} City Charm (decorations count up to ${V.charm?.decoMax ?? '∞'} in all).</p>`;
   if (b.type === 'house') h += `<p>🛏️ ${S.slots(V, b) || V.buildings.house.beds[Math.max(0, b.lvl - 1)]} beds here. Pets in town (working or roaming): <b>${S.placed(town)}/${S.beds(V, town)}</b></p>
     <div class="btnrow"><button class="btn" data-act="pick" data-bid="roam">🐾 Let a pet roam the valley</button></div>`;
   // upgrade
@@ -281,8 +281,32 @@ function buildingHTML(b) {
     h += `<div class="upg"><div><b>Upgrade to level ${b.lvl + 1}</b><small>${nextInfo(b, b.lvl + 1)}</small><small>${costHTML(c)}</small></div>
       <button class="btn gold" data-act="up" ${why ? 'disabled' : ''}>${why ? esc(why) : 'Upgrade'}</button></div>`;
   } else if (b.lvl >= max) h += '<p class="note">Max level.</p>';
-  h += `<div class="btnrow"><button class="btn" data-act="move">✥ Move</button>${ROOMS.has(b.type) && b.lvl >= 1 ? '<button class="btn" data-act="goin">🚪 Go inside</button>' : ''}</div></div>`;
+  h += `<div class="btnrow"><button class="btn" data-act="move">✥ Move</button>${ROOMS.has(b.type) && b.lvl >= 1 ? '<button class="btn" data-act="goin">🚪 Go inside</button>' : ''}${S.canSell(b) && !VISIT ? `<button class="btn" data-act="sell">💰 Sell · ${MAT().icon} ${fmt(S.sellValue(b))}</button>` : ''}</div></div>`;
   return h;
+}
+// Selling: says exactly what you get and lose, then asks. Nothing is saved until you press Sell.
+function sellFlow(b) {
+  const d = V.buildings[b.type], back = S.sellValue(b), why = S.check(V, ctx, town, { a: 'remove', id: b.id, m: back }), pts = [];
+  if (why) return toast(why, 3500);
+  const ws = S.isJob(b.type) ? S.jobsIn(town, b.id).length : 0, st = S.resOf(b) ? Math.floor(S.storage(V, ctx, town, b).st) : 0;
+  pts.push(back ? `You get back ${MAT().icon} <b>${fmt(back)}</b>: half the ${esc(MAT().name)} spent on it.` : `You get nothing back: it cost no ${esc(MAT().name)}.`);
+  if (b.lvl > 1) pts.push(`All ${b.lvl} levels are lost. A new one starts at level 1.`);
+  if (b.up) pts.push(b.lvl < 1 ? 'It stops being built.' : `Its upgrade to level ${b.up.to} is cancelled.`);
+  if (st) pts.push(`The ${MAT().icon} ${fmt(st)} waiting inside ${st === 1 ? 'is' : 'are'} collected too.`);
+  if (ws) pts.push(`${ws === 1 ? 'The pet working here roams' : `The ${ws} pets working here roam`} the valley until you give ${ws === 1 ? 'it' : 'them'} a new job.`);
+  if (d.charm) pts.push(`You lose the ⭐ City Charm it gives.`);
+  openModal(`<h2>Sell the <b>${esc(d.name)}</b>?</h2><ul class="pts">${pts.map(p => `<li>${p}</li>`).join('')}</ul>
+    <div class="btnrow"><button class="btn" id="sell-no">Keep it</button><button class="btn gold" id="sell-yes">💰 Sell it</button></div>`, m => {
+    m.querySelector('#sell-no').onclick = closeModal;
+    m.querySelector('#sell-yes').onclick = async e => {
+      e.target.disabled = true;
+      if (avatar?.act?.b?.id === b.id) endAvatarAct();   // hop off the ride first
+      if (inside) leaveBuilding();
+      const pre = town.mats, ok = await save({ a: 'remove', id: b.id, m: back });
+      closeModal(); if (!ok) return;
+      closeSheet(); toast(`💰 Sold the ${d.name}${town.mats > pre ? `: +${fmt(town.mats - pre)} ${MAT().icon}` : ''}`);
+    };
+  });
 }
 function petImg(p) { return `<img src="${thumb(p.id)}" alt="" loading="lazy" class="${p.finish ? 'f-' + p.finish : ''}">`; }
 function jobLabel(u) { const j = town.jobs[u]; return !j ? '' : j === 'roam' ? 'roaming' : town.b[j] ? 'in ' + bname(town.b[j]) : ''; }
@@ -353,6 +377,7 @@ function menuHTML() {
       <li>🍬 Kind buildings (Candy Shop, Fruit Farm, Toy Factory, Gym, Temple, Festival Hall, Quarry) make ${esc(MAT().name)}; their own kind works twice as hard there.</li>
       <li>🎡 Fun buildings and 🌳 decorations add ⭐ City Charm: up to +${Math.round((V.charm?.max || 0) * 100)}% ${esc(MAT().name)} everywhere. Coins only ever come from the Coin Bank.</li>
       <li>🪙 Paw Coins are only spent on Coin Bank upgrades (more pets earning coins). Everything else is built with ${esc(MAT().name)} only.</li>
+      <li>💰 Tap a building to sell it for half the ${esc(MAT().name)} you spent on it, upgrades too. The Town Hall and Coin Bank can’t be sold.</li>
       <li>🗺️ Outside the fence: the Plaza (south), the Pond (east), the Park (west) and Campfire Hill (north). The 🗺️ button fast-travels anywhere.</li>
       <li>🚪 Walk up to a building's door to go inside. Ride the Carousel and Ferris Wheel, swim, catch a show, play in the Arcade.</li>
       <li>Hold Shift to run.</li>
@@ -372,7 +397,7 @@ function wireUI() {
     if (act === 'auto') { t.disabled = true; await autoJobs(); }
     if (act === 'up' && b) { const c = S.costOf(V, b.type, b.lvl + 1); t.disabled = true; if (await save(S.costEvent(V, { a: 'up', id: b.id }, b.type, b.lvl + 1))) toast(`🏗️ Upgrading ${bname(b)} (${dur(c.min * 6e4)})`); renderSheet(); }
     if (act === 'move' && b) { closeSheet(); setMode('build'); startPlace({ type: b.type, id: b.id }); }
-    if (act === 'remove' && b) { t.disabled = true; if (await save({ a: 'remove', id: b.id })) { closeSheet(); toast(`${bicon(b.type)} Taken away.`); } }
+    if (act === 'sell' && b) sellFlow(b);
     if (act === 'goin' && b) { closeSheet(); if (mode !== 'walk') setMode('walk'); travelTo(...doorOf(b), () => enterBuilding(town.b[b.id])); }
     if (act === 'mile') { t.disabled = true; const r = +t.dataset.r, w = await claim({ k: 'museum', r }); toast(w ? `🖼️ Collection milestone! ${rewardTxt(w)}` : 'Not yet!'); renderSheet(); }
     if (act === 'go') { closeSheet(); const [x, z] = t.dataset.at.split(',').map(Number); if (mode !== 'walk') setMode('walk'); travelTo(x, z); }
