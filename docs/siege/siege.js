@@ -4,10 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=106';
+import * as S from './sim.js?v=107';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=7';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=8';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -30,7 +30,7 @@ const SWIM_PETS = new Set(['whitebeard-godzilla', 'luffy-king-kong', 'shanks-des
 const canSwim = pet => !!pet && pet.kind !== 'artist' && (SWIM_PETS.has(pet.id) || (pet.kind === 'brawler' && SWIM_BRAWLERS.has(pet.baseName)));
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 // Deadly Sins each get their own role
-const PET_ROLE = { sloth: 'Sloth' };
+const PET_ROLE = { sloth: 'Sloth', envy: 'Envy' };
 function roleOf(pet) {
   if (PET_ROLE[pet.id]) return PET_ROLE[pet.id];
   if (KIND_ROLE[pet.kind]) return KIND_ROLE[pet.kind];
@@ -82,6 +82,7 @@ const ROLE_DESC = {
   Fossil: 'Rakes everything in a cone in front of it with fast claw swipes. Every so often a huge crystal of its gem bursts out of the ground under a pest, knocking pests back. The crystal stays on the path, blocking pests like a walker that never moves, and when it breaks it shatters into shards that hit every pest around.',
   Titan: 'Hurls a huge, slow cosmic ball that homes in on one pest. The pest swallows it and is eaten from the inside for big damage over a few seconds, frozen in place (bosses keep walking). Every so often it opens a black hole over its target that sucks in up to 10 pests, then bursts, hurting them all and dropping them back down the path behind where they were.',
   Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses stay awake and only slow down a little), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
+  Envy: 'Spits a thick cloud of poison that rolls out in a wide cone and hangs there, choking every pest inside it, armor or not. Passive: an envious aura that makes every pest near it take more damage from all attacks, yours and your teammate\'s.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -106,7 +107,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -128,6 +129,7 @@ function howItWorks(spec, st, mx) {
     const how = {
       orb: `Throws a cosmic ball every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that flies ${st.orb?.speed} tiles/s and homes in on one pest (if it dies first, the ball turns to the nearest other pest). The pest absorbs it: ${hit(d0, d1)} over ${st.orb?.hold}s in ${st.orb?.pulses} pulses (finishes apply to each), and it can't move meanwhile (bosses can). It aims for pests no other ball is already after`,
       bubble: !st.sleep ? '' : `Blows a dream bubble every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that drifts ${st.bubble?.speed} tiles/s after one pest (if it dies first, the bubble turns to the nearest other pest). It pops on it for ${hit(d0, d1)}, and the pest falls asleep for ${st.sleep?.dur}s (bosses stay awake: only ${Math.round(st.sleep?.boss[0] * 100)}% slower for ${st.sleep?.boss[1]}s, no stacking) and takes ${hit(st.sleep?.dream, mx.sleep?.dream)} more in its dreams over ${st.sleep?.dur}s in ${st.sleep?.pulses} pulses, ignoring armor. The pop also hits pests within ${st.bubble?.pop} tiles for ${Math.round(st.bubble?.popK * 100)}% and makes them drowsy (${Math.round(st.bubble?.drowsy[0] * 100)}% slower for ${st.bubble?.drowsy[1]}s). It aims for pests that aren't asleep yet`,
+      spray: !st.spray ? '' : `Sprays a poison cloud every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}: a ${st.spray.cone}° cone toward the target that rolls out to ${two((st.range + st.spray.over).toFixed(1), (mx.range + st.spray.over).toFixed(1), ' tiles')} and hangs there for ${st.spray.dur}s. A pest that stays in it the whole time takes ${hit(d0, d1)}, in ${st.spray.pulses} pulses of ${hit(d0 / st.spray.pulses, d1 / st.spray.pulses)} (finishes apply to each). Hits every pest inside, flyers too, and clouds stack`,
       claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
@@ -136,10 +138,11 @@ function howItWorks(spec, st, mx) {
         : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
     }[k];
     if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
-    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble' && k !== 'spray') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
+  if (st.envy) { const v = st.envy, v1 = mx.envy; L.push(`👁️ Envious aura (always on): every pest within ${two(v.r.toFixed(1), v1.r.toFixed(1), ' tiles')} takes ${two(Math.round(v.k * 100), Math.round(v1.k * 100), '%')} more damage from everything: every pet, ability and finish, bosses included. Several Envy auras don't stack, the strongest one counts`); }
   if (st.drowse) { const d = st.drowse, d1 = mx.drowse; L.push(`💤 Sleepy aura (always on): every pest within ${two(d.r.toFixed(1), d1.r.toFixed(1), ' tiles')} moves ${two(Math.round(d.slow * 100), Math.round(d1.slow * 100), '%')} slower (bosses half that), flyers and hidden pests too. Stacks with other slows`); }
   if (st.hole) { const h = st.hole, h1 = mx.hole; L.push(`🕳️ Black hole every ${two(h.cd.toFixed(1), h1.cd.toFixed(1), 's')} over the pest it's targeting: for ${h.dur}s it sucks in every pest within ${h.r} tiles (not bosses), up to ${h.cap}. Then, or as soon as it's full, it bursts: ${hit(h.boom, h1.boom)} to every pest it held and every pest within ${h.r} tiles, ignoring armor. The ones it held drop back onto the path ${h.drop[0]}–${h.drop[1]} tiles behind where they were, dazed for ${h.daze}s`); }
   if (st.crystal) { const c = st.crystal, c1 = mx.crystal; L.push(`💎 Crystal every ${two(c.cd.toFixed(1), c1.cd.toFixed(1), 's')}: bursts out under a ground pest within ${two((st.range * c.reach).toFixed(1), (mx.range * c.reach).toFixed(1), ' tiles')}, hitting pests within ${c.r} tiles for ${hit(c.pop, c1.pop)} and knocking them back ${c.knock} tiles (not bosses)`, `The crystal stays on the path with ${hit(c.hp, c1.hp)} health: like a walker, pests that touch it take damage and it loses the same health. When it breaks (or after ${c.life}s) it shatters: ${hit(c.shard, c1.shard)} to every pest within ${c.sr} tiles, flyers too, ignoring armor`); }
@@ -1272,7 +1275,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); gasObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -1370,6 +1373,8 @@ function eventSfx(ev) {
     case 'blow': return sfx('blow', pan);
     case 'bubPop': sfx('bpop', pan); return sfx('lull', pan);
     case 'dream': return sfx('dream', pan);
+    case 'spray': return sfx('spray', pan);
+    case 'gas': return sfx('gas', pan);
     case 'bubFizz': return sfx('bubFizz', pan);
     case 'crystal': return sfx('crystal', pan);
     case 'shatter': return sfx('shatter', pan);
@@ -1423,6 +1428,8 @@ function handleEvents() {
     else if (ev.e === 'bubPop') bubPop(ev);
     else if (ev.e === 'dream') dreamFx(ev);
     else if (ev.e === 'bubFizz') bubFizz(ev);
+    else if (ev.e === 'spray') { const o = towerObjs.get(ev.id); if (o) { o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; sprayFx(o); } }
+    else if (ev.e === 'gas') gasHit(ev);
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -1601,7 +1608,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
-  const fx2 = [st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1617,7 +1624,7 @@ function drawPanel() {
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>`}
     ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
-    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' || S.ROLES[t.spec.role].kind === 'orb' || S.ROLES[t.spec.role].kind === 'bubble') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
+    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' || S.ROLES[t.spec.role].kind === 'orb' || S.ROLES[t.spec.role].kind === 'bubble' || S.ROLES[t.spec.role].kind === 'spray') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
     ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
   el.hidden = false;
 }
@@ -1855,7 +1862,7 @@ function frame(now) {
     if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
     // Frozen pests turn icy; poisoned ones glow a pulsing toxic green.
     const tox = e.poisonT > 0 && e.hp > 0;
-    const tint = e.sleepT > 0 ? SLP.tint : e.cosT > 0 ? COS.tint : e.frozeT > 0 ? 0x9fe3ff : tox ? TOX.body : null;
+    const tint = e.sleepT > 0 ? SLP.tint : e.cosT > 0 ? COS.tint : e.frozeT > 0 ? 0x9fe3ff : e.gasT > 0 ? ENV.tint : tox ? TOX.body : null;
     if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (m.material.userData.fin) { if (tint != null) { m.material.emissive.set(tint); m.material.emissiveIntensity = .8; o.userData.tintMats.push(m.material); } else m.material.emissiveIntensity = 1; return; } if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
     if (tint === TOX.body) { const k = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(time * 7 + o.userData.phase)); for (const m of o.userData.tintMats) m.emissiveIntensity = k; }
     toxicLook(o, e, tox, time);
@@ -1879,6 +1886,7 @@ function frame(now) {
   for (const [id, o] of minionObjs) if (!aliveM.has(id)) { o.removeFromParent(); minionObjs.delete(id); }
   syncTitan(alpha, dt, time);
   syncSloth(alpha, dt, time);
+  syncEnvy(alpha, dt, time);
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;
@@ -2483,6 +2491,216 @@ function syncSloth(alpha, dt, time) {
     if (e.drowsy > 0 && !(e.sleepT > 0) && gdt > 0 && Math.random() < gdt * 0.5) floatZ(o.position.x, o.position.y + 0.55 * o.scale.x, o.position.z, 0.08, SLP.blue, 0.9);
   }
 }
+// ---------- Envy (Deadly Sin) ----------
+// The poison cloud: a real 3D bank of lumpy puffs (one instanced mesh, all moved in the shader) that billows out of Envy's
+// mouth in a cone, boils while it hangs there, and finally breaks up into holes and sinks away. The nearest surface is drawn
+// see-through on its own (depth first, then color), so pests show dimly inside it. Under it the ground is stained green, bubbles
+// pop on top and pests inside turn sickly green. Round Envy there's always an envious aura: dark emerald smoke turning on
+// the ground, a ring of slit eyes that drift round and blink, and wisps curling up. Pests in it are marked by a green eye.
+const ENV = { lime: 0xb6ff2e, green: 0x45d94a, teal: 0x0f6b5a, dark: 0x0a3b3a, tint: 0x3f9e2c };
+const GAS_N = 46, gasObjs = new Map();
+let gasGeo = null, eyeTex = null, smokeTex = null, stainTex = null, gasBub = 0;
+function envyTextures() {
+  if (eyeTex) return;
+  slothTextures();   // for the soft round glow
+  const canvas = n => { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; };
+  // a slit-pupil snake eye, like the ones on Envy's hood
+  let [c, k] = canvas(128), g;
+  const lid = grow => { k.beginPath(); k.moveTo(8 - grow, 64); k.quadraticCurveTo(64, 14 - grow * 2, 120 + grow, 64); k.quadraticCurveTo(64, 114 + grow * 2, 8 - grow, 64); k.closePath(); };
+  k.shadowColor = '#8dff2a'; k.shadowBlur = 12; lid(0); k.fillStyle = '#0a3b2c'; k.fill(); k.shadowBlur = 0;
+  g = k.createRadialGradient(64, 64, 4, 64, 64, 50); g.addColorStop(0, '#f2ff8a'); g.addColorStop(0.45, '#a8f52a'); g.addColorStop(1, '#1f9e3a');
+  k.save(); lid(-7); k.clip(); k.fillStyle = g; k.fillRect(0, 0, 128, 128); k.fillStyle = '#04211a'; k.beginPath(); k.ellipse(64, 64, 7, 30, 0, 0, 6.29); k.fill();
+  k.fillStyle = 'rgba(255,255,255,.9)'; k.beginPath(); k.arc(50, 50, 5, 0, 6.29); k.fill(); k.restore();
+  eyeTex = new THREE.CanvasTexture(c);
+  // the aura's smoke: dark emerald curls, thicker toward the edge
+  [c, k] = canvas(256); g = k.createRadialGradient(128, 128, 0, 128, 128, 127); g.addColorStop(0, 'rgba(10,70,50,.25)'); g.addColorStop(0.6, 'rgba(12,96,62,.4)'); g.addColorStop(0.88, 'rgba(40,190,80,.5)'); g.addColorStop(1, 'rgba(40,190,80,0)'); k.fillStyle = g; k.fillRect(0, 0, 256, 256);
+  k.translate(128, 128); k.lineCap = 'round';
+  for (let i = 0; i < 64; i++) {   // curls that spiral inward
+    const a0 = Math.random() * 6.28, r0 = 40 + Math.random() * 74, len = 0.5 + Math.random() * 0.9; k.strokeStyle = `rgba(${Math.random() < 0.35 ? '182,255,60' : Math.random() < 0.5 ? '50,205,95' : '6,50,44'},${0.12 + Math.random() * 0.28})`; k.lineWidth = 2 + Math.random() * 8;
+    k.beginPath(); for (let j = 0; j <= 10; j++) { const a = a0 + len * j / 10, r = r0 * (1 - 0.28 * j / 10); k[j ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } k.stroke();
+  }
+  smokeTex = new THREE.CanvasTexture(c);
+  // the stain under a cloud: a soft-edged cone (apex at the bottom middle, spreading 60 degrees upward)
+  [c, k] = canvas(128); const im = k.createImageData(128, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const dx = (x - 63.5) / 127, dz = (127 - y) / 127, d = Math.hypot(dx, dz), an = Math.abs(Math.atan2(dx, dz)), n = 0.8 + 0.2 * Math.sin(x * 0.21 + Math.sin(y * 0.17) * 2) * Math.cos(y * 0.19);
+    const v = Math.max(0, Math.min(1, (0.56 - an) / 0.12)) * Math.max(0, Math.min(1, (0.99 - d) / 0.12)) * n, i = (y * 128 + x) * 4;
+    im.data[i] = 70; im.data[i + 1] = 200; im.data[i + 2] = 50; im.data[i + 3] = 150 * v;
+  }
+  k.putImageData(im, 0, 0); stainTex = new THREE.CanvasTexture(c);
+  for (const t of [eyeTex, smokeTex, stainTex]) t.colorSpace = THREE.SRGBColorSpace;
+}
+const GAS_VERT = `
+attribute vec4 aP; attribute vec4 aQ;   // aP: angle, how far out (0-1), height, size; aQ: phase, spin, delay, shade
+uniform float uAge, uDur, uReach, uFront, uGrow;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vShade; varying float vFade;
+void main() {
+  float born = aP.y * uReach / uFront + aQ.z, a = uAge - born;
+  float k = clamp(a / 0.45, 0.0, 1.0), pop = k <= 0.0 ? 0.0 : 1.0 + 2.2 * pow(k - 1.0, 3.0) + 1.2 * pow(k - 1.0, 2.0);   // swells past its size, then settles
+  float end = clamp((uAge - uDur + 0.35 - aQ.z) / 0.7, 0.0, 1.0);
+  float ang = aP.x + 0.05 * sin(uAge * 1.7 + aQ.x), out_ = aP.y * uReach * (1.0 - 0.28 * exp(-max(a, 0.0) * 5.0)) + 0.06 * sin(uAge * 1.3 + aQ.x * 2.0);
+  vec3 q = position;
+  float w = uAge * aQ.y;
+  float bump = 0.13 * sin(q.x * 3.4 + w * 2.0 + aQ.x) * sin(q.y * 3.1 - w * 1.6 + aQ.x * 1.7) + 0.09 * sin(q.z * 3.8 + w * 2.3 + aQ.x * 2.3);
+  float s = aP.w * pop * (1.0 + 0.07 * sin(uAge * 3.1 + aQ.x)) * (1.0 + 0.25 * end) * uGrow;
+  q *= s * (1.0 + bump);
+  q.y *= 0.86;
+  vec3 c = vec3(sin(ang) * out_, aP.z * (0.45 + 0.55 * k) + 0.05 * sin(uAge * 2.0 + aQ.x) - 0.12 * end, cos(ang) * out_);
+  vec4 mv = modelViewMatrix * vec4(c + q, 1.0);
+  vN = normalize(normalMatrix * normalize(position - 0.14 * vec3(cos(position.x * 3.4 + w * 2.0 + aQ.x), cos(position.y * 3.1 - w * 1.6 + aQ.x * 1.7), cos(position.z * 3.8 + w * 2.3 + aQ.x * 2.3))));
+  vV = normalize(-mv.xyz); vO = position * 2.3 + aQ.x; vShade = aQ.w + (c.y + q.y) * 0.55; vFade = end;
+  gl_Position = projectionMatrix * mv;
+}`;
+const GAS_FRAG = `
+uniform float uAlpha, uAge; uniform vec3 uUp, uLite, uMid, uDark;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying float vShade; varying float vFade;
+void main() {
+  float n = sin(vO.x * 3.1 + uAge) * sin(vO.y * 2.7 - uAge * 0.8) * sin(vO.z * 3.3 + uAge * 0.6);
+  if (vFade > 0.0 && 0.5 + 0.5 * n < vFade * 1.05) discard;   // breaks up into holes at the end
+  vec3 N = normalize(vN);
+  float up = dot(N, uUp) * 0.5 + 0.5, rim = pow(1.0 - clamp(dot(N, normalize(vV)), 0.0, 1.0), 2.2);
+  float l = clamp(up * 0.75 + vShade * 0.42 + n * 0.08 - 0.24, 0.0, 1.0);
+  vec3 col = mix(uDark, uMid, smoothstep(0.12, 0.55, l)); col = mix(col, uLite, smoothstep(0.55, 0.95, l));
+  col += uLite * rim * 0.28;
+  gl_FragColor = vec4(col, uAlpha * (0.86 + 0.14 * rim) * (1.0 - 0.7 * vFade));
+  #include <colorspace_fragment>
+}`;
+function gasGeometry() {
+  if (gasGeo) return gasGeo;
+  const b = new THREE.IcosahedronGeometry(1, 4), g = gasGeo = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', b.getAttribute('position')); if (b.index) g.setIndex(b.index);
+  const P = new Float32Array(GAS_N * 4), Q = new Float32Array(GAS_N * 4), half = Math.PI / 6;
+  for (let i = 0; i < GAS_N; i++) {   // evenly spread over the cone, thickest in the middle, small lumps riding on top of big ones
+    const f = (i + 0.5) / GAS_N, r = 0.08 + 0.85 * Math.sqrt(f), side = ((i * 0.61803) % 1) * 2 - 1, small = i % 4 === 3;
+    const thick = (1 - 0.45 * side * side) * (0.5 + 0.5 * Math.min(1, r * 1.8));
+    P.set([side * half * 0.86, r, (small ? 0.62 : 0.3) * thick + 0.12 + Math.random() * 0.12, (small ? 0.17 : 0.31) * (0.55 + 0.6 * r) * (0.85 + Math.random() * 0.3)], i * 4);
+    Q.set([Math.random() * 6.28, 0.7 + Math.random() * 0.7, Math.random() * 0.12, Math.random() * 0.3], i * 4);
+  }
+  g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('aQ', new THREE.InstancedBufferAttribute(Q, 4)); g.instanceCount = GAS_N;
+  return g;
+}
+function makeGas(c) {
+  envyTextures();
+  const g = new THREE.Group(), geo = gasGeometry(), C = S.ROLES.Envy.spray;
+  const uniforms = { uAge: { value: 0 }, uDur: { value: C.dur }, uReach: { value: c.reach }, uFront: { value: C.speed }, uGrow: { value: Math.pow(c.reach / 3.4, 0.6) }, uAlpha: { value: 0.74 }, uUp: { value: new THREE.Vector3() },
+    uLite: { value: new THREE.Color(0xc4ff3a) }, uMid: { value: new THREE.Color(0x2ba84a) }, uDark: { value: new THREE.Color(0x063f45) } };
+  const base = { uniforms, vertexShader: GAS_VERT, fragmentShader: GAS_FRAG, side: THREE.FrontSide };
+  const pre = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...base, transparent: true, colorWrite: false, depthWrite: true }));
+  const puff = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+  pre.frustumCulled = puff.frustumCulled = false; pre.renderOrder = 4; puff.renderOrder = 4.1;
+  const stain = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: stainTex, transparent: true, depthWrite: false, opacity: 0 }));
+  stain.geometry.translate(0, 0.5, 0); stain.rotation.x = Math.PI / 2; stain.position.y = 0.11;   // lies flat, apex at Envy, spreading along +z
+  stain.material.side = THREE.DoubleSide;
+  g.add(stain, pre, puff); g.position.set(c.x, 0, c.z); g.rotation.y = Math.atan2(c.ux, c.uz);
+  Object.assign(g.userData, { c, uniforms, pre, puff, stain, bub: 0, age: 0 });
+  board.add(g); return g;
+}
+function dropGas(o) { o.userData.pre.material.dispose(); o.userData.puff.material.dispose(); o.userData.stain.material.dispose(); o.userData.stain.geometry.dispose(); o.removeFromParent(); }
+// a poison bubble that swells on top of the cloud and pops
+function gasBubble(x, y, z, s = rr(0.04, 0.09)) {
+  if (gasBub > 50) return; gasBub++;
+  const m = sprite(bubTex, ENV.lime, 0.95, false); m.renderOrder = 5;
+  gfx(m, rr(0.45, 0.8), f => {
+    m.position.set(x, y + 0.28 * f, z); const pop = f > 0.86 ? 1 + (f - 0.86) * 6 : ease.out(f / 0.86);
+    m.scale.setScalar(s * 2 * pop); m.material.opacity = f > 0.86 ? 0.95 * (1 - f) / 0.14 : 0.95; if (f >= 1) gasBub--;
+  });
+}
+// Envy spitting: a green flash at its mouth, droplets flung out along the cone and jets of vapor racing ahead of the cloud
+function sprayFx(o) {
+  envyTextures();
+  const x = o.position.x, z = o.position.z, f = o.userData.face ?? 0, mx = x + Math.sin(f) * 0.32, mz = z + Math.cos(f) * 0.32;
+  flashLight(mx, 0.8, mz, ENV.lime, 10, 0.25);
+  const gl = sprite(softTex, ENV.lime, 0.9); gl.position.set(mx, 0.72, mz); gfx(gl, 0.28, k => { gl.scale.setScalar(0.35 + 0.9 * ease.out(k)); gl.material.opacity = 0.9 * (1 - k); });
+  for (let i = 0; i < 9; i++) {   // jets
+    const a = f + rr(-0.5, 0.5), L = rr(1.2, 2.6), m = sprite(softTex, i % 3 ? ENV.green : ENV.lime, 0.7), y1 = rr(0.25, 0.9), s = rr(0.18, 0.34);
+    gfx(m, rr(0.3, 0.5), k => { const e = ease.out(k); m.position.set(mx + Math.sin(a) * L * e, 0.72 + (y1 - 0.72) * e, mz + Math.cos(a) * L * e); m.scale.setScalar(s * (0.6 + 1.6 * e)); m.material.opacity = 0.7 * (1 - k); }, i * 0.025);
+  }
+  for (let i = 0; i < 10; i++) {   // droplets, arcing down
+    const a = f + rr(-0.55, 0.55), L = rr(0.8, 2.4), m = new THREE.Mesh(sphGeo, tintMat(i % 2 ? ENV.lime : ENV.green, 0.95)), s = rr(0.02, 0.045), h = rr(0.2, 0.55);
+    gfx(m, rr(0.35, 0.6), k => { m.position.set(mx + Math.sin(a) * L * k, 0.72 * (1 - k) + 0.05 + h * 4 * k * (1 - k), mz + Math.cos(a) * L * k); m.scale.setScalar(s * (1 - 0.4 * k)); });
+  }
+}
+// a pulse of poison: every pest in the cloud coughs out a green puff and a pop of light
+function gasHit(ev) {
+  envyTextures();
+  let n = 0;
+  for (const id of ev.ids) {
+    const o = enemyObjs.get(id); if (!o) continue; if (++n > 8) break;
+    const p = o.position, s = o.scale.x, m = sprite(softTex, ENV.lime, 0.75); m.renderOrder = 5; const y = p.y + 0.4 * s;
+    m.position.set(p.x, y, p.z); gfx(m, 0.28, f => { m.scale.setScalar((0.35 + 0.55 * ease.out(f)) * s); m.material.opacity = 0.75 * (1 - f); });
+    for (let i = 0; i < 2; i++) gasBubble(p.x + rr(-0.2, 0.2), y + rr(0, 0.3), p.z + rr(-0.2, 0.2), rr(0.03, 0.06));
+  }
+}
+function makeEnvyAura() {
+  envyTextures();
+  const g = new THREE.Group(), flat = (map, op, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: op })); m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
+  const smoke = flat(smokeTex, 0.85, 0.09), smoke2 = flat(smokeTex, 0.5, 0.096); smoke2.scale.setScalar(0.72);
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 72), glowMat(ENV.green, 0.4)); edge.material.side = THREE.DoubleSide; edge.rotation.x = -Math.PI / 2; edge.position.y = 0.1;
+  const ring = new THREE.Group(), eyes = [];
+  for (let i = 0; i < 6; i++) {   // eyes lying on the ground round the edge, all looking in at Envy
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: eyeTex, transparent: true, depthWrite: false })), h = new THREE.Group(), a = i / 6 * Math.PI * 2;
+    e.rotation.x = -Math.PI / 2; h.position.set(Math.sin(a) * 0.84, 0.105, Math.cos(a) * 0.84); h.rotation.y = a; h.add(e); ring.add(h); eyes.push({ e, h, next: rr(0.5, 4), t: 9 });
+  }
+  g.add(smoke, smoke2, edge, ring);
+  Object.assign(g.userData, { smoke, smoke2, edge, ring, eyes, wisp: 0 });
+  return g;
+}
+// the mark on a pest in the aura: a green eye over it that snaps open, stares and blinks, and a slit reticle at its feet
+function makeMark(o, e) {
+  envyTextures();
+  const g = new THREE.Group(), sz = e.type === 'boss' ? 2 : 1, eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeTex, transparent: true, depthWrite: false, depthTest: false })); eye.renderOrder = 8;
+  const foot = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 24, 1, 0, 2.2), glowMat(ENV.lime, 0.6)), foot2 = foot.clone(); foot.material.side = THREE.DoubleSide; foot2.rotation.z = Math.PI;
+  const feet = new THREE.Group(); feet.add(foot, foot2); feet.rotation.x = -Math.PI / 2; feet.position.y = 0.08; feet.scale.setScalar(sz);
+  g.add(eye, feet); o.add(g);
+  return { g, eye, feet, foot, sz, k: 0, blink: rr(1, 3) };
+}
+function syncEnvy(alpha, dt, time) {
+  const gdt = paused ? 0 : dt * speed, live = new Set(), C = S.ROLES.Envy.spray;
+  // clouds: sprayed ones follow the sim's clock; when the sim drops one, it keeps breaking up for a moment on its own
+  for (const c of G.clouds || []) {
+    live.add(c.id);
+    let o = gasObjs.get(c.id); if (!o) { o = makeGas(c); gasObjs.set(c.id, o); }
+    o.userData.age = Math.max(o.userData.age, (G.tick - c.born + alpha) / S.TPS);
+  }
+  for (const [id, o] of gasObjs) {
+    const u = o.userData, c = u.c; if (!live.has(id)) u.age += gdt;
+    if (u.age > C.dur + 0.5) { dropGas(o); gasObjs.delete(id); continue; }
+    u.uniforms.uAge.value = u.age; u.uniforms.uUp.value.set(0.25, 1, 0.15).normalize().transformDirection(camera.matrixWorldInverse);
+    const front = S.cloudFront(c, u.age), end = Math.max(0, (u.age - C.dur + 0.3) / 0.8);
+    u.stain.scale.setScalar(Math.max(0.01, front)); u.stain.material.opacity = Math.min(1, u.age * 4) * Math.max(0, 1 - end);
+    u.bub -= gdt; if (u.bub <= 0 && gdt > 0 && u.age < C.dur) { u.bub = 0.09; const a = o.rotation.y + rr(-0.42, 0.42), d = Math.sqrt(Math.random()) * front * 0.9; gasBubble(c.x + Math.sin(a) * d, rr(0.6, 0.85), c.z + Math.cos(a) * d); }
+  }
+  // auras on every Envy (sized to its reach at its level)
+  for (const o of towerObjs.values()) {
+    const t = o.userData.t; if (t?.spec.role !== 'Envy') continue;
+    let a = o.userData.envyAura; if (!a) { a = o.userData.envyAura = makeEnvyAura(); o.add(a); }
+    const r = S.towerStats(t.spec, t.level).envy.r, v = a.userData; a.scale.set(r, 1, r); a.rotation.y = -o.rotation.y;
+    v.smoke.rotation.z -= gdt * 0.35; v.smoke2.rotation.z -= gdt * 0.7; v.smoke2.scale.setScalar(0.72 + 0.05 * Math.sin(time * 1.3 + t.id));
+    v.edge.material.opacity = 0.3 + 0.18 * Math.sin(time * 2.1 + t.id);
+    v.ring.rotation.y += gdt * 0.18;
+    for (const q of v.eyes) {
+      q.next -= gdt; if (q.next <= 0) { q.next = rr(1.5, 5); q.t = 0; } q.t += gdt;
+      q.e.scale.set(1 / r * 1.5, Math.max(0.06, q.t < 0.24 ? Math.abs(1 - q.t / 0.12) : 1) * 1.5, 1); q.e.scale.y /= r;   // even eyes at any aura size
+    }
+    v.wisp -= gdt; if (v.wisp <= 0 && gdt > 0) {   // a wisp curling up out of the smoke, spiralling in
+      v.wisp = 0.16; const a0 = rr(0, 6.28), d = Math.sqrt(Math.random()) * r * 0.95, m = sprite(softTex, Math.random() < 0.3 ? ENV.lime : ENV.green, 0.4), s = rr(0.12, 0.26), h = rr(0.4, 0.9), X = o.position.x, Z = o.position.z;
+      gfx(m, rr(1.1, 1.8), f => { const q = a0 + f * 0.9, w = d * (1 - 0.25 * f); m.position.set(X + Math.cos(q) * w, 0.1 + h * f, Z + Math.sin(q) * w); m.scale.set(s * (1 - 0.4 * f), s * (1 + 1.2 * f), 1); m.material.opacity = 0.4 * Math.sin(f * Math.PI); });
+    }
+  }
+  // marks on the pests inside an aura
+  for (const e of G.enemies) {
+    const o = enemyObjs.get(e.id); if (!o) continue;
+    const u = o.userData, on = e.envy > 0 && !e.hole && e.hp > 0; let m = u.mark;
+    if (!m) { if (!on) continue; m = u.mark = makeMark(o, e); }
+    if (on && m.k <= 0) sfx('envyMark', o.position.x / G.w * 2 - 1);
+    m.k = Math.max(0, Math.min(1, m.k + (on ? 1 : -1) * gdt * 4)); m.g.visible = m.k > 0; if (!m.g.visible) continue;
+    m.blink -= gdt; if (m.blink < 0) m.blink = rr(1.5, 3.5);
+    const lid = (m.blink < 0.2 ? Math.abs(m.blink / 0.1 - 1) : 1) * ease.out(m.k), w = 0.3 * m.sz * (1 + 0.5 * Math.sin(m.k * Math.PI));
+    m.eye.position.y = u.hb.position.y + 0.2 * m.sz + (e.poisonT > 0 ? 0.24 * m.sz : 0) + Math.sin(time * 3 + u.phase) * 0.02; m.eye.scale.set(w, Math.max(0.03, w * lid), 1);
+    m.feet.rotation.z = time * 1.8; m.foot.material.opacity = (0.45 + 0.2 * Math.sin(time * 6 + u.phase)) * m.k;
+  }
+}
+
 // ---------- Space Titans ----------
 // The cosmic ball: a swirling nebula sphere with a white-hot heart, two tilted rings and little moons circling it, a soft
 // violet halo and a trail of star dust. The pest that swallows it glows violet inside, ringed and shedding stars, while it's

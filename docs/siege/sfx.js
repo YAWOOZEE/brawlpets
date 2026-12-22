@@ -308,6 +308,27 @@ const SOUNDS = {
     tone(o, { f0: 900 * p, f1: 1800 * p, a: 0.002, d: 0.05, v: 0.1 });
     noise(o, { kind: 'highpass', ff0: 4000, ff1: 6000, a: 0.001, d: 0.1, v: 0.05 });
   } },
+  // Envy spitting its cloud: a snake's hiss swelling into a long aerosol spray, a rattling tail and a low, gassy whoomph
+  spray: { gap: 130, len: 1.5, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 5200, ff1: 3600, a: 0.05, d: 0.35, v: 0.13 });
+    noise(o, { kind: 'bandpass', ff0: 3400 * p, ff1: 900, q: 0.8, t: 0.06, a: 0.08, d: 1.0, v: 0.17 });
+    noise(o, { ff0: 900, ff1: 180, t: 0.05, a: 0.06, d: 0.7, v: 0.2 });
+    tone(o, { f0: 130 * p, f1: 62, t: 0.04, a: 0.03, d: 0.5, v: 0.16 });
+    for (let i = 0; i < 7; i++) noise(o, { kind: 'bandpass', ff0: 6500 * p, q: 5, t: i * 0.032, a: 0.002, d: 0.018, v: 0.12 * (1 - i * 0.1) });
+    tone(o, { type: 'sawtooth', f0: 330 * p, f1: 208 * p, t: 0.05, a: 0.08, d: 0.45, v: 0.022, lp: 900, vib: [23, 30] });
+  } },
+  // each pulse of the cloud: poison sizzling on the pests, with a few thick bubbles popping
+  gas: { gap: 170, len: 0.45, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 4200 * p, ff1: 2200, q: 1.4, a: 0.01, d: 0.24, v: 0.07 });
+    for (let i = 0; i < 3; i++) { const f = R(240, 520); tone(o, { f0: f, f1: f * 2.1, t: i * 0.07 + R(0, 0.03), a: 0.004, d: 0.06, v: 0.09 }); }
+    tone(o, { type: 'triangle', f0: 185 * p, f1: 130 * p, a: 0.01, d: 0.2, v: 0.05 });
+  } },
+  // a pest walking into the envious aura: a sly glassy glint sliding down a sour little interval, and a whispered hiss
+  envyMark: { gap: 650, len: 0.8, fn: (o, p) => {
+    tone(o, { f0: 1480 * p, f1: 1397 * p, a: 0.004, d: 0.5, v: 0.035, vib: [6, 14] });
+    tone(o, { f0: 1047 * p, f1: 988 * p, t: 0.09, a: 0.004, d: 0.55, v: 0.035, vib: [5, 10] });
+    noise(o, { kind: 'highpass', ff0: 4500, ff1: 6500, t: 0.04, a: 0.1, d: 0.25, v: 0.035 });
+  } },
   orbFizz: { gap: 150, len: 0.6, fn: (o, p) => {
     noise(o, { kind: 'highpass', ff0: 5000, ff1: 2500, a: 0.02, d: 0.4, v: 0.08 });
     tone(o, { f0: 900 * p, f1: 300 * p, a: 0.01, d: 0.4, v: 0.05, vib: [14, 30] });

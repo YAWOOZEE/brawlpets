@@ -183,6 +183,11 @@ export const ROLES = {
   // tiles for `bubble.popK` of the hit and makes them drowsy (slowed `bubble.drowsy`). Passive: a sleepy aura slows every pest
   // within `aura.r` tiles by `aura.slow` (+`aura.up` per level; bosses half as much). Stacks with other slows.
   Sloth:           { cost: 800, range: 3.6, dmg: 18, rate: 0.5, kind: 'bubble', bubble: { speed: 2.2, pop: 0.8, popK: 0.4, drowsy: [0.35, 1.2] }, sleep: { dur: 2, boss: [0.15, 1.2], dream: 48, pulses: 4 }, drowse: { r: 2.2, slow: 0.25, up: 0.04, boss: 0.5 }, icon: '🦥' },
+  // Envy (Deadly Sin) spits a thick poison cloud (like Emz's spray): a cone toward its target that rolls out at `spray.speed`
+  // tiles/s to `spray.over` tiles past its range and hangs there for `spray.dur` s. Every pest inside takes `dmg` / `spray.pulses`
+  // per pulse, ignoring armor. `cos` = cosine of half the cone's angle. Passive: an envious aura makes every pest within `envy.r`
+  // tiles take `envy.k` more damage from everything (+`envy.up` per level). Auras don't stack: the strongest one counts.
+  Envy:            { cost: 800, range: 3, dmg: 34, rate: 0.45, kind: 'spray', pierce: true, spray: { speed: 5, over: 0.4, dur: 2, pulses: 5, cone: 60, cos: 0.866 }, envy: { r: 2.3, k: 0.25, up: 0.04 }, icon: '🐍' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -244,6 +249,9 @@ export function towerStats(spec, level = 0) {
     sleep: r.sleep ? { ...r.sleep, dream: r.sleep.dream * (sz.dmg || 1) * up } : null,
     // the sleepy aura: stronger and a little wider each level
     drowse: r.drowse ? { ...r.drowse, slow: r.drowse.slow + r.drowse.up * level, r: r.drowse.r * (1 + 0.06 * level) } : null,
+    spray: r.spray || null,
+    // the envious aura: stronger and a little wider each level
+    envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -410,7 +418,7 @@ function auraFor(g, t) {
 
 function hurt(g, t, e, dmg, pierce) {
   if (e.hp <= 0) return;
-  const d = (pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor)) * (e.vulnT > 0 ? 1.5 : 1);
+  const d = (pierce ? dmg : Math.max(dmg * 0.25, dmg - e.armor)) * (e.vulnT > 0 ? 1.5 : 1) * (1 + (e.envy || 0));
   const real = Math.min(d, e.hp);   // damage that actually landed (no overkill), for the stats
   e.hp -= d;
   t.dmg = (t.dmg || 0) + real;
@@ -757,6 +765,26 @@ function dreamTick(g) {
   g.dreams = g.dreams.filter(d => d.n > 0);
 }
 
+// ---------- Envy ----------
+// A cloud rolls out from where it was sprayed and then hangs still. Each pulse hurts every pest the cloud has reached.
+export const cloudFront = (c, age) => Math.min(c.reach, ROLES.Envy.spray.speed * age);   // how far out it is, `age` s after the spray
+function cloudTick(g) {
+  const C = ROLES.Envy.spray;
+  for (const c of g.clouds) {
+    if (g.tick < c.next) continue;
+    const t = towerOr(g, c.t, c.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, front = cloudFront(c, (g.tick - c.born) * DT), ids = [];
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || (e.hidden && !c.det)) continue;
+      const [ex, ez] = epos(g, e), dx = ex - c.x, dz = ez - c.z, d = hyp(dx, dz);
+      if (d > front || (d > 0.45 && dx * c.ux + dz * c.uz < d * C.cos)) continue;
+      ids.push(e.id); e.gasT = 0.5; onHit(g, t, st, e, c.dmg);
+    }
+    c.n--; c.next += c.every;
+    if (ids.length) g.events.push({ e: 'gas', id: c.t, ids });
+  }
+  g.clouds = g.clouds.filter(c => c.n > 0);
+}
+
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; t.pings = 0; t.pcd = 0; }
@@ -804,12 +832,18 @@ export function step(g) {
   // Sloth auras: every pest inside one is drowsy (slowed; the strongest aura counts, bosses half).
   const sleepy = [];
   for (const t of g.towers) if (t.spec.role === 'Sloth') { const D = towerStats(t.spec, t.level).drowse; sleepy.push([t.x, t.z, D.r, D.slow, D.boss]); }
+  // Envy auras: every pest inside one takes more damage from everything (the strongest aura counts).
+  const jealous = [];
+  for (const t of g.towers) if (t.spec.role === 'Envy') { const E = towerStats(t.spec, t.level).envy; jealous.push([t.x, t.z, E.r, E.k]); }
   // Pests move, heal and take poison.
   for (const e of g.enemies) {
     e.pd = e.d;
     if (e.hp <= 0) continue;
     e.drowsy = 0;
     if (sleepy.length) { const [ex, ez] = epos(g, e); for (const [x, z, r, f, bk] of sleepy) if (hyp(ex - x, ez - z) <= r) e.drowsy = Math.max(e.drowsy, isBoss(e) ? f * bk : f); }
+    e.envy = 0;
+    if (jealous.length) { const [ex, ez] = epos(g, e); for (const [x, z, r, k] of jealous) if (hyp(ex - x, ez - z) <= r) e.envy = Math.max(e.envy, k); }
+    if (e.gasT > 0) e.gasT -= DT;   // choking in an Envy cloud (looks only)
     if (e.sleepT > 0) e.sleepT -= DT;   // asleep from a Sloth bubble (looks only; the hold itself is frozeT)
     if (e.cosT > 0) e.cosT -= DT;   // absorbing a Titan's cosmic ball (looks only; the hold itself is frozeT)
     if (e.hole) { /* caught in a black hole: goes nowhere until it bursts */ }
@@ -915,6 +949,15 @@ export function step(g) {
       g.events.push({ e: 'blow', id: t.id, b: id, to: tg.id });
       continue;
     }
+    if (st.kind === 'spray') {   // Envy: a cone of poison cloud, aimed a little ahead of the pest
+      const S = st.spray, sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1), pa = g.paths[e.lane || 0];
+      const [ax, az] = posAt(pa, Math.min(pa.total, e.d + sp * 0.6)), L = Math.max(0.01, hyp(ax - t.x, az - t.z)), every = Math.round(S.dur * TPS / S.pulses);
+      t.face = Math.atan2(ax - t.x, az - t.z);
+      const id = g.nextId++;
+      (g.clouds ||= []).push({ id, t: t.id, p: t.p, x: t.x, z: t.z, ux: (ax - t.x) / L, uz: (az - t.z) / L, reach: range + S.over, born: g.tick, n: S.pulses, every, next: g.tick + every, dmg: dmg / S.pulses, det: !!(st.detect || a.detect) });
+      g.events.push({ e: 'spray', id: t.id, c: id });
+      continue;
+    }
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
@@ -942,6 +985,7 @@ export function step(g) {
   if (g.holes?.length) holeStep(g);      // ...and their black holes
   if (g.bubbles?.length) moveBubbles(g); // Sloth bubbles in flight
   if (g.dreams?.length) dreamTick(g);    // ...and the pests dreaming
+  if (g.clouds?.length) cloudTick(g);    // Envy's poison clouds
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
@@ -979,6 +1023,7 @@ export function stateHash(g) {
   for (const o of g.orbs || []) { mix(o.id); mix(Math.round(o.x * 10000)); mix(Math.round(o.z * 10000)); }
   for (const h of g.holes || []) { mix(h.id); mix(h.n); }
   for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
+  for (const c of g.clouds || []) { mix(c.id); mix(c.n); mix(Math.round(c.ux * 10000)); mix(Math.round(c.uz * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }
