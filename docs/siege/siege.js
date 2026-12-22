@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=103';
+import * as S from './sim.js?v=104';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=7';
@@ -81,7 +81,7 @@ const ROLE_DESC = {
   Olympian: 'Shoots big peas that hit one pest hard. Every few seconds it calls a bolt of lightning down from the sky onto the biggest crowd in its long reach, hitting every pest under it, flyers too.',
   Fossil: 'Rakes everything in a cone in front of it with fast claw swipes. Every so often a huge crystal of its gem bursts out of the ground under a pest, knocking pests back. The crystal stays on the path, blocking pests like a walker that never moves, and when it breaks it shatters into shards that hit every pest around.',
   Titan: 'Hurls a huge, slow cosmic ball that homes in on one pest. The pest swallows it and is eaten from the inside for big damage over a few seconds, frozen in place (bosses keep walking). Every so often it opens a black hole over its target that sucks in up to 10 pests, then bursts, hurting them all and dropping them back down the path behind where they were.',
-  Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses only nod off for a moment), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
+  Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses stay awake and only slow down a little), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -127,7 +127,7 @@ function howItWorks(spec, st, mx) {
   } else {
     const how = {
       orb: `Throws a cosmic ball every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that flies ${st.orb?.speed} tiles/s and homes in on one pest (if it dies first, the ball turns to the nearest other pest). The pest absorbs it: ${hit(d0, d1)} over ${st.orb?.hold}s in ${st.orb?.pulses} pulses (finishes apply to each), and it can't move meanwhile (bosses can). It aims for pests no other ball is already after`,
-      bubble: !st.sleep ? '' : `Blows a dream bubble every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that drifts ${st.bubble?.speed} tiles/s after one pest (if it dies first, the bubble turns to the nearest other pest). It pops on it for ${hit(d0, d1)}, and the pest falls asleep for ${st.sleep?.dur}s (bosses only ${st.sleep?.boss}s) and takes ${hit(st.sleep?.dream, mx.sleep?.dream)} more in its dreams over ${st.sleep?.dur}s in ${st.sleep?.pulses} pulses, ignoring armor. The pop also hits pests within ${st.bubble?.pop} tiles for ${Math.round(st.bubble?.popK * 100)}% and makes them drowsy (${Math.round(st.bubble?.drowsy[0] * 100)}% slower for ${st.bubble?.drowsy[1]}s). It aims for pests that aren't asleep yet`,
+      bubble: !st.sleep ? '' : `Blows a dream bubble every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that drifts ${st.bubble?.speed} tiles/s after one pest (if it dies first, the bubble turns to the nearest other pest). It pops on it for ${hit(d0, d1)}, and the pest falls asleep for ${st.sleep?.dur}s (bosses stay awake: only ${Math.round(st.sleep?.boss[0] * 100)}% slower for ${st.sleep?.boss[1]}s, no stacking) and takes ${hit(st.sleep?.dream, mx.sleep?.dream)} more in its dreams over ${st.sleep?.dur}s in ${st.sleep?.pulses} pulses, ignoring armor. The pop also hits pests within ${st.bubble?.pop} tiles for ${Math.round(st.bubble?.popK * 100)}% and makes them drowsy (${Math.round(st.bubble?.drowsy[0] * 100)}% slower for ${st.bubble?.drowsy[1]}s). It aims for pests that aren't asleep yet`,
       claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,

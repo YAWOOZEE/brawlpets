@@ -178,11 +178,11 @@ export const ROLES = {
   // bursts: `hole.boom` to every pest inside and within `hole.r`, and the ones it held drop back onto the path a little behind.
   Titan:           { cost: 1800, range: 4.4, dmg: 170, rate: 0.3, kind: 'orb', pierce: true, orb: { speed: 2.6, hold: 2.5, pulses: 5 }, hole: { cd: 14, dur: 4, r: 1.3, cap: 10, boom: 72, drop: [0.4, 1.3], daze: 0.6 }, icon: '🪐' },
   // Sloth (Deadly Sin) blows a big, slow soap bubble (`bubble.speed` tiles/s) that drifts after one pest and pops on it:
-  // `dmg` to it, and it falls asleep for `sleep.dur` s (bosses only nod off for `sleep.boss` s). While it sleeps it takes
+  // `dmg` to it, and it falls asleep for `sleep.dur` s (bosses never fall asleep or stop: they're only slowed `sleep.boss`, which doesn't stack). Meanwhile it takes
   // `sleep.dream` damage in its dreams, in `sleep.pulses` pulses, ignoring armor. The pop splashes pests within `bubble.pop`
   // tiles for `bubble.popK` of the hit and makes them drowsy (slowed `bubble.drowsy`). Passive: a sleepy aura slows every pest
   // within `aura.r` tiles by `aura.slow` (+`aura.up` per level; bosses half as much). Stacks with other slows.
-  Sloth:           { cost: 800, range: 3.6, dmg: 18, rate: 0.5, kind: 'bubble', bubble: { speed: 2.2, pop: 0.8, popK: 0.4, drowsy: [0.35, 1.2] }, sleep: { dur: 2, boss: 0.4, dream: 48, pulses: 4 }, drowse: { r: 2.2, slow: 0.25, up: 0.04, boss: 0.5 }, icon: '🦥' },
+  Sloth:           { cost: 800, range: 3.6, dmg: 18, rate: 0.5, kind: 'bubble', bubble: { speed: 2.2, pop: 0.8, popK: 0.4, drowsy: [0.35, 1.2] }, sleep: { dur: 2, boss: [0.15, 1.2], dream: 48, pulses: 4 }, drowse: { r: 2.2, slow: 0.25, up: 0.04, boss: 0.5 }, icon: '🦥' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -729,9 +729,10 @@ function moveBubbles(g) {
     b.gone = 1;
     const t = towerOr(g, b.t, b.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
     onHit(g, t, st, e, b.dmg);
-    const boss = isBoss(e), sl = boss ? R.sleep.boss : R.sleep.dur;
+    const boss = isBoss(e);
     if (e.hp > 0) {
-      e.frozeT = Math.max(e.frozeT, sl); e.sleepT = Math.max(e.sleepT || 0, R.sleep.dur);
+      if (boss) slowE(e, R.sleep.boss[0], R.sleep.boss[1]);
+      else { e.frozeT = Math.max(e.frozeT, R.sleep.dur); e.sleepT = Math.max(e.sleepT || 0, R.sleep.dur); }
       const every = Math.round(R.sleep.dur * TPS / R.sleep.pulses);
       (g.dreams ||= []).push({ t: b.t, p: b.p, e: e.id, n: R.sleep.pulses, next: g.tick + every, every, dmg: b.dream / R.sleep.pulses });
     }
@@ -739,7 +740,7 @@ function moveBubbles(g) {
     for (const o of g.enemies) {
       if (o === e || o.hp <= 0 || (o.hidden && !b.det)) continue;
       const [ox, oz] = epos(g, o); if (hyp(ox - ex, oz - ez) > R.bubble.pop) continue;
-      onHit(g, t, st, o, b.dmg * R.bubble.popK); slowE(o, R.bubble.drowsy[0], R.bubble.drowsy[1]); ids.push(o.id);
+      onHit(g, t, st, o, b.dmg * R.bubble.popK); slowE(o, ...(isBoss(o) ? R.sleep.boss : R.bubble.drowsy)); ids.push(o.id);
     }
     g.events.push({ e: 'bubPop', id: b.t, b: b.id, to: e.id, x: ex, z: ez, r: R.bubble.pop, dur: R.sleep.dur, boss, ids });
   }
@@ -905,8 +906,8 @@ export function step(g) {
       g.events.push({ e: 'orb', id: t.id, orb: id, to: tg.id });
       continue;
     }
-    if (st.kind === 'bubble') {   // Sloth: a slow drifting bubble. Prefer a pest that isn't asleep or already being chased by one.
-      const busy = new Set([...(g.bubbles || []).map(o => o.to), ...g.enemies.filter(o => o.sleepT > 0).map(o => o.id)]);
+    if (st.kind === 'bubble') {   // Sloth: a slow drifting bubble. Prefer a pest that isn't dreaming or already being chased by one.
+      const busy = new Set([...(g.bubbles || []).map(o => o.to), ...g.enemies.filter(o => o.sleepT > 0).map(o => o.id), ...(g.dreams || []).map(o => o.e)]);
       const tg = inRange.find(o => !busy.has(o.id)) || e, [tx, tz] = epos(g, tg);
       t.face = Math.atan2(tx - t.x, tz - t.z);
       const id = g.nextId++, sx = t.x + Math.sin(t.face) * 0.3, sz2 = t.z + Math.cos(t.face) * 0.3;
