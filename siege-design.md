@@ -251,3 +251,4 @@ Balance check (bot runs, Nightmare waves 25–45, 3 maps, lives lost, lower is b
 - 2026-12-20: Summoner walker health/damage x1.2 (72 -> 86.4). Walkers in one group now spawn WALKER_GAP 0.6 x their drawn size apart (0.6-1.2 tiles, was 0.45) so the big ones don't walk inside each other.
 - 2026-12-21: Sloth nerf against bosses: its bubble no longer stops them (was a 0.4s hold per bubble with no limit, so several Sloths nearly locked a boss in place). Bosses are now only slowed 15% for 1.2s, which doesn't stack, also when caught in a pop's splash (was 35%). Bubble and dream damage, the aura and everything against normal pests are unchanged.
 - 2026-12-21: Space Titan black hole rate x0.75 (every 14s -> 18.7s) and Olympian lightning rate x0.8 (every 8s -> 10s), before levels and size. Damage and main attacks unchanged.
+- 2026-12-21: Summoner walker health/damage 86.4 -> 100.8 (x1.4 of the original 72, was x1.2).
