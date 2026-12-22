@@ -161,7 +161,7 @@ export const ROLES = {
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
-  Summoner:        { cost: 600, range: 1.2, dmg: 108, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
+  Summoner:        { cost: 900, range: 1.2, dmg: 160, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
@@ -215,6 +215,8 @@ export const SIZES = {
 export const MAX_LEVEL = 4;
 export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
 export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
+export let SUMMON_UP = 1.65;   // walker health per upgrade level (other pets' damage: 1.45)
+export const setSummonUp = v => { SUMMON_UP = v; };   // for balance testing
 export const SLOT_LIMIT = 3;
 // Cash: pests pay 90% of their listed cash, and clearing wave w pays 75 + 12w (was 100% and 90 + 15w: too much money).
 export const TUNE = { kill: 0.9, bonus0: 75, bonusW: 12, lateFrom: 15, lateK: 0.01, lateMin: 0.75 };
@@ -226,7 +228,7 @@ export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
 export function towerStats(spec, level = 0) {
   const r = ROLES[spec.role], sz = SIZES[spec.size] || {};
-  const up = r.kind === 'farm' ? 1 + FARM_UP * level : powi(1.45, level);   // farms grow +25% cash per level (x1.45 each snowballed)
+  const up = r.kind === 'farm' ? 1 + FARM_UP * level : powi(r.kind === 'summon' ? SUMMON_UP : 1.45, level);   // walkers toughen faster, to keep up with late pests; farms grow +25% cash per level (x1.45 each snowballed)
   return {
     role: spec.role, kind: r.kind, ground: !!r.ground, pierce: !!r.pierce,
     cost: Math.round(r.cost * (sz.cost || 1) / 5) * 5,

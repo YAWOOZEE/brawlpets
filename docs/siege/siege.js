@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=108';
+import * as S from './sim.js?v=109';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=8';
@@ -171,7 +171,7 @@ function howItWorks(spec, st, mx) {
     if (F) L.push(F);
   }
   if (spec.size && S.SIZES[spec.size] && k !== 'farm' && k !== 'summon') L.push(`${spec.size}: ${S.SIZES[spec.size].note}`);
-  if (k !== 'farm') L.push(`Each upgrade: damage ×1.45, range +6%, speed ×1.1${R.detect || f === 'Shadow' || f === 'Cosmic' ? '' : '; level 2 and up sees hidden pests'}`);
+  if (k !== 'farm') L.push(`Each upgrade: ${k === 'summon' ? `walker health ×${S.SUMMON_UP}` : 'damage ×1.45, range +6%'}, speed ×1.1${k === 'summon' || R.detect || f === 'Shadow' || f === 'Cosmic' ? '' : '; level 2 and up sees hidden pests'}`);
   return L;
 }
 // Kaiju ability numbers: D is half the Kaiju's hit (see castAbility in sim.js)
