@@ -205,7 +205,7 @@ export const ROLES = {
   // left (+`gild.up` per level), ignoring armor; a boss loses only `gild.boss` of that share. Mutagen: every `mut.cd` s it
   // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
   // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
-  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 6, n: 4, k: 0.5, up: 0.03, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
+  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 6, n: 4, k: 0.3, up: 0.02, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
   // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
   // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
   // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
