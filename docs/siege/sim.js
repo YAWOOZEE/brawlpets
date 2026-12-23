@@ -206,6 +206,11 @@ export const ROLES = {
   // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
   // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
   Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 6, n: 4, k: 0.3, up: 0.02, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
+  // Patients turn into another tower on the map every `turn.every` s, picked completely at random from everyone's towers that
+  // aren't Patients (the same one twice is fine), at their own level, finish and size. Their spec keeps `home: 'Patient'` while
+  // `role` is what they are right now. They copy attacks and auras, never a Kaiju's or Jaeger's ability button. They pay Patient prices, so towers that
+  // cost more than `turn.full` come out weaker: see copyPower. With no other tower around they fight with this little attack.
+  Patient:         { cost: 450, range: 3, dmg: 9, rate: 1, kind: 'single', turn: { every: 20, first: 2, full: 500 }, icon: '🧪' },
   // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
   // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
   // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
@@ -237,7 +242,7 @@ export const SIZES = {
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;
-export const maxLevel = spec => ROLES[spec.role].max || MAX_LEVEL;   // Summoners get a 5th upgrade, for late game
+export const maxLevel = spec => ROLES[spec.home || spec.role].max || MAX_LEVEL;   // Summoners get a 5th upgrade, for late game
 export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
 export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
 export let SUMMON_UP = 1.65;   // walker health per upgrade level (other pets' damage: 1.45)
@@ -251,12 +256,15 @@ export const cashMul = w => Math.max(TUNE.lateMin, 1 - TUNE.lateK * Math.max(0, 
 export function upgradeCost(base, level) { return Math.round(base * (0.55 + 0.35 * level) / 5) * 5; }
 
 // spec = { pet, role, finish, size } — the loadout entry; level from the placed tower.
+// How strong a Patient's copy of a tower is: full strength for towers up to `turn.full`, then less the more the tower costs.
+export const copyPower = role => { const x = ROLES.Patient.turn.full / ROLES[role].cost; return x >= 1 ? 1 : Math.sqrt(x) * Math.sqrt(Math.sqrt(x)); };
 export function towerStats(spec, level = 0) {
-  const r = ROLES[spec.role], sz = SIZES[spec.size] || {};
+  const r = ROLES[spec.role]; let sz = SIZES[spec.size] || {};
+  if (spec.home && spec.role !== spec.home) sz = { ...sz, dmg: (sz.dmg || 1) * copyPower(spec.role) };
   const up = r.kind === 'farm' ? 1 + FARM_UP * level : powi(r.kind === 'summon' ? SUMMON_UP : 1.45, level);   // walkers toughen faster, to keep up with late pests; farms grow +25% cash per level (x1.45 each snowballed)
   return {
     role: spec.role, kind: r.kind, ground: !!r.ground, pierce: !!r.pierce,
-    cost: Math.round(r.cost * (sz.cost || 1) / 5) * 5,
+    cost: Math.round(ROLES[spec.home || spec.role].cost * (sz.cost || 1) / 5) * 5, turn: ROLES[spec.home || spec.role].turn || null,
     range: (r.range + (sz.range || 0) + (spec.finish === 'Cosmic' ? 0.5 : 0)) * (1 + 0.06 * level),
     dmg: r.dmg * (sz.dmg || 1) * up,
     rate: r.rate * (sz.rate || 1) * powi(1.1, level),
@@ -381,7 +389,8 @@ export function apply(g, c) {
   if (c.t === 'auto') { g.autoSkip = !!c.on; return true; }
   if (!p) return false;
   if (c.t === 'place') {
-    const spec = p.loadout[c.slot]; if (!spec) return false;
+    let spec = p.loadout[c.slot]; if (!spec) return false;
+    if (spec.role === 'Patient') spec = { ...spec, home: 'Patient' };
     const st = towerStats(spec, 0);
     if (p.cash < st.cost || !cellFree(g, c.cx, c.cz, spec)) return false;
     // Kaiju: only 1 of each Kaiju pet per player (several different Kaiju are fine)
@@ -648,7 +657,7 @@ function moveMinions(g) {
       const x = Math.min(m.hp / c, e.hp), [ex, ez] = epos(g, e);
       if (t) {
         if (c < 1 && f === 'Glitch') g.events.push({ e: 'crit', id: e.id });
-        onHit(g, t, towerStats(t.spec, t.level), e, x, true);
+        onHit(g, t, asRole(t, m.gem ? 'Fossil' : 'Summoner'), e, x, true);
         if (f === 'Frost' && e.hp > 0 && !PESTS[e.type].boss) e.frozeT = Math.max(e.frozeT, W_FIN.frost[0]);
       } else hurt(g, { p: m.p, spec: {} }, e, x, true);
       m.hp -= x * c;
@@ -688,6 +697,8 @@ function shatter(g, m) {
 }
 
 // ---------- Space Titans ----------
+// Stats for something a tower sent out as `role`: a Patient may have turned into something else since.
+const asRole = (t, role) => towerStats(role && t.spec.role !== role ? { ...t.spec, role } : t.spec, t.level);
 const towerOr = (g, id, p) => g.towers.find(o => o.id === id) || { p, spec: {} };
 // The ball creeps toward its pest's current spot. If the pest is gone (or swallowed by a black hole) it turns to the pest
 // nearest it within 3 tiles; with none it fizzles out. On contact the pest absorbs it (see drainTick).
@@ -722,7 +733,7 @@ function drainTick(g) {
   for (const d of g.drains) {
     if (g.tick < d.next) continue;
     const e = g.enemies.find(x => x.id === d.e && x.hp > 0); if (!e) { d.n = 0; continue; }
-    const t = towerOr(g, d.t, d.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true };
+    const t = towerOr(g, d.t, d.p), st = t.id ? asRole(t, 'Titan') : { pierce: true };
     onHit(g, t, st, e, d.dmg); d.n--; d.next += d.every;
     g.events.push({ e: 'drain', to: e.id, last: d.n === 0 });
   }
@@ -758,7 +769,7 @@ function holeStep(g) {
     }
     if (g.tick < h.until) continue;
     h.gone = 1;
-    const t = towerOr(g, h.t, h.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, ids = [];
+    const t = towerOr(g, h.t, h.p), st = t.id ? asRole(t, 'Titan') : { pierce: true }, ids = [];
     for (const e of g.enemies) {
       if (e.hp <= 0) continue;
       const held = e.hole === h.id;
@@ -796,7 +807,7 @@ function moveBubbles(g) {
     const [ex, ez] = epos(g, e), dx = ex - b.x, dz = ez - b.z, d = hyp(dx, dz), step = R.bubble.speed * DT;
     if (d > step + BUB_HIT) { b.x += dx / d * step; b.z += dz / d * step; continue; }
     b.gone = 1;
-    const t = towerOr(g, b.t, b.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+    const t = towerOr(g, b.t, b.p), st = t.id ? asRole(t, 'Sloth') : { pierce: false };
     onHit(g, t, st, e, b.dmg);
     const boss = isBoss(e);
     if (e.hp > 0) {
@@ -819,7 +830,7 @@ function dreamTick(g) {
   for (const d of g.dreams) {
     if (g.tick < d.next) continue;
     const e = g.enemies.find(x => x.id === d.e && x.hp > 0); if (!e) { d.n = 0; continue; }
-    const t = towerOr(g, d.t, d.p), st = t.id ? towerStats(t.spec, t.level) : {};
+    const t = towerOr(g, d.t, d.p), st = t.id ? asRole(t, 'Sloth') : {};
     onHit(g, t, { ...st, pierce: true }, e, d.dmg); d.n--; d.next += d.every;   // dreams ignore armor
     g.events.push({ e: 'dream', to: e.id, last: d.n === 0 });
   }
@@ -833,7 +844,7 @@ function cloudTick(g) {
   const C = ROLES.Envy.spray;
   for (const c of g.clouds) {
     if (g.tick < c.next) continue;
-    const t = towerOr(g, c.t, c.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, front = cloudFront(c, (g.tick - c.born) * DT), ids = [];
+    const t = towerOr(g, c.t, c.p), st = t.id ? asRole(t, 'Envy') : { pierce: true }, front = cloudFront(c, (g.tick - c.born) * DT), ids = [];
     for (const e of g.enemies) {
       if (e.hp <= 0 || (e.hidden && !c.det)) continue;
       const [ex, ez] = epos(g, e), dx = ex - c.x, dz = ez - c.z, d = hyp(dx, dz);
@@ -877,7 +888,7 @@ function moveCoins(g) {
     }
     if (hit) {
       c.gone = 1;
-      const t = towerOr(g, c.t, c.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+      const t = towerOr(g, c.t, c.p), st = t.id ? asRole(t, 'Greed') : { pierce: false };
       g.events.push({ e: 'coinHit', id: c.t, to: hit[0].id, x: c.x, z: c.z, ux: c.ux, uz: c.uz });
       onHit(g, t, st, hit[0], c.dmg);
     } else if (c.left <= 0) { c.gone = 1; g.events.push({ e: 'coinDrop', id: c.t, x: c.x, z: c.z, ux: c.ux, uz: c.uz }); }
@@ -989,6 +1000,7 @@ export function step(g) {
       for (const e of pestsNear(g, p.x, p.z, p.r, false)) if (e.hp > 0) { slowE(e, p.f, 0.2); hurt(g, t, e, p.dps * DT, true); }
     }
   }
+  for (const t of g.towers) if (t.spec.home) patientTick(g, t);
   // Towers attack.
   for (const t of g.towers) {
     const st = towerStats(t.spec, t.level), a = auraFor(g, t);
@@ -1106,7 +1118,7 @@ export function step(g) {
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
-      g.pending.push({ at: g.tick + Math.round(lob * TPS), t: t.id, p: t.p, x: lx, z: lz, r: st.splash, dmg, shell: true });
+      g.pending.push({ at: g.tick + Math.round(lob * TPS), t: t.id, p: t.p, x: lx, z: lz, r: st.splash, dmg, shell: true, role: t.spec.role });
       g.events.push({ e: 'shot', id: t.id, to: e.id, x: lx, z: lz, lob, splash: st.splash });
       continue;
     }
@@ -1170,7 +1182,7 @@ export function stateHash(g) {
   mix(g.tick); mix(g.lives); mix(g.wave); mix(g.nextId); mix(g.enemies.length); mix(g.towers.length);
   for (const p of g.players) { mix(Math.round(p.cash * 100)); mix(p.kills); }
   for (const e of g.enemies) { mix(e.id); mix(Math.round(e.hp * 1000)); mix(Math.round(e.d * 10000)); }
-  for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); mix(Math.round((t.bcd || 0) * 10000)); }
+  for (const t of g.towers) { mix(t.id); mix(t.level); mix(Math.round(t.cd * 10000)); mix(Math.round((t.bcd || 0) * 10000)); if (t.spec.home) { mix(t.next || 0); mix(ROLE_NAMES.indexOf(t.spec.role)); } }
   for (const o of g.orbs || []) { mix(o.id); mix(Math.round(o.x * 10000)); mix(Math.round(o.z * 10000)); }
   for (const h of g.holes || []) { mix(h.id); mix(h.n); }
   for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
@@ -1225,7 +1237,7 @@ export const ABILITIES = {
   wildfire:     { pet: 'jaeger-wildfire', name: 'Wildfire', icon: '🔥', cd: 40, color: 0xff7a1e, desc: 'Sets pests alight. The fire jumps from pest to pest, and it can burn through a whole crowd.' },
 };
 const AB_BY_PET = Object.fromEntries(Object.entries(ABILITIES).map(([k, a]) => [a.pet, k]));
-export const abilityOf = spec => spec && (spec.role === 'Kaiju' || spec.role === 'Jaeger') ? AB_BY_PET[spec.pet] || null : null;
+export const abilityOf = spec => spec && !spec.home && (spec.role === 'Kaiju' || spec.role === 'Jaeger') ? AB_BY_PET[spec.pet] || null : null;
 
 const isBoss = e => !!PESTS[e.type].boss;
 function pestsNear(g, x, z, r, flyers = true) {
@@ -1235,7 +1247,7 @@ function pestsNear(g, x, z, r, flyers = true) {
 }
 // An Artillery shell landing: full damage in the middle, 70% toward the edge. Ground pests only; finishes apply.
 function shellHit(g, t, h) {
-  const st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+  const st = t.id ? asRole(t, h.role) : { pierce: false };
   for (const e of pestsNear(g, h.x, h.z, h.r, !st.ground)) {   // Artillery shells miss flyers; Candy syrup splashes them
     if (e.hp <= 0) continue;
     const [ex, ez] = epos(g, e);
@@ -1270,7 +1282,7 @@ function boltTick(g, t, st, a) {
   t.bcd = B.cd;
 }
 function boltHit(g, t, h) {
-  const st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+  const st = t.id ? asRole(t, 'Olympian') : { pierce: false };
   const hit = pestsNear(g, h.x, h.z, h.r, true);
   for (const e of hit) if (e.hp > 0) onHit(g, t, st, e, h.dmg);
   g.events.push({ e: 'strike', id: t.id, x: h.x, z: h.z, r: h.r, n: hit.length });
@@ -1290,7 +1302,7 @@ function moveYoyos(g) {
   for (const y of g.yoyos) {
     const t = g.towers.find(o => o.id === y.t); if (!t) { y.gone = 1; continue; }   // sold: the yo-yo goes too
     y.k++; y.ps = y.s; y.s = yoyoOut(y, y.k / y.T);
-    const st = towerStats(t.spec, t.level), Y = ROLES.Toy.yoyo, back = y.k * 2 > y.T, list = back ? y.back : y.out, a = Math.min(y.s, y.ps), b = Math.max(y.s, y.ps);
+    const st = asRole(t, 'Toy'), Y = ROLES.Toy.yoyo, back = y.k * 2 > y.T, list = back ? y.back : y.out, a = Math.min(y.s, y.ps), b = Math.max(y.s, y.ps);
     for (const e of [...g.enemies]) {
       if (e.hp <= 0 || e.hole || (e.hidden && !y.det) || list.includes(e.id)) continue;
       const [ex, ez] = epos(g, e), dx = ex - y.x, dz = ez - y.z, al = Math.max(a, Math.min(b, dx * y.ux + dz * y.uz));   // nearest point of the stretch it just covered
@@ -1326,13 +1338,27 @@ function stepBricks(g) {
     if (g.tick === b.at) g.events.push({ e: 'brickLand', id: b.t, b: b.id, x: b.x, z: b.z });
     for (const e of pestsNear(g, b.x, b.z, B.r, false)) {
       if (e.hole || e.twist || b.hit.includes(e.id)) continue;
-      const t = towerOr(g, b.t, b.p), st = t.id ? towerStats(t.spec, t.level) : {}, n = Math.min(b.left, isBoss(e) ? B.boss : 1), d = t.id && t.level > b.lv ? Math.max(b.dmg, st.brick.dmg) : b.dmg;   // old bricks get stronger with an upgrade
+      const t = towerOr(g, b.t, b.p), st = t.id ? asRole(t, 'Toy') : {}, n = Math.min(b.left, isBoss(e) ? B.boss : 1), d = t.id && t.level > b.lv ? Math.max(b.dmg, st.brick.dmg) : b.dmg;   // old bricks get stronger with an upgrade
       b.left -= n; b.hit.push(e.id); g.events.push({ e: 'brickHit', id: b.t, b: b.id, to: e.id, x: b.x, z: b.z, n });
       onHit(g, t, { ...st, pierce: true }, e, d * n);
       if (b.left <= 0) { b.gone = 1; g.events.push({ e: 'brickBreak', id: b.t, b: b.id, x: b.x, z: b.z }); break; }
     }
   }
   g.bricks = g.bricks.filter(b => !b.gone);
+}
+
+// ---------- Patients ----------
+function patientTick(g, t) {
+  const T = ROLES.Patient.turn; if (t.next === undefined) t.next = g.tick + T.first * TPS;
+  if (g.tick < t.next) return;
+  const pool = g.towers.filter(o => !o.spec.home), o = pool.length ? pool[Math.floor(g.rnd() * pool.length)] : null, role = o ? o.spec.role : t.spec.home;
+  t.next = g.tick + (o ? T.every : 1) * TPS;   // nobody to copy yet: look again in a second
+  if (!o && t.spec.role === role) return;
+  t.spec = { ...t.spec, role };
+  // a clean start: nothing half-done from the last tower (what's already flying lands as usual, but its yo-yo goes with it)
+  for (const k of ['beam', 'sab', 'bcd', 'ccd', 'hcd', 'brc', 'mcd', 'scd']) delete t[k];
+  t.cd = 0.4; if (g.yoyos) g.yoyos = g.yoyos.filter(y => y.t !== t.id);
+  g.events.push({ e: 'morph', id: t.id, role, big: ROLES[role].cost >= 1400 });
 }
 
 // ---------- Alchemist Creations ----------
@@ -1369,7 +1395,7 @@ function moveShots(g) {
     if (d > step + 0.15) { s.x += dx / d * step; s.z += dz / d * step; continue; }
     s.gone = 1;
     if (s.syr) { e.mut = { t: s.t, p: s.p, k: s.k }; g.events.push({ e: 'mutStick', id: s.t, to: e.id, x: ex, z: ez }); continue; }
-    const t = towerOr(g, s.t, s.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, k = s.k * (isBoss(e) ? R.gild.boss : 1);
+    const t = towerOr(g, s.t, s.p), st = t.id ? asRole(t, 'Alchemist') : { pierce: true }, k = s.k * (isBoss(e) ? R.gild.boss : 1);
     g.events.push({ e: 'exHit', id: s.t, to: e.id, x: ex, z: ez, k: s.k });
     onHit(g, t, st, e, s.dmg + e.hp * k);
   }
@@ -1404,7 +1430,7 @@ function moveMissiles(g) {
     const [ex, ez] = epos(g, e), dx = ex - m.x, dz = ez - m.z, d = hyp(dx, dz);
     if (d > step + MISSILE_HIT) { m.x += dx / d * step; m.z += dz / d * step; continue; }
     m.gone = 1;
-    const t = towerOr(g, m.t, m.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+    const t = towerOr(g, m.t, m.p), st = t.id ? asRole(t, 'Jaeger') : { pierce: false };
     g.events.push({ e: 'missileHit', id: m.t, m: m.id, to: e.id, x: ex, z: ez });
     onHit(g, t, st, e, m.dmg);
   }

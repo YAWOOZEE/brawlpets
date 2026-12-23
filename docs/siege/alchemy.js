@@ -66,7 +66,7 @@ function pets(gdt, time) {
     u.ax = Math.max(0, (u.ax || 0) - gdt * 3.4); u.am = Math.max(0, (u.am || 0) - gdt * 3.6); const b = u.body, f = b.rotation.y, q = u.ax, lean = -.2 * Math.sin(q * Math.PI) + .3 * Math.sin(u.am * Math.PI) * (u.am > .5 ? -1 : 1);
     b.rotation.order = 'YXZ'; b.rotation.x = lean; b.position.x = Math.sin(f) * lean * .55; b.position.z = Math.cos(f) * lean * .55;
   }
-  for (const [id, v] of seats) if (!C.towerObjs.has(id)) { v.m.material.dispose(); v.m.removeFromParent(); seats.delete(id); }
+  for (const [id, v] of seats) if (C.towerObjs.get(id)?.userData.t.spec.role !== 'Alchemist') { v.m.material.dispose(); v.m.removeFromParent(); seats.delete(id); }
 }
 
 // ---------- in flight ----------

@@ -83,7 +83,7 @@ function yoyos(alpha, gdt, time) {
       v.g.position.copy(pos); v.g.scale.setScalar(big * .5); v.tilt.rotation.set(HALF * .92, 0, 0); v.spin.rotation.y = v.sp; v.blur.material.opacity = 0; stringTo(v, hand, pos, 0);
     }
   }
-  for (const [id, v] of yos) if (!C.towerObjs.has(id)) { dropYo(v); yos.delete(id); }
+  for (const [id, v] of yos) if (C.towerObjs.get(id)?.userData.t.spec.role !== 'Toy') { dropYo(v); yos.delete(id); }
 }
 const i2 = v => Math.random() < .5 ? 0xffffff : v.a;
 let powT = null;

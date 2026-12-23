@@ -370,6 +370,16 @@ const SOUNDS = {
   } },
   // coins landing in Greed's hands: quick soft tinks
   coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
+  // ---- Patients ----
+  // about to turn: the slot machine ticking slower and slower over bubbling serum, a wobbly note climbing underneath
+  ptRoll: { gap: 250, len: 1.5, fn: (o, p) => { const k = K(); let t = 0; for (let i = 0; t < 1.24; i++) { const q = t / 1.3; noise(o, { kind: 'bandpass', ff0: 2600 * p, q: 5, t: t * k, a: 0.001, d: 0.02, v: 0.16 }); tone(o, { f0: (620 + (i % 3) * 110) * p, f1: (600 + (i % 3) * 110) * p, t: t * k, a: 0.001, d: 0.035, v: 0.055 }); t += 0.05 + 0.13 * q * q; }
+    tone(o, { type: 'triangle', f0: 170 * p, f1: 520 * p, a: 0.1 * k, d: 1.2 * k, v: 0.05, vib: [13, 34] }); for (let i = 0; i < 8; i++) { const f = R(300, 700) * p; tone(o, { f0: f, f1: f * 2, t: R(0.1, 1.2) * k, a: 0.004, d: 0.045, v: 0.05 }); } } },
+  // turned: a gulp of serum, a rubbery stretch, and a bright little "ding, it's this one"
+  ptTurn: { gap: 120, len: 0.9, fn: (o, p) => { noise(o, { ff0: 500, ff1: 3800 * p, a: 0.02, d: 0.16, v: 0.26 }); tone(o, { f0: 180 * p, f1: 720 * p, a: 0.005, d: 0.13, v: 0.2 }); tone(o, { type: 'triangle', f0: 760 * p, f1: 380 * p, t: 0.1, a: 0.005, d: 0.24, v: 0.08, vib: [17, 90] });
+    [1047, 1568].forEach((f, i) => { tone(o, { f0: f * p, f1: f * p, t: 0.17 + i * 0.075, a: 0.002, d: 0.26, v: 0.085 }); tone(o, { f0: f * 2.76, f1: f * 2.76, t: 0.17 + i * 0.075, a: 0.001, d: 0.09, v: 0.02 }); }); } },
+  // turned into something huge: the same, then a jackpot run with a deep hit under it
+  ptBig: { gap: 200, len: 1.7, big: true, fn: (o, p) => { noise(o, { ff0: 500, ff1: 5200, a: 0.03, d: 0.22, v: 0.32 }); tone(o, { f0: 150 * p, f1: 800 * p, a: 0.005, d: 0.16, v: 0.22 }); tone(o, { f0: 120, f1: 40, t: 0.16, a: 0.003, d: 0.42, v: 0.4 });
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => { tone(o, { f0: f * p, f1: f * p, t: 0.17 + i * 0.07, a: 0.002, d: 0.34, v: 0.09 }); tone(o, { f0: f * 2.76 * p, f1: f * 2.76 * p, t: 0.17 + i * 0.07, a: 0.001, d: 0.12, v: 0.022 }); }); for (let i = 0; i < 7; i++) tone(o, { f0: R(2400, 4200), f1: R(2400, 4200), t: 0.55 + i * 0.06, a: 0.002, d: 0.12, v: 0.018 }); } },
   // ---- Alchemist Creations ----
   // the circle opens: a quick run up a golden chord with a glassy shimmer, then the orb leaves with a soft whoosh
   exch: { gap: 70, len: 0.8, fn: (o, p) => {

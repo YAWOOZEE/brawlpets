@@ -5,13 +5,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=118';
+import * as S from './sim.js?v=119';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { initJaeger } from './jaeger.js?v=2';
-import { initToy } from './toy.js?v=1';
-import { initAlchemy } from './alchemy.js?v=1';
+import { initToy } from './toy.js?v=2';
+import { initAlchemy } from './alchemy.js?v=2';
+import { initPatient } from './patient.js?v=1';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=12';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=13';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,7 +22,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil', titan: 'Titan', jaeger: 'Jaeger', toy: 'Toy', alchemy: 'Alchemist' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil', titan: 'Titan', jaeger: 'Jaeger', toy: 'Toy', alchemy: 'Alchemist', patient: 'Patient' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0, jaeger: 0xff8a3d, toy: 0x3d6bff, patient: 0x3ddcb0, alchemy: 0xc77a2e, prism: 0xe6a8ff };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
@@ -88,6 +89,7 @@ const ROLE_DESC = {
   Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses stay awake and only slow down a little), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
   Envy: 'Spits a thick cloud of poison that rolls out in a wide cone and hangs there, choking every pest inside it, armor or not. Passive: an envious aura that makes every pest near it take more damage from all attacks, yours and your teammate\'s.',
   Greed: 'Blasts rows of gold coins in a cone. Each coin stops at the first pest it hits, so the closer the pest, the more coins land and the harder it hurts. Passive: a golden aura that makes every pest that dies inside it pay out extra cash, whoever pops it.',
+  Patient: `An unstable test subject: every ${S.ROLES.Patient.turn.every} seconds it turns into another tower on the map, completely at random, and fights as that tower at its own level. It always looks like itself; the bubble over its head shows what it is right now.`,
   Alchemist: 'Equivalent Exchange: fires golden energy that turns part of the health a pest has left into damage, armor or not, so it hits the toughest pests hardest. Mutagen: injects pests with unstable chemicals. When an injected pest dies, it explodes and hurts everything around it, and one blast can set off the next.',
   Toy: 'Throws a big yo-yo at its target that flies out like a boomerang and snaps back, hitting every pest on its line both ways. Every few seconds it also tosses a big building brick onto the path: pests that step on it get hurt, armor or not, until all its studs are knocked off.',
   Jaeger: 'Fires salvos of homing missiles, each at a random pest in range. Every few seconds its Chain Sabre slides out and sweeps through everything around it in a wide arc, armor or not. Plus its own natural disaster as a special ability.',
@@ -115,7 +117,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [st.gild ? `🪙 Equivalent Exchange: each hit also takes ${Math.round(st.gild.k * 100)}% of the health a pest has left (bosses ${(st.gild.k * st.gild.boss * 100).toFixed(1)}%), ignoring armor` : '', st.mut ? `🧬 Mutagen: injects ${st.mut.n} pests every ${st.mut.cd.toFixed(0)}s; they explode when they die for ${Math.round(st.mut.k * 100)}% of their max health` : '', st.yoyo ? '🪀 Big yo-yo: hits every pest on its way out, and again on its way back' : '', st.brick ? `🧱 Brick traps: tosses one on the path every ${st.brick.cd.toFixed(0)}s, each hurts ${st.brick.studs} pests that step on it` : '', st.missiles ? `🚀 ${st.missiles.n} homing missiles a salvo, each at a random pest` : '', st.sabre ? `⚔️ Chain Sabre: a wide sword sweep every ${st.sabre.cd.toFixed(0)}s that ignores armor` : '', R.kind === 'coins' ? '🔸 Coin blast: rows of coins in a cone, each stops at the first pest it hits' : '', st.gold ? `💰 Golden aura: pests that die within ${st.gold.r.toFixed(1)} tiles pay ${Math.round(st.gold.k * 100)}% more cash` : '', R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [st.turn ? `🎲 Turns into a random tower on the map every ${st.turn.every}s` : '', st.turn ? `🔬 Copies are at its own level; towers over $${st.turn.full} come out weaker` : '', st.gild ? `🪙 Equivalent Exchange: each hit also takes ${Math.round(st.gild.k * 100)}% of the health a pest has left (bosses ${(st.gild.k * st.gild.boss * 100).toFixed(1)}%), ignoring armor` : '', st.mut ? `🧬 Mutagen: injects ${st.mut.n} pests every ${st.mut.cd.toFixed(0)}s; they explode when they die for ${Math.round(st.mut.k * 100)}% of their max health` : '', st.yoyo ? '🪀 Big yo-yo: hits every pest on its way out, and again on its way back' : '', st.brick ? `🧱 Brick traps: tosses one on the path every ${st.brick.cd.toFixed(0)}s, each hurts ${st.brick.studs} pests that step on it` : '', st.missiles ? `🚀 ${st.missiles.n} homing missiles a salvo, each at a random pest` : '', st.sabre ? `⚔️ Chain Sabre: a wide sword sweep every ${st.sabre.cd.toFixed(0)}s that ignores armor` : '', R.kind === 'coins' ? '🔸 Coin blast: rows of coins in a cone, each stops at the first pest it hits' : '', st.gold ? `💰 Golden aura: pests that die within ${st.gold.r.toFixed(1)} tiles pay ${Math.round(st.gold.k * 100)}% more cash` : '', R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -158,6 +160,13 @@ function howItWorks(spec, st, mx) {
   if (st.gold) { const v = st.gold, v1 = mx.gold; L.push(`💰 Golden aura (always on): every pest that dies within ${two(v.r.toFixed(1), v1.r.toFixed(1), ' tiles')} pays ${two(Math.round(v.k * 100), Math.round(v1.k * 100), '%')} more cash, whichever pet popped it. Kill cash goes to every player, so your teammate gets the extra too. Several Greed auras don't stack, the strongest one counts`); }
   if (st.drowse) { const d = st.drowse, d1 = mx.drowse; L.push(`💤 Sleepy aura (always on): every pest within ${two(d.r.toFixed(1), d1.r.toFixed(1), ' tiles')} moves ${two(Math.round(d.slow * 100), Math.round(d1.slow * 100), '%')} slower (bosses half that), flyers and hidden pests too. Stacks with other slows`); }
   if (st.hole) { const h = st.hole, h1 = mx.hole; L.push(`🕳️ Black hole every ${two(h.cd.toFixed(1), h1.cd.toFixed(1), 's')} over the pest it's targeting: for ${h.dur}s it sucks in every pest within ${h.r} tiles (not bosses), up to ${h.cap}. Then, or as soon as it's full, it bursts: ${hit(h.boom, h1.boom)} to every pest it held and every pest within ${h.r} tiles, ignoring armor. The ones it held drop back onto the path ${h.drop[0]}–${h.drop[1]} tiles behind where they were, dazed for ${h.daze}s`); }
+  if (st.turn) {
+    const pw = q => Math.round(S.copyPower(q) * 100), dear = S.ROLE_NAMES.filter(q => S.ROLES[q].cost > st.turn.full && q !== 'Patient').sort((a, b) => S.ROLES[a].cost - S.ROLES[b].cost);
+    L.unshift(`🎲 ${st.turn.first}s after you place it, and every ${st.turn.every}s after that, it turns into one of the towers on the map, each with the same chance: yours or a teammate's, any except other Patients. It can get the same one twice in a row. What it is now shows in the bubble over its head, and the ring round its feet runs down to the next turn`,
+      `🔬 It attacks, boosts, grows cash or sends walkers just like that tower, at the Patient's own level. Its own finish and size are added on top, never the copied tower's: a Huge Patient copying a Titanic pet is a Huge one. It keeps Patient prices, so towers up to $${st.turn.full} are copied at full strength and pricier ones deal less: ${dear.map(q => `${q} ${pw(q)}%`).join(', ')}`,
+      `🚫 It doesn't get ability buttons: as a Kaiju or a Jaeger it only copies the attacks`,
+      `The rest of this list is its own little attack, which it only uses with no other tower on the map`);
+  }
   if (st.mut) { const m = st.mut, m1 = mx.mut; L.push(`🧬 Mutagen every ${two(m.cd.toFixed(1), m1.cd.toFixed(1), 's')}: syringes inject up to ${two(m.n, m1.n)} pests in range, picking the thickest crowds. An injected pest stays that way, and explodes when it dies, no matter who kills it: ${two(Math.round(m.k * 100), Math.round(m1.k * 100), '%')} of its max health to every pest within ${m.r} tiles, ignoring armor (${two(Math.round(m.k * m.boss * 100), Math.round(m1.k * m.boss * 100), '%')} for a boss). Pests killed by a blast explode too if they were injected. A pest can only be injected once`); }
   if (st.brick) { const b = st.brick, b1 = mx.brick; L.push(`🧱 Building brick every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')} during a wave, onto a random open spot of path in range, up to ${two(b.max, b1.max)} lying around at once (they stay between waves). Every ground pest that steps on one takes ${hit(b.dmg, b1.dmg)}, ignoring armor, and knocks off one of its ${b.studs} studs (once per pest; finishes apply). A boss takes ${b.boss} hits at once and knocks off ${b.boss}. With no studs left it falls apart. Bricks don't block the path`); }
   if (st.sabre) { const b = st.sabre, b1 = mx.sabre; L.push(`⚔️ Chain Sabre every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}, when a pest is close enough: sweeps a ${b.arc}° arc out to ${two(b.reach.toFixed(1), b1.reach.toFixed(1), ' tiles')} and hits every pest the blade passes through once for ${hit(b.dmg, b1.dmg)}, ignoring armor (flyers too; finishes apply)`); }
@@ -1309,7 +1318,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); gasObjs.clear(); jag.reset(); toy.reset(); alch.reset(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); gasObjs.clear(); jag.reset(); toy.reset(); alch.reset(); pat.reset(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -1416,6 +1425,7 @@ function eventSfx(ev) {
     case 'crystal': return sfx('crystal', pan);
     case 'shatter': return sfx('shatter', pan);
     case 'ab': if (role === 'Jaeger') return sfx('j_' + ev.key, pan); sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
+    case 'morph': return sfx(ev.big ? 'ptBig' : 'ptTurn', pan);
     case 'exch': case 'exHit': case 'mutThrow': case 'mutStick': case 'mutBoom': case 'yoyo': case 'yoHit': case 'yoBack': case 'brick': case 'brickLand': case 'brickHit': case 'brickBreak': case 'missileHit': case 'sabreHit': case 'buried': case 'iced': case 'cycloneBoom': case 'tremor': case 'hailHit': case 'lavaHit': case 'wallBreak': case 'blinded': case 'lifted': case 'twisterEnd': case 'swept': case 'ignite':
       return sfx(ev.e, ev.x != null ? (ev.x / G.w) * 2 - 1 : (o => o ? (o.position.x / G.w) * 2 - 1 : pan)(enemyObjs.get(ev.to ?? ev.ids?.[0])));
     case 'superBolt': return sfx('superBolt', (ev.x / G.w) * 2 - 1);
@@ -1443,6 +1453,10 @@ function handleEvents() {
       const t = G.towers.find(x => x.id === ev.id); if (!t) continue;
       const o = makeTowerVisual(t.spec); o.position.set(t.x, 0, t.z); o.userData.t = t; o.userData.hop = 0;
       board.add(o); towerObjs.set(t.id, o); ringFx(t.x, t.z, 0.8, 0xffffff, 0.3);
+    } else if (ev.e === 'morph') {   // a Patient turned: same looks, but built again so nothing of the last tower sticks to it
+      const t = G.towers.find(x => x.id === ev.id), old = towerObjs.get(ev.id); if (!t || !old) continue;
+      const o = makeTowerVisual(t.spec); o.position.set(t.x, 0, t.z); o.userData.t = t; o.userData.hop = 0; o.userData.lvl = t.level; o.userData.body.rotation.y = old.userData.body.rotation.y;
+      old.removeFromParent(); board.add(o); towerObjs.set(t.id, o); pat.event(ev); if (selected === t.id) { updateSelRing(); drawPanel(); }
     } else if (ev.e === 'sell') {
       const o = towerObjs.get(ev.id); if (o) { popFx(o.position.x, o.position.z, false); o.removeFromParent(); towerObjs.delete(ev.id); }
       if (selected === ev.id) selected = null;
@@ -1659,7 +1673,7 @@ function drawPanel() {
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${finNote(t.spec)}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
-  setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
+  setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${t.spec.home ? (t.spec.role === t.spec.home ? '🧪 Patient, waiting for a tower to copy' : `🧪 Now: ${S.ROLES[t.spec.role].icon} ${t.spec.role} · turns in ${Math.max(0, Math.ceil(((t.next ?? G.tick) - G.tick) / S.TPS))}s`) : `${S.ROLES[t.spec.role].icon} ${t.spec.role}`}</small></div></div>
     <div class="lv">${Array.from({ length: S.maxLevel(t.spec) }, (_, i) => i + 1).map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
     <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
@@ -1936,6 +1950,7 @@ function frame(now) {
   syncSloth(alpha, dt, time);
   syncEnvy(alpha, dt, time);
   syncGreed(alpha, dt, time);
+  pat.sync(alpha, dt, time);
   alch.sync(alpha, dt, time);
   toy.sync(alpha, dt, time);   // before the Jaegers: they draw the particles both use
   jag.sync(alpha, dt, time);
@@ -1995,6 +2010,7 @@ const jag = initJaeger(fxTools);
 const toy = initToy(fxTools);
 // ---------- Alchemist Creations (looks in alchemy.js) ----------
 const alch = initAlchemy(fxTools);
+const pat = initPatient(fxTools);   // Patients (looks in patient.js)
 
 // ---------- Kaiju and Jaeger abilities: button and effects ----------
 // One button per Kaiju you've placed: a round portrait with a cooldown sweep; glows when ready. Tap it to fire;
@@ -2003,7 +2019,7 @@ function myKaijus() { return G ? G.towers.filter(t => t.p === ME && S.abilityOf(
 function drawAbility() {
   const box = $('abil'), ts = myKaijus();
   if (!ts.length) { box.hidden = true; box._ids = ''; box.innerHTML = ''; return; }
-  const ids = ts.map(t => t.id).join(',');
+  const ids = ts.map(t => t.id + S.abilityOf(t.spec)).join(',');
   if (box._ids !== ids) {
     box._ids = ids; box.hidden = false; box.classList.toggle('many', ts.length > 1);
     box.innerHTML = ts.map(t => { const A = S.ABILITIES[S.abilityOf(t.spec)];
