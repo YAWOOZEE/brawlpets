@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=112';
+import * as S from './sim.js?v=113';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
 import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=8';
@@ -120,8 +120,8 @@ function howItWorks(spec, st, mx) {
   const d0 = st.dmg, d1 = mx.dmg, dps0 = d0 * st.rate, dps1 = d1 * mx.rate, armor = st.pierce ? 'ignores armor' : 'armor blocks some of each hit (never more than 75%)';
   const hit = (a, b) => two(fmt(a), fmt(b));
   if (k === 'farm' || k === 'summon') {
-    if (k === 'farm') L.push(`Each wave: ${farmLine(spec, 0)} → ${farmLine(spec, S.MAX_LEVEL)} (drops come one by one once the wave starts)`, 'Support pets near it add cash per drop, Artists near it add more drops');
-    else L.push(`Walkers: ${summonLine(spec, 0)} → ${summonLine(spec, S.MAX_LEVEL)}`, "A walker hits the first pest it meets for all its health, loses that pest's health, and keeps going if it survives", "Walkers ignore flyers but hit hidden pests");
+    if (k === 'farm') L.push(`Each wave: ${farmLine(spec, 0)} → ${farmLine(spec, S.maxLevel(spec))} (drops come one by one once the wave starts)`, 'Support pets near it add cash per drop, Artists near it add more drops');
+    else L.push(`Walkers: ${summonLine(spec, 0)} → ${summonLine(spec, S.maxLevel(spec))}`, "A walker hits the first pest it meets for all its health, loses that pest's health, and keeps going if it survives", "Walkers ignore flyers but hit hidden pests");
   } else if (k === 'music') {
     L.push(`Plays nonstop: ${hit(dps0, dps1)} damage per second to every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')}`);
     L.push(`70% of it is steady damage every moment; the other 30% lands once a beat (every ${(1 / st.rate).toFixed(1)}s) as a hit on each pest, and that's what triggers the finish`);
@@ -151,7 +151,7 @@ function howItWorks(spec, st, mx) {
   if (st.residue) { const r = st.residue; L.push(`Leaves syrup over the whole splash for ${r.dur}s: pests walking on it (not flyers) are slowed ${Math.round(r.slow * 100)}% and take ${Math.round(r.dps * 100)}% of the hit every second (${hit(d0 * r.dps, d1 * r.dps)}/s), ignoring armor`); }
   if (st.aura) {
     const a = st.aura, pct = (v, lv) => Math.round(v * (1 + 0.25 * lv) * st.auraK * 100);
-    const parts = [a.dmg && `+${pct(a.dmg, 0)}% → +${pct(a.dmg, S.MAX_LEVEL)}% damage`, a.rate && `+${pct(a.rate, 0)}% → +${pct(a.rate, S.MAX_LEVEL)}% attack speed`, a.range && `+${pct(a.range, 0)}% → +${pct(a.range, S.MAX_LEVEL)}% range`].filter(Boolean);
+    const parts = [a.dmg && `+${pct(a.dmg, 0)}% → +${pct(a.dmg, S.maxLevel(spec))}% damage`, a.rate && `+${pct(a.rate, 0)}% → +${pct(a.rate, S.maxLevel(spec))}% attack speed`, a.range && `+${pct(a.range, 0)}% → +${pct(a.range, S.maxLevel(spec))}% range`].filter(Boolean);
     L.push(`Boosts every other pet within its range: ${parts.join(', ')} (grows with its level; boosts of the same kind don't stack, the biggest one counts)`);
   }
   // the finish, with its numbers worked out from this pet's hit
@@ -502,8 +502,8 @@ function showInfo(key) {
   infoPet = key;
   const base = real() ? specOf(key) : { pet: key, finish: $('pk-finish').value, size: $('pk-size').value };
   const id = base.pet, p = BYID[id], role = roleOf(p), spec = { ...base, role, swim: canSwim(p) };
-  const st = S.towerStats(spec, 0), mx = S.towerStats(spec, S.MAX_LEVEL), R = S.ROLES[role];
-  let upTotal = 0; for (let l = 1; l <= S.MAX_LEVEL; l++) upTotal += S.upgradeCost(st.cost, l);
+  const st = S.towerStats(spec, 0), mx = S.towerStats(spec, S.maxLevel(spec)), R = S.ROLES[role];
+  let upTotal = 0; for (let l = 1; l <= S.maxLevel(spec); l++) upTotal += S.upgradeCost(st.cost, l);
   const row = (lab, a, b) => `<div><span>${lab}</span><b>${a}</b><em>${lab === "Cost" ? b + " max" : "max " + b}</em></div>`;
   const fx = effectsList(spec, st);
   const vari = R.kind === 'farm' ? farmVar(spec) : [spec.finish && `<li><b>${spec.finish}</b> ${esc(finNote(spec))}</li>`, spec.size && `<li><b>${spec.size}</b> ${esc(sizeNote(spec))}</li>`].filter(Boolean).join('');
@@ -512,7 +512,7 @@ function showInfo(key) {
     <div class="piart">${hasModel ? `<model-viewer src="art/models/${encodeURIComponent(id)}.glb" camera-controls disable-zoom auto-rotate rotation-per-second="40deg" interaction-prompt="none" camera-orbit="0deg 80deg auto" environment-image="neutral" shadow-intensity="0"></model-viewer>` : `<img src="art/pets/${encodeURIComponent(id)}.png" alt="">`}</div>
     <div class="pitop"><b class="lil">${esc(p.name)}</b><small>${KIND_NAME[p.kind] || p.kind}${hasModel ? ' · 3D' : ' · standee'}</small></div>
     <div class="pirole">${R.icon} <b>${role}</b> — ${esc(ROLE_DESC[role])}</div>
-    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'summon' ? row('Walkers', summonLine(spec, 0), summonLine(spec, S.MAX_LEVEL)) : R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.MAX_LEVEL)) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
+    <div class="pistats">${row('Cost', '$' + st.cost, '+$' + upTotal + ' to')}${R.kind === 'summon' ? row('Walkers', summonLine(spec, 0), summonLine(spec, S.maxLevel(spec))) : R.kind === 'farm' ? row('Per wave', farmLine(spec, 0), farmLine(spec, S.maxLevel(spec))) : row('Damage', fmt(st.dmg), fmt(mx.dmg)) + row('Range', st.range.toFixed(1), mx.range.toFixed(1)) + row('Speed', st.rate.toFixed(2) + '/s', mx.rate.toFixed(2) + '/s')}</div>
     <div class="pifx">${fx.map(f => `<span>${esc(f)}</span>`).join('')}</div>
     ${vari ? `<ul class="pivar">${vari}</ul>` : ''}
     ${S.abilityOf(spec) ? (A => `<div class="pikab"><i>${A.icon}</i><div><b>${esc(A.name)}</b><small>Ability · ${A.cd}s cooldown (first one ready after half that)</small><span>${esc(A.desc)}</span>${(n => n ? `<span class="pikn">${esc(n)}</span>` : '')(abilityNumbers(S.abilityOf(spec), st, mx))}</div></div>`)(S.ABILITIES[S.abilityOf(spec)]) : ''}
@@ -1605,7 +1605,7 @@ function drawPanel() {
   const el = $('tpanel');
   const t = selected && G.towers.find(x => x.id === selected);
   if (!t) { el.hidden = true; return; }
-  const st = S.towerStats(t.spec, t.level), nx = t.level < S.MAX_LEVEL ? S.towerStats(t.spec, t.level + 1) : null;
+  const st = S.towerStats(t.spec, t.level), nx = t.level < S.maxLevel(t.spec) ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
   const fx2 = [st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
@@ -1613,7 +1613,7 @@ function drawPanel() {
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
   setHTML(el, `<div class="th"><img src="${thumb(t.spec.pet)}" alt=""><div><b>${esc(pet?.name)}</b><small>${S.ROLES[t.spec.role].icon} ${t.spec.role}</small></div></div>
-    <div class="lv">${[1, 2, 3, 4].map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
+    <div class="lv">${Array.from({ length: S.maxLevel(t.spec) }, (_, i) => i + 1).map(i => `<i class="${i <= t.level ? 'f' : ''}"></i>`).join('')}</div>
     ${farmT ? `<div class="ts">${stat('Per drop', '$' + S.farmCash(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1))}${stat('Drops', S.farmDrops(t.spec, t.level) + '/wave', nx && S.farmDrops(t.spec, t.level + 1) + '/wave')}${stat('Per wave', '$' + S.farmCash(t.spec, t.level) * S.farmDrops(t.spec, t.level), nx && '$' + S.farmCash(t.spec, t.level + 1) * S.farmDrops(t.spec, t.level + 1))}</div>
     <div class="tdmg">🌾 <b>$${Math.round(t.made || 0).toLocaleString()}</b> grown this game</div>
     <div class="fx">${esc(['Never attacks', 'Support and Artist pets nearby boost it', t.spec.finish ? `${t.spec.finish}: ${S.FARM_NOTE[t.spec.finish]}` : '', t.spec.size ? `${t.spec.size}: ${FARM_SIZE[t.spec.size]}` : ''].filter(Boolean).join(' · '))}</div>`

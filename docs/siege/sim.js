@@ -161,7 +161,7 @@ export const ROLES = {
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
-  Summoner:        { cost: 900, range: 1.2, dmg: 160, rate: 1 / 12, kind: 'summon', pierce: true, icon: '🧸' },
+  Summoner:        { cost: 900, range: 1.2, dmg: 192, rate: 1 / 12, kind: 'summon', pierce: true, max: 5, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
@@ -213,6 +213,7 @@ export const SIZES = {
 };
 // Each upgrade: damage x1.45, range +6%, rate x1.1. Level 2+ sees hidden pests.
 export const MAX_LEVEL = 4;
+export const maxLevel = spec => ROLES[spec.role].max || MAX_LEVEL;   // Summoners get a 5th upgrade, for late game
 export let FARM_UP = 0.25;   // farm cash per upgrade level (see towerStats)
 export const setFarmUp = v => { FARM_UP = v; };   // for balance testing
 export let SUMMON_UP = 1.65;   // walker health per upgrade level (other pets' damage: 1.45)
@@ -359,7 +360,7 @@ export function apply(g, c) {
   }
   const t = g.towers.find(x => x.id === c.id && x.p === p.id); if (!t) return false;
   if (c.t === 'upgrade') {
-    if (t.level >= MAX_LEVEL) return false;
+    if (t.level >= maxLevel(t.spec)) return false;
     const cost = upgradeCost(towerStats(t.spec, 0).cost, t.level + 1);
     if (p.cash < cost) return false;
     p.cash -= cost; t.spent += cost; t.level++;

@@ -48,7 +48,7 @@ export function run(S, { map = 'zigzag', mode = 'hard', seed = 1, who = 'you', e
         // first copy of each pet is worth more than a second one (saving up for the Kaiju starved the defense)
         opts.push({ kind: 'place', s, cost, w: cost * (1 + count(s) * 0.8) * (loadout[s].role === 'Kaiju' ? 0.5 : 1) });
       }
-      for (const t of g.towers) if (t.p === p.id && t.level < S.MAX_LEVEL) {
+      for (const t of g.towers) if (t.p === p.id && t.level < S.maxLevel(t.spec)) {
         const cost = S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1);
         opts.push({ kind: 'up', t, cost, w: cost * 1.1 });
       }
