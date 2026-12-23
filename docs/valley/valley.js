@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=7';
+import * as S from './sim.js?v=8';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ function refreshPets() {
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=66');
+    await import('../app.js?v=67');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };

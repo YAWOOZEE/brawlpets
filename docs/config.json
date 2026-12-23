@@ -161,6 +161,8 @@
       "kaiju": 60,
       "ultra": 100
     },
+    "perDayFrom": [[1798002000000, { "alchemy": 45, "gem": 50, "titan": 55, "jaeger": 65 }]],
+    "_perDayFromHelp": "Later changes to perDay, in time order: [from ms, { kind: new coins/day }]. Each counts only from its time on, so balances and Pet Valley towns never change for days already gone. To change a rate, add a line here; never edit perDay or an old line. Dec 22: matched to egg prices.",
     "finishMult": {
       "Frost": 1.5,
       "Rainbow": 2,

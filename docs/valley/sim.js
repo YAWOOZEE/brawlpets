@@ -101,7 +101,7 @@ export function matRateAt(V, t = Date.now()) {
 }
 export function power(V, ctx, b, pet, t = Date.now()) {
   if (!pet || b.lvl < 1) return 0;
-  const r = ctx.rate(pet), def = V.buildings[b.type];
+  const r = ctx.rate(pet, t), def = V.buildings[b.type];
   if (b.type === 'bank') return r * (at(def.rate, b.lvl) || 1);
   if (RES[b.type] === 'mats') return r * matRateAt(V, t) * at(def.rate, b.lvl) * (def.kind && pet.kind === def.kind ? 1 + (def.kindBonus ?? V.kindBonus) : 1);
   return 0;
@@ -340,7 +340,7 @@ export function newTown(key) {
 }
 export function replay(V, ctx, events, until = Date.now()) {
   const town = newTown(ctx.key);
-  const turns = (V.matRates || []).map(x => x[0]).filter(x => x > 0);   // Bricks-rate changes: storage grows at the old rate up to each one
+  const turns = [...new Set([...(V.matRates || []).map(x => x[0]), ...(ctx.rateTurns || [])])].filter(x => x > 0).sort((a, b) => a - b);   // Bricks-rate and coin-rate changes: storage grows at the old rate up to each one
   let k = 0;
   const upTo = t => { while (k < turns.length && turns[k] <= t) advance(V, ctx, town, turns[k++]); };
   for (const ev of Array.isArray(events) ? events : sortEvents(events)) {

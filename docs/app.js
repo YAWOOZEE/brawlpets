@@ -1,7 +1,7 @@
 // Brawl Pets front end. No 3D engine: pets are AI-art PNGs on CSS pedestals with tilt, bob and variant effects.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-import * as VS from './valley/sim.js?v=7';   // Pet Valley rules: its Coin Bank replaces the equip slots
+import * as VS from './valley/sim.js?v=8';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('bp_' + k)); return v ?? d; } catch { return d; } },
@@ -1019,7 +1019,10 @@ const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
 const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, fruit: { name: 'Fruit', look: 'fruit' }, plush: { name: 'Plush', look: 'plush' }, olympian: { name: 'Olympian', look: 'olympian' }, titan: { name: 'Titan', look: 'titan' }, gem: { name: 'Gem', look: 'gem' }, jaeger: { name: 'Jaeger', look: 'jaeger' }, toy: { name: 'Toy', look: 'toy' }, patient: { name: 'Patient', look: 'patient' }, alchemy: { name: 'Alchemy', look: 'alchemy' }, prism: { name: 'Prism', look: 'prism' }, kaiju: { name: 'Kaiju', look: 'kaiju' }, sin: { name: 'Sin', look: 'sin' } };
 const petMult = p => { const c = COIN(), f = c.finishMult[p.finish] || 0, s = c.sizeMult[p.size] || 0; return f || s ? f + s : 1; };
-const petRate = p => Math.round((isUltra(p) ? COIN().perDay.ultra : COIN().perDay[p.kind] || 0) * petMult(p) * 100) / 100;
+// Coins/day of a kind at time t: perDay, then each perDayFrom change from its time on (so past earnings never change)
+const perDayAt = (kind, t) => { let r = COIN().perDay[kind] || 0; for (const [from, x] of COIN().perDayFrom || []) if (t >= from && x[kind] != null) r = x[kind]; return r; };
+const rateTurns = () => (COIN().perDayFrom || []).map(x => x[0]);
+const petRate = (p, t = Date.now()) => Math.round(perDayAt(isUltra(p) ? 'ultra' : p.kind, t) * petMult(p) * 100) / 100;
 const fmtC = n => Math.floor(n).toLocaleString();
 const ownerAt = (uid, t) => { let o = null; for (const [ht, who] of HIST[uid] || []) { if (ht <= t) o = who; else break; } return o; };
 async function pullCoins() {
@@ -1072,7 +1075,7 @@ const rateOf = tag => valleyFounded(tag) ? 0 : equippedNow(tag).reduce((n, u) =>
 const VCACHE = new Map();
 const valleyEvents = tag => VALLEY[syncKey(tag)] || {};
 function valleyCtx(tag) {
-  return { key: syncKey(tag), rate: petRate, petAt: (u, t) => { if (ownerAt(u, new Date(t).toISOString()) !== tag) return null; const x = eggByUid(u); return x ? x.egg.pet : null; },
+  return { key: syncKey(tag), rate: petRate, rateTurns: rateTurns(), petAt: (u, t) => { if (ownerAt(u, new Date(t).toISOString()) !== tag) return null; const x = eggByUid(u); return x ? x.egg.pet : null; },
     // how many different pets (by roster id) you owned at time t (the Collection Museum's milestones)
     species: t => { ownership(); const iso = new Date(t).toISOString(), ids = new Set(); for (const u of Object.keys(HIST)) if (ownerAt(u, iso) === tag) { const x = eggByUid(u); if (x) ids.add(x.egg.pet.id); } return ids.size; } };
 }
@@ -1109,9 +1112,9 @@ function coinsOf(tag, now = new Date().toISOString()) {
   eq.forEach((e, i) => {
     const a = e.t, b = i + 1 < eq.length ? (eq[i + 1].t < stop ? eq[i + 1].t : stop) : stop;
     if (a >= b) return;
-    const cuts = [...new Set([a, b, ...e.pets.flatMap(u => (HIST[u] || []).map(h => h[0]).filter(t => t > a && t < b))])].sort();
+    const cuts = [...new Set([a, b, ...rateTurns().map(t => new Date(t).toISOString()).filter(t => t > a && t < b), ...e.pets.flatMap(u => (HIST[u] || []).map(h => h[0]).filter(t => t > a && t < b))])].sort();
     for (let k = 0; k + 1 < cuts.length; k++) {
-      const rate = e.pets.filter(u => ownerAt(u, cuts[k]) === tag).reduce((n, u) => { const x = eggByUid(u); return n + (x ? petRate(x.egg.pet) : 0); }, 0);
+      const rate = e.pets.filter(u => ownerAt(u, cuts[k]) === tag).reduce((n, u) => { const x = eggByUid(u); return n + (x ? petRate(x.egg.pet, Date.parse(cuts[k])) : 0); }, 0);
       earned += rate * (Date.parse(cuts[k + 1]) - Date.parse(cuts[k])) / 864e5;
     }
   });

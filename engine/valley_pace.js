@@ -13,7 +13,8 @@
 export function run(S, V, coinCfg, pets, { profile = 'once', days = 120, startHour = 18 } = {}) {
   const perDay = profile === 'twice' ? 2 : 1, afk = profile === 'afk';
   const mult = p => { const f = coinCfg.finishMult[p.finish] || 0, s = coinCfg.sizeMult[p.size] || 0; return f || s ? f + s : 1; };
-  const rate = p => Math.round((p.ultra ? coinCfg.perDay.ultra : coinCfg.perDay[p.kind] || 0) * mult(p) * 100) / 100;
+  const per = Object.assign({}, coinCfg.perDay, ...(coinCfg.perDayFrom || []).map(x => x[1]));   // the newest rates
+  const rate = p => Math.round((p.ultra ? per.ultra : per[p.kind] || 0) * mult(p) * 100) / 100;
   const byUid = Object.fromEntries(pets.map(x => [x.uid, x.pet]));
   const ctx = { key: 'SIM', rate, petAt: u => byUid[u] || null };
   const best3 = pets.map(x => rate(x.pet)).sort((a, b) => b - a).slice(0, 3);

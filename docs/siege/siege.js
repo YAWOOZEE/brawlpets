@@ -233,7 +233,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=66');
+    await import('../app.js?v=67');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -420,7 +420,9 @@ let pickSlot = 0, pkSort = 'coins', pkRole = '';
 function coinRate(p, finish, size) {
   const c = COINCFG; if (!c || !p) return 0;
   const f = c.finishMult?.[finish] || 0, z = c.sizeMult?.[size] || 0, mult = f || z ? f + z : 1;
-  return Math.round((p.ultra ? c.perDay.ultra : c.perDay[p.kind] || 0) * mult * 100) / 100;
+  const kind = p.ultra ? 'ultra' : p.kind; let base = c.perDay[kind] || 0;
+  for (const [from, x] of c.perDayFrom || []) if (Date.now() >= from && x[kind] != null) base = x[kind];
+  return Math.round(base * mult * 100) / 100;
 }
 const fmtRate = n => (Math.round(n * 10) / 10).toLocaleString();
 function drawPickBar(roles) {
