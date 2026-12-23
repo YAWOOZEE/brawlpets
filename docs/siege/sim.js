@@ -188,6 +188,13 @@ export const ROLES = {
   // per pulse, ignoring armor. `cos` = cosine of half the cone's angle. Passive: an envious aura makes every pest within `envy.r`
   // tiles take `envy.k` more damage from everything (+`envy.up` per level). Auras don't stack: the strongest one counts.
   Envy:            { cost: 800, range: 3, dmg: 28.9, rate: 0.405, kind: 'spray', pierce: true, spray: { speed: 5, over: 0.4, dur: 2, pulses: 5, cone: 60, cos: 0.866 }, envy: { r: 2.3, k: 0.25, up: 0.04 }, icon: '🐍' },
+  // Greed (Deadly Sin) blasts coins like Griff: `coins.rows` rows of them, one after another, fanned over a `coins.cone` degree
+  // cone (`coins.per` coins in a row, every other row one fewer, in the gaps). Each coin flies straight at `coins.speed` tiles/s
+  // to `coins.over` tiles past its range and stops at the first pest it touches. `dmg` is the whole blast, split evenly over its
+  // coins, so the closer the pest the more of it lands. Passive: a golden aura: a pest that dies within `gold.r` tiles pays
+  // `gold.k` more kill cash (+`gold.up` per level), whoever killed it. Auras don't stack: the strongest one counts.
+  // `fin`: finishes that roll or land per hit, evened out for this many small hits (Aqua's chance, Toxic's strength).
+  Greed:           { cost: 800, range: 3, dmg: 90, rate: 0.65, kind: 'coins', coins: { rows: 3, per: 5, gap: 4, cone: 44, speed: 7.5, over: 0.4 }, gold: { r: 2.6, k: 0.5, up: 0.075 }, fin: { aqua: 0.05, toxic: 2 }, icon: '💰' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -255,6 +262,9 @@ export function towerStats(spec, level = 0) {
     spray: r.spray || null,
     // the envious aura: stronger and a little wider each level
     envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
+    coins: r.coins || null, fin: r.fin || null,
+    // the golden aura: richer and a little wider each level
+    gold: r.gold ? { ...r.gold, k: r.gold.k + r.gold.up * level, r: r.gold.r * (1 + 0.06 * level) } : null,
     detect: !!r.detect || level >= 2 || spec.finish === 'Shadow' || spec.finish === 'Cosmic',
   };
 }
@@ -429,12 +439,24 @@ function hurt(g, t, e, dmg, pierce) {
   if (e.hp <= 0) kill(g, e, t);
 }
 
+// The strongest golden aura (Greed) a pest is standing in, if any: { t: the Greed, k: how much more cash it pays }
+function goldAt(g, e) {
+  let best = null, pos = null;
+  for (const t of g.towers) {
+    if (t.spec.role !== 'Greed') continue;
+    const A = towerStats(t.spec, t.level).gold; pos ||= epos(g, e);
+    if (hyp(pos[0] - t.x, pos[1] - t.z) <= A.r && (!best || A.k > best.k)) best = { t, k: A.k };
+  }
+  return best;
+}
 function kill(g, e, t) {
   const P = PESTS[e.type];
   // Kill cash is shared by every player, so co-op never fights over last hits.
-  for (const p of g.players) p.cash += Math.round(P.cash * TUNE.kill * cashMul(g.wave));
+  const base = Math.round(P.cash * TUNE.kill * cashMul(g.wave)), rich = goldAt(g, e), extra = rich ? Math.max(1, Math.round(base * rich.k)) : 0;
+  for (const p of g.players) p.cash += base + extra;
   if (t) { const p = g.players.find(x => x.id === t.p); if (p) { p.kills++; if (t.spec.finish === 'Rainbow') p.cash += 2; } }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
+  if (extra) { rich.t.made = (rich.t.made || 0) + extra; const [x, z] = epos(g, e); g.events.push({ e: 'gold', id: rich.t.id, x, z, n: extra, type: e.type }); }
   if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
     const [amt, reach] = P.deathHeal, [x, z] = epos(g, e);
     for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < reach) o.hp = Math.min(o.max, o.hp + o.max * amt);
@@ -492,8 +514,8 @@ function onHit(g, t, st, e, dmg, walker = false) {
   // Frost: a little slow on every hit; on pets that already slow (Controller, Candy) it makes their slow stronger and longer.
   const sl = st.slow ? (f === 'Frost' ? [st.slow[0] + 0.1, st.slow[1] + 0.4] : st.slow) : f === 'Frost' ? [0.25, 0.8] : null;
   if (sl) { e.slowF = Math.max(e.slowF, sl[0]); e.slowT = Math.max(e.slowT, sl[1]); }
-  if (f === 'Toxic') poisonE(e, dmg * 0.3, t);
-  if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
+  if (f === 'Toxic') poisonE(e, dmg * 0.3 * (st.fin?.toxic || 1), t);
+  if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : st.fin?.aqua ?? 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
     for (const o of g.enemies) if (o !== e && o.hp > 0 && hyp(...sub(epos(g, o), x, z)) < 0.7) hurt(g, t, o, dmg * 0.35, false);
@@ -793,6 +815,45 @@ function cloudTick(g) {
   g.clouds = g.clouds.filter(c => c.n > 0);
 }
 
+// ---------- Greed ----------
+// Every coin flies on its own, in a straight line, and is spent on the first pest it touches (bosses are bigger). Coins of the
+// later rows wait in the pet's hands until `at`. A coin that hits nothing drops to the ground at the end of its reach.
+export const COIN_HIT = 0.3, COIN_BOSS = 0.6;
+export const coinCount = C => { let n = 0; for (let r = 0; r < C.rows; r++) n += C.per - (r % 2); return n; };
+// sine and cosine of a small angle, with plain arithmetic only (Math.sin can differ between browsers, see hyp)
+const sinS = x => { const q = x * x; return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42))); };
+const cosS = x => { const q = x * x; return 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56))); };
+function throwCoins(g, t, st, a, range, dmg, dx, dz) {   // (dx, dz): the way it aims, length 1
+  const C = st.coins, n = coinCount(C), half = C.cone / 2 * 0.0174532925199, step = 2 * half / (C.per - 1), det = !!(st.detect || a.detect);
+  for (let r = 0; r < C.rows; r++) {
+    const m = C.per - (r % 2);
+    for (let i = 0; i < m; i++) {
+      const an = (i - (m - 1) / 2) * step, s = sinS(an), k = cosS(an), ux = dx * k + dz * s, uz = dz * k - dx * s, x = t.x + ux * 0.3, z = t.z + uz * 0.3;
+      (g.coins ||= []).push({ id: g.nextId++, t: t.id, p: t.p, at: g.tick + r * C.gap, x, z, px: x, pz: z, ux, uz, left: range + C.over - 0.3, dmg: dmg / n, det });
+    }
+  }
+}
+function moveCoins(g) {
+  const step = ROLES.Greed.coins.speed * DT, pests = [];
+  for (const e of g.enemies) if (e.hp > 0 && !e.hole) { const [x, z] = epos(g, e); pests.push([e, x, z, isBoss(e) ? COIN_BOSS : COIN_HIT]); }
+  for (const c of g.coins) {
+    if (g.tick < c.at) continue;
+    c.px = c.x; c.pz = c.z; c.x += c.ux * step; c.z += c.uz * step; c.left -= step;
+    let hit = null, bd = 9;   // the closest pest it's touching (dead ones let it through to the next)
+    for (const q of pests) {
+      if (q[0].hp <= 0 || (q[0].hidden && !c.det)) continue;
+      const d = hyp(q[1] - c.x, q[2] - c.z); if (d <= q[3] && d < bd) { bd = d; hit = q; }
+    }
+    if (hit) {
+      c.gone = 1;
+      const t = towerOr(g, c.t, c.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+      g.events.push({ e: 'coinHit', id: c.t, to: hit[0].id, x: c.x, z: c.z, ux: c.ux, uz: c.uz });
+      onHit(g, t, st, hit[0], c.dmg);
+    } else if (c.left <= 0) { c.gone = 1; g.events.push({ e: 'coinDrop', id: c.t, x: c.x, z: c.z, ux: c.ux, uz: c.uz }); }
+  }
+  g.coins = g.coins.filter(c => !c.gone);
+}
+
 function farm(g, t, st, a) {
   if (g.phase !== 'wave') return;
   if (t.wv !== g.wave) { t.wv = g.wave; t.left = farmDrops(t.spec, t.level, a); t.cd = 0.5; t.pings = 0; t.pcd = 0; }
@@ -967,6 +1028,15 @@ export function step(g) {
       g.events.push({ e: 'spray', id: t.id, c: id });
       continue;
     }
+    if (st.kind === 'coins') {   // Greed: rows of coins fanned toward where the pest will be when they get there
+      const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * (1 - (e.drowsy || 0)), pa = g.paths[e.lane || 0];
+      const [ax, az] = posAt(pa, Math.min(pa.total, e.d + sp * (hyp(ex - t.x, ez - t.z) / st.coins.speed + st.coins.gap * DT)));
+      const L = Math.max(0.01, hyp(ax - t.x, az - t.z));
+      t.face = Math.atan2(ax - t.x, az - t.z);
+      throwCoins(g, t, st, a, range, dmg, (ax - t.x) / L, (az - t.z) / L);
+      g.events.push({ e: 'coins', id: t.id });
+      continue;
+    }
     if (lob) {   // a shell aimed where the pest will be when it lands
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1);
       const [lx, lz] = posAt(g.paths[e.lane || 0], Math.min(g.paths[e.lane || 0].total, e.d + sp * lob));
@@ -995,6 +1065,7 @@ export function step(g) {
   if (g.bubbles?.length) moveBubbles(g); // Sloth bubbles in flight
   if (g.dreams?.length) dreamTick(g);    // ...and the pests dreaming
   if (g.clouds?.length) cloudTick(g);    // Envy's poison clouds
+  if (g.coins?.length) moveCoins(g);     // Greed's coins in flight
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
@@ -1033,6 +1104,7 @@ export function stateHash(g) {
   for (const h of g.holes || []) { mix(h.id); mix(h.n); }
   for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
   for (const c of g.clouds || []) { mix(c.id); mix(c.n); mix(Math.round(c.ux * 10000)); mix(Math.round(c.uz * 10000)); }
+  for (const c of g.coins || []) { mix(c.id); mix(Math.round(c.x * 10000)); mix(Math.round(c.z * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }

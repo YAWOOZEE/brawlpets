@@ -69,6 +69,18 @@ function noise(dst, { kind = 'lowpass', ff0, ff1 = ff0, q = 1, t = 0, a = 0.003,
   s.connect(f).connect(g).connect(dst); s.start(now, Math.random() * 0.8); s.stop(now + a + d + 0.05);
 }
 
+// A coin ringing: a struck disc's partials are not in tune with each other, and the high ones die first.
+function clink(dst, f, t = 0, v = 0.05, d = 0.2) {
+  [[1, 1, 1], [1.52, 0.6, 0.7], [2.31, 0.35, 0.45]].forEach(([m, k, l]) => { if (f * m < 15000) tone(dst, { f0: f * m, f1: f * m * 0.995, t, a: 0.001, d: d * l, v: v * k }); });
+}
+function coinRow(o, p, n) {
+  const up = [1, 1.12, 1.26][n];
+  noise(o, { kind: 'bandpass', ff0: 1900 * up, ff1: 500, q: 0.8, a: 0.001, d: 0.07, v: 0.26 });   // the pump: a tight knock of air...
+  tone(o, { f0: 210 * up * p, f1: 75, a: 0.002, d: 0.1, v: 0.24 });                               // ...with weight behind it
+  noise(o, { kind: 'highpass', ff0: 6500, ff1: 9000, a: 0.002, d: 0.09, v: 0.08 });
+  for (let i = 0; i < 4; i++) clink(o, [1865, 2349, 2794, 3520][i] * up * R(0.97, 1.03), i * 0.013, 0.034, n === 2 ? 0.34 : 0.15);
+}
+
 // ---- the sounds ------------------------------------------------------------------------------------------------
 // gap: minimum ms between two of this sound (x speed), big: always plays even when many voices are busy.
 const SOUNDS = {
@@ -329,6 +341,34 @@ const SOUNDS = {
     tone(o, { f0: 1047 * p, f1: 988 * p, t: 0.09, a: 0.004, d: 0.55, v: 0.035, vib: [5, 10] });
     noise(o, { kind: 'highpass', ff0: 4500, ff1: 6500, t: 0.04, a: 0.1, d: 0.25, v: 0.035 });
   } },
+  // Greed's coin blast: three rows, each a meaty pump-action "chunk" with a spray of ringing coins, stepping up in pitch
+  coinRow0: { gap: 90, len: 0.45, fn: (o, p) => coinRow(o, p, 0) },
+  coinRow1: { gap: 90, len: 0.45, fn: (o, p) => coinRow(o, p, 1) },
+  coinRow2: { gap: 90, len: 0.7, fn: (o, p) => coinRow(o, p, 2) },
+  // a coin hitting a pest: a bright clink
+  coinHit: { gap: 45, len: 0.25, fn: (o, p) => { clink(o, R(2300, 3300) * p, 0, 0.05, 0.14); noise(o, { kind: 'bandpass', ff0: 1500, ff1: 600, q: 1, a: 0.001, d: 0.045, v: 0.12 }); } },
+  // a coin that missed: it lands, bounces twice and settles with a little rattle
+  coinDrop: { gap: 130, len: 0.6, fn: (o, p) => { const f = R(2600, 3200) * p; [[0.05, 1], [0.2, 0.6], [0.29, 0.38], [0.34, 0.26], [0.375, 0.2], [0.4, 0.14]].forEach(([t, k]) => clink(o, f * (1 + 0.02 * k), t, 0.03 * k, 0.1)); } },
+  // a pest stepping into the golden aura: a small greedy glint, two notes going up
+  goldMark: { gap: 500, len: 0.5, fn: (o, p) => { clink(o, 1760 * p, 0, 0.025, 0.2); clink(o, 2637 * p, 0.07, 0.03, 0.3); } },
+  // extra cash: the register's drawer thumps open, "cha-ching", and coins pour out
+  goldPay: { gap: 110, len: 1.0, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 2600, ff1: 1200, q: 1.5, a: 0.001, d: 0.03, v: 0.18 });
+    noise(o, { kind: 'bandpass', ff0: 3400, ff1: 1800, q: 1.5, t: 0.055, a: 0.001, d: 0.03, v: 0.16 });
+    tone(o, { f0: 150 * p, f1: 70, a: 0.002, d: 0.09, v: 0.14 });
+    clink(o, 2093 * p, 0.08, 0.07, 0.5); clink(o, 2637 * p, 0.14, 0.075, 0.6);
+    for (let i = 0; i < 7; i++) clink(o, R(2500, 4400) * p, 0.24 + i * 0.05 + R(0, 0.03), 0.026 * (1 - i * 0.09), 0.1);
+  } },
+  // a boss paying out: the register, a slot-machine bell, a rising fanfare and a long pour of coins
+  jackpot: { gap: 800, len: 2.6, big: true, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 2600, ff1: 1000, q: 1.2, a: 0.001, d: 0.05, v: 0.25 }); tone(o, { f0: 130, f1: 45, a: 0.003, d: 0.35, v: 0.3 });
+    for (let i = 0; i < 14; i++) clink(o, (i % 2 ? 2489 : 2093) * p, 0.1 + i * 0.075, 0.045, 0.16);
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(o, { type: 'triangle', f0: f, t: 0.1 + i * 0.09, a: 0.006, d: 0.5, v: 0.075 }));
+    for (let i = 0; i < 28; i++) clink(o, R(2400, 4800), 0.5 + i * 0.05 + R(0, 0.04), 0.03 * (1 - i / 34), 0.12);
+    noise(o, { kind: 'highpass', ff0: 5000, ff1: 7500, t: 0.45, a: 0.2, d: 1.3, v: 0.05 });
+  } },
+  // coins landing in Greed's hands: quick soft tinks
+  coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
   orbFizz: { gap: 150, len: 0.6, fn: (o, p) => {
     noise(o, { kind: 'highpass', ff0: 5000, ff1: 2500, a: 0.02, d: 0.4, v: 0.08 });
     tone(o, { f0: 900 * p, f1: 300 * p, a: 0.01, d: 0.4, v: 0.05, vib: [14, 30] });

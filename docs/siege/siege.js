@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=113';
+import * as S from './sim.js?v=114';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=8';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=9';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -30,7 +31,7 @@ const SWIM_PETS = new Set(['whitebeard-godzilla', 'luffy-king-kong', 'shanks-des
 const canSwim = pet => !!pet && pet.kind !== 'artist' && (SWIM_PETS.has(pet.id) || (pet.kind === 'brawler' && SWIM_BRAWLERS.has(pet.baseName)));
 function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 // Deadly Sins each get their own role
-const PET_ROLE = { sloth: 'Sloth', envy: 'Envy' };
+const PET_ROLE = { sloth: 'Sloth', envy: 'Envy', greed: 'Greed' };
 function roleOf(pet) {
   if (PET_ROLE[pet.id]) return PET_ROLE[pet.id];
   if (KIND_ROLE[pet.kind]) return KIND_ROLE[pet.kind];
@@ -83,6 +84,7 @@ const ROLE_DESC = {
   Titan: 'Hurls a huge, slow cosmic ball that homes in on one pest. The pest swallows it and is eaten from the inside for big damage over a few seconds, frozen in place (bosses keep walking). Every so often it opens a black hole over its target that sucks in up to 10 pests, then bursts, hurting them all and dropping them back down the path behind where they were.',
   Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses stay awake and only slow down a little), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
   Envy: 'Spits a thick cloud of poison that rolls out in a wide cone and hangs there, choking every pest inside it, armor or not. Passive: an envious aura that makes every pest near it take more damage from all attacks, yours and your teammate\'s.',
+  Greed: 'Blasts rows of gold coins in a cone. Each coin stops at the first pest it hits, so the closer the pest, the more coins land and the harder it hurts. Passive: a golden aura that makes every pest that dies inside it pay out extra cash, whoever pops it.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -107,7 +109,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [R.kind === 'coins' ? '🔸 Coin blast: rows of coins in a cone, each stops at the first pest it hits' : '', st.gold ? `💰 Golden aura: pests that die within ${st.gold.r.toFixed(1)} tiles pay ${Math.round(st.gold.k * 100)}% more cash` : '', R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -130,6 +132,7 @@ function howItWorks(spec, st, mx) {
       orb: `Throws a cosmic ball every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that flies ${st.orb?.speed} tiles/s and homes in on one pest (if it dies first, the ball turns to the nearest other pest). The pest absorbs it: ${hit(d0, d1)} over ${st.orb?.hold}s in ${st.orb?.pulses} pulses (finishes apply to each), and it can't move meanwhile (bosses can). It aims for pests no other ball is already after`,
       bubble: !st.sleep ? '' : `Blows a dream bubble every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that drifts ${st.bubble?.speed} tiles/s after one pest (if it dies first, the bubble turns to the nearest other pest). It pops on it for ${hit(d0, d1)}, and the pest falls asleep for ${st.sleep?.dur}s (bosses stay awake: only ${Math.round(st.sleep?.boss[0] * 100)}% slower for ${st.sleep?.boss[1]}s, no stacking) and takes ${hit(st.sleep?.dream, mx.sleep?.dream)} more in its dreams over ${st.sleep?.dur}s in ${st.sleep?.pulses} pulses, ignoring armor. The pop also hits pests within ${st.bubble?.pop} tiles for ${Math.round(st.bubble?.popK * 100)}% and makes them drowsy (${Math.round(st.bubble?.drowsy[0] * 100)}% slower for ${st.bubble?.drowsy[1]}s). It aims for pests that aren't asleep yet`,
       spray: !st.spray ? '' : `Sprays a poison cloud every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}: a ${st.spray.cone}° cone toward the target that rolls out to ${two((st.range + st.spray.over).toFixed(1), (mx.range + st.spray.over).toFixed(1), ' tiles')} and hangs there for ${st.spray.dur}s. A pest that stays in it the whole time takes ${hit(d0, d1)}, in ${st.spray.pulses} pulses of ${hit(d0 / st.spray.pulses, d1 / st.spray.pulses)} (finishes apply to each). Hits every pest inside, flyers too, and clouds stack`,
+      coins: !st.coins ? '' : (n => `Blasts ${n} coins every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}: ${st.coins.rows} rows, one right after another, fanned over a ${st.coins.cone}° cone toward the target. Each coin hits the first pest it touches for ${hit(d0 / n, d1 / n)} and stops there (finishes apply to each), so a pest up close takes most of the ${hit(d0, d1)} and one far away only some of it (${hit(dps0, dps1)} per second if every coin lands). Coins fly ${two((st.range + st.coins.over).toFixed(1), (mx.range + st.coins.over).toFixed(1), ' tiles')} and hit flyers too`)(S.coinCount(st.coins)),
       claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
@@ -138,11 +141,12 @@ function howItWorks(spec, st, mx) {
         : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
     }[k];
     if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
-    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble' && k !== 'spray') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble' && k !== 'spray' && k !== 'coins') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
   if (st.envy) { const v = st.envy, v1 = mx.envy; L.push(`👁️ Envious aura (always on): every pest within ${two(v.r.toFixed(1), v1.r.toFixed(1), ' tiles')} takes ${two(Math.round(v.k * 100), Math.round(v1.k * 100), '%')} more damage from everything: every pet, ability and finish, bosses included. Several Envy auras don't stack, the strongest one counts`); }
+  if (st.gold) { const v = st.gold, v1 = mx.gold; L.push(`💰 Golden aura (always on): every pest that dies within ${two(v.r.toFixed(1), v1.r.toFixed(1), ' tiles')} pays ${two(Math.round(v.k * 100), Math.round(v1.k * 100), '%')} more cash, whichever pet popped it. Kill cash goes to every player, so your teammate gets the extra too. Several Greed auras don't stack, the strongest one counts`); }
   if (st.drowse) { const d = st.drowse, d1 = mx.drowse; L.push(`💤 Sleepy aura (always on): every pest within ${two(d.r.toFixed(1), d1.r.toFixed(1), ' tiles')} moves ${two(Math.round(d.slow * 100), Math.round(d1.slow * 100), '%')} slower (bosses half that), flyers and hidden pests too. Stacks with other slows`); }
   if (st.hole) { const h = st.hole, h1 = mx.hole; L.push(`🕳️ Black hole every ${two(h.cd.toFixed(1), h1.cd.toFixed(1), 's')} over the pest it's targeting: for ${h.dur}s it sucks in every pest within ${h.r} tiles (not bosses), up to ${h.cap}. Then, or as soon as it's full, it bursts: ${hit(h.boom, h1.boom)} to every pest it held and every pest within ${h.r} tiles, ignoring armor. The ones it held drop back onto the path ${h.drop[0]}–${h.drop[1]} tiles behind where they were, dazed for ${h.daze}s`); }
   if (st.crystal) { const c = st.crystal, c1 = mx.crystal; L.push(`💎 Crystal every ${two(c.cd.toFixed(1), c1.cd.toFixed(1), 's')}: bursts out under a ground pest within ${two((st.range * c.reach).toFixed(1), (mx.range * c.reach).toFixed(1), ' tiles')}, hitting pests within ${c.r} tiles for ${hit(c.pop, c1.pop)} and knocking them back ${c.knock} tiles (not bosses)`, `The crystal stays on the path with ${hit(c.hp, c1.hp)} health: like a walker, pests that touch it take damage and it loses the same health. When it breaks (or after ${c.life}s) it shatters: ${hit(c.shard, c1.shard)} to every pest within ${c.sr} tiles, flyers too, ignoring armor`); }
@@ -156,17 +160,17 @@ function howItWorks(spec, st, mx) {
   }
   // the finish, with its numbers worked out from this pet's hit
   if (f && k !== 'farm' && k !== 'summon') {
-    const h0 = k === 'music' ? dps0 * 0.3 : d0, h1 = k === 'music' ? dps1 * 0.3 : d1, per = k === 'music' ? 'beat hit' : 'hit';
+    const cn = k === 'coins' ? S.coinCount(st.coins) : 1, h0 = k === 'music' ? dps0 * 0.3 : d0 / cn, h1 = k === 'music' ? dps1 * 0.3 : d1 / cn, per = k === 'music' ? 'beat hit' : k === 'coins' ? 'coin' : 'hit', tox = 0.3 * (st.fin?.toxic || 1);
     const F = {
       Frost: st.slow ? `Frost: its slow gets 10% stronger and 0.4s longer` : `Frost: every hit slows the pest 25% for 0.8s`,
       Rainbow: 'Rainbow: +$2 for every pest it pops itself',
-      Aqua: 'Aqua: each hit has a 20% chance to knock the pest 0.45 tiles back (not bosses)',
+      Aqua: `Aqua: each ${k === 'coins' ? 'coin' : 'hit'} has a ${Math.round((st.fin?.aqua ?? 0.2) * 100)}% chance to knock the pest 0.45 tiles back (not bosses)`,
       Cosmic: 'Cosmic: +0.5 range and sees hidden pests from level 1',
       Shadow: 'Shadow: sees hidden pests from level 1',
       Electric: `Electric: each ${per} zaps the nearest other pest within 1.6 tiles for 50% (${hit(h0 * 0.5, h1 * 0.5)})`,
       Glitch: `Glitch: 15% of hits crit for triple damage (${hit(h0 * 3, h1 * 3)})`,
       Meteor: `Meteor: each ${per} bursts into fire: every other pest within 0.7 tiles takes 35% (${hit(h0 * 0.35, h1 * 0.35)}), ignoring armor`,
-      Toxic: `Toxic: each ${per} poisons the pest for 3s: 30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all). Poison doesn't stack, the strongest counts`,
+      Toxic: `Toxic: each ${per} poisons the pest for 3s: ${k === 'coins' ? `${hit(h0 * tox, h1 * tox)} damage a second` : `30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all)`}. Poison doesn't stack, the strongest counts`,
     }[f];
     if (F) L.push(F);
   }
@@ -1377,6 +1381,9 @@ function eventSfx(ev) {
     case 'dream': return sfx('dream', pan);
     case 'spray': return sfx('spray', pan);
     case 'gas': return sfx('gas', pan);
+    case 'coinHit': return sfx('coinHit', pan);
+    case 'coinDrop': return sfx('coinDrop', pan);
+    case 'gold': return sfx(ev.type === 'boss' ? 'jackpot' : 'goldPay', (ev.x / G.w) * 2 - 1);
     case 'bubFizz': return sfx('bubFizz', pan);
     case 'crystal': return sfx('crystal', pan);
     case 'shatter': return sfx('shatter', pan);
@@ -1432,6 +1439,10 @@ function handleEvents() {
     else if (ev.e === 'bubFizz') bubFizz(ev);
     else if (ev.e === 'spray') { const o = towerObjs.get(ev.id); if (o) { o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; sprayFx(o); } }
     else if (ev.e === 'gas') gasHit(ev);
+    else if (ev.e === 'coins') { const o = towerObjs.get(ev.id), C = S.ROLES.Greed.coins; if (o) { o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; o.userData.rows = Array.from({ length: C.rows }, (_, n) => ({ n, t: n * C.gap / S.TPS })); } }
+    else if (ev.e === 'coinHit') coinHitFx(ev);
+    else if (ev.e === 'coinDrop') coinDropFx(ev);
+    else if (ev.e === 'gold') { goldFx(ev); const a = towerObjs.get(ev.id)?.userData.goldAura; if (a) a.userData.pay = 1; }
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
       o.userData.hop = 1; o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0;
@@ -1610,7 +1621,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.maxLevel(t.spec) ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
-  const fx2 = [st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [st.coins ? 'Coins stop at the first pest they hit: closer pests take more' : '', st.gold ? `Golden aura: pests that die nearby pay ${Math.round(st.gold.k * 100)}% more cash` : '', st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1623,10 +1634,10 @@ function drawPanel() {
     <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
     <div class="fx">${esc(['Never attacks: sends walkers from your hut', "Walkers can't reach flyers", t.spec.finish ? `${t.spec.finish}: ${finNote(t.spec)}` : '', t.spec.size ? `${t.spec.size}: ${sizeNote(t.spec)}` : ''].filter(Boolean).join(' · '))}</div>`
     : `<div class="ts">${stat('Damage', fmt(st.dmg), nx && fmt(nx.dmg))}${stat('Range', st.range.toFixed(1), nx && nx.range.toFixed(1))}${stat('Speed', st.rate.toFixed(2) + '/s', nx && nx.rate.toFixed(2) + '/s')}</div>
-    <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game</div>
+    <div class="tdmg">💥 <b>${Math.round(t.dmg || 0).toLocaleString()}</b> damage dealt this game${st.gold ? `<br>💰 <b>$${Math.round(t.made || 0).toLocaleString()}</b> extra cash from the golden aura` : ''}</div>
     <div class="fx">${fx2.map(esc).join(' · ')}</div>`}
     ${S.abilityOf(t.spec) ? (A => `<div class="abline"><b>${A.icon} ${esc(A.name)}</b> · ${A.cd}s cooldown<br>${esc(A.desc)}</div>`)(S.ABILITIES[S.abilityOf(t.spec)]) : ''}
-    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' || S.ROLES[t.spec.role].kind === 'orb' || S.ROLES[t.spec.role].kind === 'bubble' || S.ROLES[t.spec.role].kind === 'spray') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
+    ${mine && (S.ROLES[t.spec.role].kind === 'single' || S.ROLES[t.spec.role].kind === 'splash' || S.ROLES[t.spec.role].kind === 'orb' || S.ROLES[t.spec.role].kind === 'bubble' || S.ROLES[t.spec.role].kind === 'spray' || S.ROLES[t.spec.role].kind === 'coins') ? `<div class="tg">${['first', 'last', 'strong'].map(m => `<button data-tm="${m}" class="${t.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : ''}
     ${mine ? `<div class="ab"><button class="up" data-up ${!nx || cash < cost ? 'disabled' : ''}>${nx ? `Upgrade $${cost}` : 'Max level'}</button><button class="sell" data-sell>Sell $${Math.floor(t.spent * 0.6)}</button></div>` : `<div class="owner">${esc(G.players.find(p => p.id === t.p)?.name || 'Teammate')}'s pet</div>`}`);
   el.hidden = false;
 }
@@ -1889,6 +1900,7 @@ function frame(now) {
   syncTitan(alpha, dt, time);
   syncSloth(alpha, dt, time);
   syncEnvy(alpha, dt, time);
+  syncGreed(alpha, dt, time);
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;
@@ -2701,6 +2713,173 @@ function syncEnvy(alpha, dt, time) {
     m.eye.position.y = u.hb.position.y + 0.2 * m.sz + (e.poisonT > 0 ? 0.24 * m.sz : 0) + Math.sin(time * 3 + u.phase) * 0.02; m.eye.scale.set(w, Math.max(0.03, w * lid), 1);
     m.feet.rotation.z = time * 1.8; m.foot.material.opacity = (0.45 + 0.2 * Math.sin(time * 6 + u.phase)) * m.k;
   }
+}
+
+// ---------- Greed (Deadly Sin) ----------
+// Real 3D gold coins like the one Greed holds: a thick rim and a cut diamond on both faces. Every coin in the sim is drawn
+// tumbling end over end with a gold streak behind it; each row kicks Greed back with a flash and a puff of banknotes. Spent
+// coins ricochet off and bounce on the ground. Round Greed there's always a golden aura: an engraved gold seal turning on the
+// ground with green gems, coins standing on its edge, and twinkles. Pests inside carry a coin over their heads, and when one
+// dies there it bursts into a fountain of coins that bounce, then fly to Greed. All coins share one instanced mesh.
+const GRD = { gold: 0xffc21f, pale: 0xfff0a8, amber: 0xff9a14, green: 0x1fae5a };
+const COIN_MAX = 700;
+let coinMesh = null, streakMesh = null, starTex = null, sealTex = null, billTex = null, streakTex = null, loose = [], stars = 0;
+const _cm = new THREE.Matrix4(), _cq = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ'), _cp = new THREE.Vector3(), _cs = new THREE.Vector3();
+function greedTextures() {
+  if (starTex) return;
+  slothTextures();   // for the soft round glow
+  const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  // a four-point twinkle
+  let [c, k] = canvas(64), g = k.createRadialGradient(32, 32, 0, 32, 32, 20); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(0, 0, 64, 64);
+  k.fillStyle = '#fff'; k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 4 : 31; k[i ? 'lineTo' : 'moveTo'](32 + Math.sin(a) * r, 32 - Math.cos(a) * r); } k.fill();
+  starTex = new THREE.CanvasTexture(c);
+  // the seal: engraved like a giant coin, with a ring of green gems
+  [c, k] = canvas(512); k.translate(256, 256);
+  g = k.createRadialGradient(0, 0, 30, 0, 0, 254); g.addColorStop(0, 'rgba(255,206,50,.8)'); g.addColorStop(0.5, 'rgba(255,184,26,.56)'); g.addColorStop(0.86, 'rgba(255,168,16,.72)'); g.addColorStop(1, 'rgba(255,170,20,0)');
+  k.fillStyle = g; k.beginPath(); k.arc(0, 0, 254, 0, 6.29); k.fill();
+  const ring = (r, w, col) => { k.strokeStyle = col; k.lineWidth = w; k.beginPath(); k.arc(0, 0, r, 0, 6.29); k.stroke(); };
+  ring(244, 9, 'rgba(178,104,0,.75)'); ring(242, 4, 'rgba(255,236,140,1)'); ring(192, 3, 'rgba(255,226,110,.9)'); ring(120, 2.5, 'rgba(255,226,110,.7)');
+  const dia = (r, a, s, fill, line) => { k.save(); k.rotate(a); k.translate(0, -r); k.beginPath(); k.moveTo(0, -s * 1.35); k.lineTo(s, 0); k.lineTo(0, s * 1.35); k.lineTo(-s, 0); k.closePath(); k.fillStyle = fill; k.fill(); k.strokeStyle = line; k.lineWidth = 3; k.stroke(); k.beginPath(); k.moveTo(0, -s * 1.35); k.lineTo(0, s * 1.35); k.moveTo(-s, 0); k.lineTo(s, 0); k.lineWidth = 1.2; k.stroke(); k.restore(); };
+  for (let i = 0; i < 8; i++) dia(218, i * Math.PI / 4, 13, 'rgba(24,170,86,.95)', 'rgba(255,240,170,1)');
+  for (let i = 0; i < 48; i++) if (i % 6) { k.save(); k.rotate(i * Math.PI / 24); k.fillStyle = 'rgba(255,232,130,.85)'; k.fillRect(-1.5, -226, 3, 16); k.restore(); }
+  for (let i = 0; i < 8; i++) {   // curling filigree between the rings
+    k.save(); k.rotate(i * Math.PI / 4 + Math.PI / 8); k.strokeStyle = 'rgba(255,224,110,.8)'; k.lineWidth = 3.5; k.lineCap = 'round';
+    for (const m of [1, -1]) { k.beginPath(); k.moveTo(0, -126); k.bezierCurveTo(m * 52, -132, m * 62, -186, m * 26, -182); k.bezierCurveTo(m * 8, -178, m * 14, -158, m * 28, -162); k.stroke(); } k.restore();
+  }
+  sealTex = new THREE.CanvasTexture(c); sealTex.anisotropy = 8;
+  // a banknote
+  [c, k] = canvas(64, 32); k.fillStyle = '#2fae62'; k.fillRect(0, 0, 64, 32); k.strokeStyle = '#d6ffd9'; k.lineWidth = 2.5; k.strokeRect(3, 3, 58, 26); k.fillStyle = '#ffd34d'; k.beginPath(); k.moveTo(32, 6); k.lineTo(40, 16); k.lineTo(32, 26); k.lineTo(24, 16); k.fill();
+  billTex = new THREE.CanvasTexture(c);
+  [c, k] = canvas(16, 64); g = k.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,246,190,.95)'); g.addColorStop(0.3, 'rgba(255,196,40,.6)'); g.addColorStop(1, 'rgba(255,150,10,0)'); k.fillStyle = g; k.beginPath(); k.moveTo(2, 0); k.lineTo(14, 0); k.lineTo(8, 64); k.fill();
+  streakTex = new THREE.CanvasTexture(c);
+  for (const t of [starTex, sealTex, billTex, streakTex]) t.colorSpace = THREE.SRGBColorSpace;
+}
+function coinMeshes() {
+  if (!coinMesh) {
+    greedTextures();
+    const paint = (geo, hex) => { const q = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(hex), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+    const disc = new THREE.CylinderGeometry(0.9, 0.9, 0.2, 24); disc.rotateX(Math.PI / 2);
+    const rim = new THREE.TorusGeometry(0.88, 0.15, 8, 24), gem = new THREE.OctahedronGeometry(1, 0); gem.scale(0.5, 0.68, 0.26);
+    const geo = mergeGeometries([paint(disc, 0xffad0f), paint(rim, 0xffd23a), paint(gem, 0xfff0a0)]);
+    coinMesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.25, emissive: 0xd98200, emissiveIntensity: 0.7 }), COIN_MAX);
+    const pl = new THREE.PlaneGeometry(1, 1); pl.translate(0, -0.5, 0); pl.rotateX(-Math.PI / 2); pl.rotateY(Math.PI);   // flat, trailing behind (-z)
+    streakMesh = new THREE.InstancedMesh(pl, new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), 260);
+    coinMesh.frustumCulled = streakMesh.frustumCulled = false; streakMesh.renderOrder = 3; coinMesh.raycast = streakMesh.raycast = () => {};
+  }
+  if (coinMesh.parent !== board) { board.add(coinMesh, streakMesh); loose = []; stars = 0; }
+}
+let coinN = 0;
+function putCoin(x, y, z, s, yaw, pitch, roll = 0) {
+  if (coinN >= COIN_MAX) return;
+  _cm.compose(_cp.set(x, y, z), _cq.setFromEuler(_ce.set(pitch, yaw, roll)), _cs.setScalar(s)); coinMesh.setMatrixAt(coinN++, _cm);
+}
+// a coin thrown loose: it falls, bounces and shrinks away, or (home) flies to Greed after a moment
+function looseCoin(x, y, z, vx, vy, vz, { s = 0.11, life = 0.75, home = null, wait = 0.6 } = {}) {
+  if (loose.length > 320) return;
+  loose.push({ x, y, z, vx, vy, vz, s, life, t: 0, home, wait, yaw: rr(0, 6.28), p: rr(0, 6.28), w: rr(9, 18) });
+}
+function twinkle(x, y, z, s, color = GRD.pale, dur = 0.35, rise = 0) {
+  if (stars > 70) return; stars++;
+  const m = sprite(starTex, color, 1, false); m.material.toneMapped = false; m.renderOrder = 6; const r0 = rr(-0.4, 0.4);
+  gfx(m, dur, f => { m.position.set(x, y + rise * f, z); m.scale.setScalar(Math.max(0.001, s * Math.sin(Math.min(1, f * 1.15 + 0.12) * Math.PI))); m.material.rotation = r0 + f * 0.9; m.material.opacity = 1 - f * f; if (f >= 1) stars--; });
+}
+// one row leaving Greed's hands
+function coinRowFx(o, row) {
+  const f = o.userData.t.face ?? 0, sx = Math.sin(f), cz = Math.cos(f), x = o.position.x + sx * 0.42, z = o.position.z + cz * 0.42, y = 0.62;
+  const gl = sprite(softTex, GRD.gold, 0.95, false); gl.material.toneMapped = false; gl.position.set(x, y, z); gfx(gl, 0.14, k => { gl.scale.setScalar(0.45 + 0.5 * ease.out(k)); gl.material.opacity = 0.9 * (1 - k); });
+  twinkle(x, y + 0.05, z, 0.85, 0xffffff, 0.16);
+  for (let i = 0; i < 6; i++) {   // sparks fanned along the cone
+    const a = f + rr(-0.42, 0.42), L = rr(0.5, 1.1), m = sprite(softTex, i % 2 ? GRD.pale : GRD.amber, 1, false), s = rr(0.05, 0.1); m.material.toneMapped = false;
+    gfx(m, rr(0.16, 0.28), k => { const e = ease.out(k); m.position.set(x + Math.sin(a) * L * e, y - 0.15 * k, z + Math.cos(a) * L * e); m.scale.setScalar(s * (1 - 0.6 * k)); m.material.opacity = 1 - k; });
+  }
+  if (row !== 1) {   // a banknote flutters off
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: billTex, side: THREE.DoubleSide, transparent: true, toneMapped: false })), a = f + Math.PI + rr(-1.3, 1.3), L = rr(0.25, 0.6), ph = rr(0, 6);
+    gfx(m, 1.1, function (k) { const e = ease.out(k); m.position.set(o.position.x + Math.sin(a) * L * e + Math.sin(k * 9 + ph) * 0.06, 0.7 + 0.55 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) - 1.15 * k * k, o.position.z + Math.cos(a) * L * e); m.rotation.set(Math.sin(k * 11 + ph) * 0.9, ph + k * 4, Math.cos(k * 8) * 0.7); m.material.opacity = Math.min(1, (1 - k) * 4); if (k >= 1) { m.geometry.dispose(); m.material.dispose(); } });
+  }
+}
+function coinHitFx(ev) {
+  const o = enemyObjs.get(ev.to), y = (o ? o.position.y : 0) + 0.35, x = o ? (o.position.x + ev.x) / 2 : ev.x, z = o ? (o.position.z + ev.z) / 2 : ev.z;
+  twinkle(x + rr(-0.08, 0.08), y + rr(-0.06, 0.12), z + 0.05, rr(0.38, 0.55), GRD.pale, 0.22);
+  const a = Math.atan2(-ev.ux, -ev.uz) + rr(-1.1, 1.1), v = rr(0.8, 1.7);
+  looseCoin(x, y, z, Math.sin(a) * v, rr(2, 3.4), Math.cos(a) * v, { s: 0.1, life: 0.7 });
+}
+function coinDropFx(ev) { const v = rr(0.9, 1.7); looseCoin(ev.x, 0.36, ev.z, ev.ux * v, rr(0.4, 1.3), ev.uz * v, { s: 0.115, life: 0.75 }); }
+// a pest dying in the golden aura: a fountain of coins that bounce, then stream to Greed, with the extra cash over it
+function goldFx(ev) {
+  const g = towerObjs.get(ev.id), boss = ev.type === 'boss', n = boss ? 46 : Math.min(12, 5 + Math.floor(ev.n / 2));
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rr(-0.3, 0.3), v = rr(0.5, boss ? 2.4 : 1.25); looseCoin(ev.x, 0.35, ev.z, Math.sin(a) * v, rr(3, boss ? 6.2 : 4.6), Math.cos(a) * v, { s: rr(0.09, boss ? 0.17 : 0.125), life: 3, home: g || null, wait: rr(0.5, 0.75) + i * (boss ? 0.012 : 0.025) }); }
+  const gl = sprite(softTex, GRD.gold, 0.9, false); gl.material.toneMapped = false; gl.position.set(ev.x, 0.45, ev.z); const R0 = boss ? 3 : 1.15; gfx(gl, 0.35, k => { gl.scale.setScalar(R0 * (0.35 + 0.65 * ease.out(k))); gl.material.opacity = 0.85 * (1 - k); });
+  ringFx(ev.x, ev.z, boss ? 1.8 : 0.7, GRD.gold, 0.35);
+  for (let i = 0; i < (boss ? 14 : 4); i++) twinkle(ev.x + rr(-0.45, 0.45), rr(0.4, 1.1), ev.z + rr(-0.45, 0.45), rr(0.25, 0.5), i % 2 ? 0xffffff : GRD.pale, rr(0.35, 0.6), 0.3);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const k = c.getContext('2d'), txt = `+$${ev.n}`;
+  k.font = '900 62px "Lilita One", "Arial Rounded MT Bold", Arial, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineJoin = 'round'; k.lineWidth = 14; k.strokeStyle = '#0b4a2a'; k.strokeText(txt, 128, 50);
+  const lg = k.createLinearGradient(0, 18, 0, 80); lg.addColorStop(0, '#fff6b8'); lg.addColorStop(0.5, '#ffcb2e'); lg.addColorStop(1, '#ff9a14'); k.fillStyle = lg; k.fillText(txt, 128, 50);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const m = sprite(tx, 0xffffff, 1, false); m.material.depthTest = false; m.material.toneMapped = false; m.renderOrder = 12; const sz = boss ? 1.9 : 1;
+  gfx(m, boss ? 1.6 : 1.05, f => { const p = f < 0.16 ? 1.35 * ease.out(f / 0.16) : 1 + 0.35 * Math.max(0, 1 - (f - 0.16) / 0.14); m.position.set(ev.x, 1.25 + 0.75 * ease.out(f), ev.z); m.scale.set(1.1 * sz * p, 0.41 * sz * p, 1); m.material.opacity = Math.min(1, (1 - f) * 3.5); if (f >= 1) { tx.dispose(); m.material.dispose(); } });
+}
+function makeGoldAura() {
+  greedTextures();
+  const g = new THREE.Group(), seal = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: sealTex, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }));
+  seal.rotation.x = -Math.PI / 2; seal.position.y = 0.095;
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: GRD.pale, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); wave.rotation.x = -Math.PI / 2; wave.position.y = 0.1;
+  g.add(seal, wave); Object.assign(g.userData, { seal, wave, tw: 0, pay: 0 }); return g;
+}
+function syncGreed(alpha, dt, time) {
+  const greeds = [...towerObjs.values()].filter(o => o.userData.t?.spec.role === 'Greed');
+  if (!greeds.length && !G.coins?.length && !loose.length) { if (coinMesh) coinMesh.count = streakMesh.count = 0; return; }
+  coinMeshes(); coinN = 0; let sn = 0;
+  const gdt = paused ? 0 : dt * speed, reach = [];
+  // coins in flight: tumbling end over end, dipping from Greed's hands to pest height, a streak behind each
+  for (const c of G.coins || []) {
+    if (G.tick < c.at) continue;
+    const x = c.px + (c.x - c.px) * alpha, z = c.pz + (c.z - c.pz) * alpha, yaw = Math.atan2(c.ux, c.uz), age = (G.tick - c.at + alpha) / S.TPS, y = 0.36 + 0.28 * Math.exp(-age * 7);
+    putCoin(x, y, z, 0.125 * Math.min(1, 0.5 + age * 8), yaw, age * 24 + c.id);
+    if (sn < 260) { _cm.compose(_cp.set(x, y, z), _cq.setFromEuler(_ce.set(0, yaw, 0)), _cs.set(0.17, 1, Math.min(0.75, age * 6))); streakMesh.setMatrixAt(sn++, _cm); }
+  }
+  // loose coins
+  for (const c of loose) {
+    c.t += gdt; const w = c.w * gdt;
+    if (c.home && c.t > c.wait && c.home.parent) {   // pulled in to Greed, faster and faster
+      c.pull = (c.pull || 0) + gdt * 1.9; if (c.sx === undefined) { c.sx = c.x; c.sy = c.y; c.sz = c.z; }
+      const k = Math.min(1, c.pull * c.pull * 2.2), h = c.home.position; c.p += w * 1.5;
+      c.x = c.sx + (h.x - c.sx) * k; c.z = c.sz + (h.z - c.sz) * k; c.y = c.sy + (0.62 - c.sy) * k + Math.sin(k * Math.PI) * 0.75;
+      putCoin(c.x, c.y, c.z, c.s * (1 - 0.45 * k), c.yaw, c.p);
+      if (k >= 1) { c.dead = 1; const u = c.home.userData; u.gulp = 1; if (Math.random() < 0.5) twinkle(h.x + rr(-0.2, 0.2), rr(0.6, 0.95), h.z + 0.25, rr(0.22, 0.4), GRD.pale, 0.25); if (gdt) sfx('coinIn', h.x / G.w * 2 - 1); }
+      continue;
+    }
+    c.vy -= 13 * gdt; c.x += c.vx * gdt; c.y += c.vy * gdt; c.z += c.vz * gdt; c.p += w; c.yaw += w * 0.2;
+    if (c.y < 0.13) { c.y = 0.13; if (c.vy < -1) { c.vy *= -0.42; c.vx *= 0.6; c.vz *= 0.6; c.w *= 0.6; } else { c.vy = 0; c.vx *= 0.9; c.vz *= 0.9; c.w *= 0.85; c.p += (Math.PI / 2 - (c.p % Math.PI)) * 0.25; } }
+    const end = c.home && c.home.parent ? 1 : Math.min(1, (c.life - c.t) / 0.2); if (end <= 0) { c.dead = 1; continue; }
+    putCoin(c.x, c.y, c.z, c.s * end, c.yaw, c.p);
+  }
+  loose = loose.filter(c => !c.dead);
+  for (const o of greeds) {
+    const u = o.userData, t = u.t, r = S.towerStats(t.spec, t.level).gold.r, X = o.position.x, Z = o.position.z; reach.push([t.x, t.z, r]);
+    // each row kicks: flash, sound and recoil, timed to the sim's rows
+    if (u.rows?.length) { for (const q of u.rows) { q.t -= gdt; if (q.t <= 0 && gdt > 0) { q.done = 1; u.kick = 1; coinRowFx(o, q.n); sfx('coinRow' + q.n, X / G.w * 2 - 1); } } u.rows = u.rows.filter(q => !q.done); u.idle = 0; }
+    u.kick = Math.max(0, (u.kick || 0) - gdt * 8); u.gulp = Math.max(0, (u.gulp || 0) - gdt * 6); u.idle = (u.idle || 0) + gdt;
+    const b = u.body, f = b.rotation.y, kk = u.kick; b.rotation.order = 'YXZ'; b.rotation.x = -0.2 * kk; b.position.x = -Math.sin(f) * 0.1 * kk; b.position.z = -Math.cos(f) * 0.1 * kk;
+    if (u.idle > 2.2) {   // nothing to shoot: Greed flips a coin, over and over
+      const q = ((time * speed + t.id) % 2.6) / 0.95; if (q < 1 && !paused) putCoin(X + Math.sin(f) * 0.34, 0.85 + 4 * q * (1 - q) * 0.7, Z + Math.cos(f) * 0.34, 0.11, f, q * 25);
+    }
+    // the aura (sized to its reach at its level)
+    let a = u.goldAura; if (!a) { a = u.goldAura = makeGoldAura(); o.add(a); }
+    const v = a.userData; v.pay = Math.max(0, v.pay - gdt * 2.5); a.scale.set(r, 1, r); v.seal.rotation.z += gdt * (0.14 + v.pay * 1.6);
+    v.seal.material.opacity = 0.5 + 0.08 * Math.sin(time * 1.8 + t.id) + 0.4 * v.pay;
+    const w = (time * 0.38 + t.id * 0.3) % 1; v.wave.scale.setScalar(0.12 + 0.86 * w); v.wave.material.opacity = 0.34 * (1 - w) * Math.min(1, w * 6);
+    for (let i = 0; i < 6; i++) { const q = i / 6 * 6.283 - time * 0.22; putCoin(X + Math.sin(q) * r * 0.955, 0.27 + 0.05 * Math.sin(time * 2.2 + i * 1.9), Z + Math.cos(q) * r * 0.955, 0.115, time * 2.4 + i, 0); }
+    v.tw -= gdt; if (v.tw <= 0 && gdt > 0) { v.tw = 0.17; const q = rr(0, 6.28), d = Math.sqrt(Math.random()) * r * 0.95; twinkle(X + Math.sin(q) * d, 0.16, Z + Math.cos(q) * d, rr(0.14, 0.3), Math.random() < 0.25 ? 0x7dffb0 : GRD.pale, rr(0.6, 1.1), rr(0.2, 0.6)); }
+  }
+  // the price on their heads: a coin spinning over every pest inside an aura
+  for (const e of G.enemies) {
+    const o = enemyObjs.get(e.id); if (!o) continue;
+    const u = o.userData; let on = false; if (e.hp > 0 && !e.hole) { const [ex, ez] = S.epos(G, e); on = reach.some(([x, z, r]) => Math.hypot(ex - x, ez - z) <= r); }
+    if (!on && !u.gk) continue;
+    if (on && !u.gk) { sfx('goldMark', o.position.x / G.w * 2 - 1); twinkle(o.position.x, u.hb.position.y + o.position.y + 0.25, o.position.z, 0.45, GRD.pale, 0.3); }
+    u.gk = Math.max(0, Math.min(1, (u.gk || 0) + (on ? 1 : -1) * gdt * 5)); const sz = e.type === 'boss' ? 1.8 : 1, p = ease.out(u.gk);
+    putCoin(o.position.x, o.position.y + u.hb.position.y + 0.2 * sz + (e.poisonT > 0 ? 0.24 * sz : 0) + (u.mark?.k > 0 ? 0.3 * sz : 0) + 0.02 * Math.sin(time * 3 + u.phase) + 0.18 * (1 - p), o.position.z, 0.115 * sz * p, time * 4 + u.phase, 0);
+  }
+  coinMesh.count = coinN; streakMesh.count = sn; coinMesh.instanceMatrix.needsUpdate = true; streakMesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- Space Titans ----------
