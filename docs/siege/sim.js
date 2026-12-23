@@ -157,7 +157,7 @@ export const ROLES = {
   // Candy lobs a syrup bottle every 6 s (1 s flight) that bursts into a huge splash of damage and leaves a purple residue
   // over the whole splash for `residue.dur` s: pests on it (not flyers) are slowed by `slow` and take `dps` x the hit's damage per second.
   Candy:           { cost: 425, range: 4.0, dmg: 21.6, rate: 1 / 6, kind: 'splash', splash: 2.0, lob: 1.0, residue: { dur: 3, slow: 0.2, dps: 0.1 }, icon: '🍬' },
-  Festive:         { cost: 400, range: 2.1, dmg: 9, rate: 0.1875, kind: 'pulse', freeze: 0.675, icon: '❄️' },
+  Festive:         { cost: 400, range: 1.575, dmg: 6.3, rate: 0.16875, kind: 'pulse', freeze: 0.675, icon: '❄️' },
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
@@ -165,7 +165,7 @@ export const ROLES = {
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
-  Olympian:        { cost: 1000, range: 3.7, dmg: 10, rate: 1, kind: 'single', bolt: { dmg: 40, cd: 10, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
+  Olympian:        { cost: 1000, range: 3.7, dmg: 8.5, rate: 0.85, kind: 'single', bolt: { dmg: 34, cd: 10 / 0.85, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
   // Gem Fossils rake a cone in front of them with fast claw swipes (every pest in the cone that's in range, aimed at the target).
   // Every `crystal.cd` s a crystal of their gem bursts out of the ground under a pest within `crystal.reach` x range: `pop` damage
   // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
