@@ -187,7 +187,7 @@ export const ROLES = {
   // tiles/s to `spray.over` tiles past its range and hangs there for `spray.dur` s. Every pest inside takes `dmg` / `spray.pulses`
   // per pulse, ignoring armor. `cos` = cosine of half the cone's angle. Passive: an envious aura makes every pest within `envy.r`
   // tiles take `envy.k` more damage from everything (+`envy.up` per level). Auras don't stack: the strongest one counts.
-  Envy:            { cost: 800, range: 3, dmg: 34, rate: 0.45, kind: 'spray', pierce: true, spray: { speed: 5, over: 0.4, dur: 2, pulses: 5, cone: 60, cos: 0.866 }, envy: { r: 2.3, k: 0.25, up: 0.04 }, icon: '🐍' },
+  Envy:            { cost: 800, range: 3, dmg: 28.9, rate: 0.405, kind: 'spray', pierce: true, spray: { speed: 5, over: 0.4, dur: 2, pulses: 5, cone: 60, cos: 0.866 }, envy: { r: 2.3, k: 0.25, up: 0.04 }, icon: '🐍' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
