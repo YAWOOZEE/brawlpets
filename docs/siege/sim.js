@@ -195,6 +195,12 @@ export const ROLES = {
   // `gold.k` more kill cash (+`gold.up` per level), whoever killed it. Auras don't stack: the strongest one counts.
   // `fin`: finishes that roll or land per hit, evened out for this many small hits (Aqua's chance, Toxic's strength).
   Greed:           { cost: 800, range: 3, dmg: 90, rate: 0.65, kind: 'coins', coins: { rows: 3, per: 5, gap: 4, cone: 44, speed: 7.5, over: 0.4 }, gold: { r: 2.6, k: 0.5, up: 0.075 }, fin: { aqua: 0.05, toxic: 2 }, icon: '💰' },
+  // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
+  // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
+  // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
+  // tiles: `sabre.dmg` once to every pest the blade passes through, ignoring armor. Each Jaeger also has its own natural
+  // disaster as an ability (see ABILITIES and stormStep).
+  Jaeger:          { cost: 1900, range: 4.4, dmg: 69, rate: 0.5, kind: 'missiles', missiles: { n: 4, gap: 4, speed: 6.5, seek: 2.5 }, sabre: { dmg: 74, cd: 8, reach: 2.6, arc: 200, steps: 10, delay: 9 }, fin: { toxic: 0.6 }, icon: '🤖' },
   Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
@@ -262,6 +268,9 @@ export function towerStats(spec, level = 0) {
     spray: r.spray || null,
     // the envious aura: stronger and a little wider each level
     envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
+    missiles: r.missiles || null,
+    // the sabre grows like the missiles: damage with damage, how often with attack speed, reach with range
+    sabre: r.sabre ? { ...r.sabre, dmg: r.sabre.dmg * (sz.dmg || 1) * up, cd: r.sabre.cd / ((sz.rate || 1) * powi(1.1, level)), reach: r.sabre.reach * (1 + 0.06 * level) } : null,
     coins: r.coins || null, fin: r.fin || null,
     // the golden aura: richer and a little wider each level
     gold: r.gold ? { ...r.gold, k: r.gold.k + r.gold.up * level, r: r.gold.r * (1 + 0.06 * level) } : null,
@@ -459,7 +468,7 @@ function kill(g, e, t) {
   if (extra) { rich.t.made = (rich.t.made || 0) + extra; const [x, z] = epos(g, e); g.events.push({ e: 'gold', id: rich.t.id, x, z, n: extra, type: e.type }); }
   if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
     const [amt, reach] = P.deathHeal, [x, z] = epos(g, e);
-    for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < reach) o.hp = Math.min(o.max, o.hp + o.max * amt);
+    for (const o of g.enemies) if (o.hp > 0 && o !== e && !(o.dryT > 0) && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < reach) o.hp = Math.min(o.max, o.hp + o.max * amt);
     g.events.push({ e: 'burst', x, z, r: reach, color: 0x7dff6a });
   }
   if (P.child) for (let i = 0; i < P.child[1]; i++) {
@@ -904,6 +913,7 @@ export function step(g) {
   // Envy auras: every pest inside one takes more damage from everything (the strongest aura counts).
   const jealous = [];
   for (const t of g.towers) if (t.spec.role === 'Envy') { const E = towerStats(t.spec, t.level).envy; jealous.push([t.x, t.z, E.r, E.k]); }
+  const walls = g.storms?.length ? stormStep(g) : null;   // Jaeger disasters: they set how pests move this tick
   // Pests move, heal and take poison.
   for (const e of g.enemies) {
     e.pd = e.d;
@@ -915,9 +925,16 @@ export function step(g) {
     if (e.gasT > 0) e.gasT -= DT;   // choking in an Envy cloud (looks only)
     if (e.sleepT > 0) e.sleepT -= DT;   // asleep from a Sloth bubble (looks only; the hold itself is frozeT)
     if (e.cosT > 0) e.cosT -= DT;   // absorbing a Titan's cosmic ball (looks only; the hold itself is frozeT)
-    if (e.hole) { /* caught in a black hole: goes nowhere until it bursts */ }
+    if (e.hole || e.twist) { /* caught in a black hole or carried by a tornado (which moves it) */ }
     else if (e.frozeT > 0) e.frozeT -= DT;
-    else e.d += e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * (1 - e.drowsy) * DT;
+    else if (e.confT > 0) e.d = Math.max(0, e.d - e.speed * 0.8 * DT);   // lost in a sandstorm: walks the wrong way
+    else e.d = Math.max(0, e.d + (e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * (1 - e.drowsy) * (1 - (e.ss || 0)) + (e.dv || 0)) * DT);
+    if (e.confT > 0) e.confT -= DT;
+    if (e.dryT > 0) e.dryT -= DT;
+    if (walls && !e.flying) for (const w of walls) {   // a Landslide's rock wall across the path (bosses smash through)
+      const q = w.ds[e.lane || 0]; if (q == null || e.pd > q || e.d <= q) continue;
+      if (isBoss(e)) w.broken = 1; else e.d = q;
+    }
     if (e.slowT > 0) { e.slowT -= DT; if (e.slowT <= 0) e.slowF = 0; }
     if (e.vulnT > 0) e.vulnT -= DT;
     if (e.poisonT > 0) {
@@ -928,7 +945,7 @@ export function step(g) {
     }
     const P = PESTS[e.type];
     if (P.heal && e.hp > 0 && g.tick % 15 === 0) {
-      { for (const o of g.enemies) if (o.hp > 0 && o !== e && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal); }
+      { for (const o of g.enemies) if (o.hp > 0 && o !== e && !(o.dryT > 0) && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < 1.5) o.hp = Math.min(o.max, o.hp + o.max * P.heal); }
     }
     if (e.hp > 0 && e.d >= g.paths[e.lane || 0].total) {
       // Bosses hit for BOSS_LEAK x their listed leak, times the share of their health they still have (at least 1)
@@ -940,7 +957,7 @@ export function step(g) {
   // Delayed ability hits (missiles) and timed buffs.
   if (g.pending.length) {
     const now = g.pending.filter(h => h.at <= g.tick); g.pending = g.pending.filter(h => h.at > g.tick);
-    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else if (h.bolt) boltHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
+    for (const h of now) { const t = g.towers.find(x => x.id === h.t) || { p: h.p, spec: {} }; if (h.shell) shellHit(g, t, h); else if (h.bolt) boltHit(g, t, h); else if (h.sky) skyHit(g, t, h); else blast(g, t, h.x, h.z, h.r, h.dmg, true); }
   }
   if (g.buffs.length) g.buffs = g.buffs.filter(b => b.until > g.tick);
   if (g.puddles?.length) {   // Candy residue: pests on it are slowed and take damage every tick (ignores armor, like poison)
@@ -963,6 +980,7 @@ export function step(g) {
     if (st.bolt) boltTick(g, t, st, a);
     if (st.crystal) crystalTick(g, t, st, a);
     if (st.hole) holeTick(g, t, st, a);
+    if (st.sabre) sabreTick(g, t, st, a);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -1028,6 +1046,17 @@ export function step(g) {
       g.events.push({ e: 'spray', id: t.id, c: id });
       continue;
     }
+    if (st.kind === 'missiles') {   // Jaeger: a salvo of homing missiles at random pests
+      const M = st.missiles; let pool = [];
+      for (let i = 0; i < M.n; i++) {
+        if (!pool.length) pool = inRange.slice();
+        const tg = pool.splice(Math.floor(g.rnd() * pool.length), 1)[0], [tx, tz] = epos(g, tg), d0 = hyp(tx - t.x, tz - t.z);
+        if (!i) t.face = Math.atan2(tx - t.x, tz - t.z);
+        (g.missiles ||= []).push({ id: g.nextId++, t: t.id, p: t.p, to: tg.id, at: g.tick + i * M.gap, x: t.x, z: t.z, px: t.x, pz: t.z, d0, dmg: dmg / M.n, det: !!(st.detect || a.detect) });
+      }
+      g.events.push({ e: 'salvo', id: t.id, n: M.n });
+      continue;
+    }
     if (st.kind === 'coins') {   // Greed: rows of coins fanned toward where the pest will be when they get there
       const sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1) * (1 - (e.drowsy || 0)), pa = g.paths[e.lane || 0];
       const [ax, az] = posAt(pa, Math.min(pa.total, e.d + sp * (hyp(ex - t.x, ez - t.z) / st.coins.speed + st.coins.gap * DT)));
@@ -1066,6 +1095,7 @@ export function step(g) {
   if (g.dreams?.length) dreamTick(g);    // ...and the pests dreaming
   if (g.clouds?.length) cloudTick(g);    // Envy's poison clouds
   if (g.coins?.length) moveCoins(g);     // Greed's coins in flight
+  if (g.missiles?.length) moveMissiles(g); // Jaeger missiles in flight
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
   g.enemies = g.enemies.filter(e => e.hp > 0);
@@ -1105,6 +1135,8 @@ export function stateHash(g) {
   for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
   for (const c of g.clouds || []) { mix(c.id); mix(c.n); mix(Math.round(c.ux * 10000)); mix(Math.round(c.uz * 10000)); }
   for (const c of g.coins || []) { mix(c.id); mix(Math.round(c.x * 10000)); mix(Math.round(c.z * 10000)); }
+  for (const m of g.missiles || []) { mix(m.id); mix(m.to); mix(Math.round(m.x * 10000)); mix(Math.round(m.z * 10000)); }
+  for (const q of g.storms || []) { mix(q.id); mix(Math.round((q.d || q.x || 0) * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
   return (h >>> 0).toString(36);
 }
@@ -1130,9 +1162,25 @@ export const ABILITIES = {
   roar:     { pet: 'garp-titan-x', name: 'Sonic Roar', icon: '📢', cd: 45, color: 0xc9b6ff, desc: 'A roar that hits everything in range, crushes bosses and slows them down.' },
   gear5:    { pet: 'gear-5-luffy-spacegodzilla', name: 'Drums of Liberation', icon: '🥁', cd: 60, color: 0xffffff,
               desc: 'A giant rubber fist slams down for massive damage, every pest on the map bounces in place, and ALL pets (yours and your teammate\'s) hit 30% harder and 25% faster for 10 s.' },
+  // Disaster Jaegers
+  avalanche:    { pet: 'jaeger-avalanche', name: 'Avalanche', icon: '🏔️', cd: 40, color: 0xcfe8ff, desc: 'A roaring wall of snow thunders back up the path, burying every pest it rolls over.' },
+  blizzard:     { pet: 'jaeger-blizzard', name: 'Whiteout', icon: '❄️', cd: 45, color: 0x8fd8ff, desc: 'A howling blizzard rages around it: pests crawl through the snow, take damage and keep freezing solid.' },
+  cyclone:      { pet: 'jaeger-cyclone', name: 'Eye of the Storm', icon: '🌀', cd: 45, color: 0x3fe0d0, desc: 'A giant cyclone spins up over the biggest crowd, drags every pest into its eye and then blows apart.' },
+  drought:      { pet: 'jaeger-drought', name: 'Bone Dry', icon: '🏜️', cd: 50, color: 0xff9a4d, desc: 'The ground cracks and dries out: pests on it wither away by a share of their full health, lose their armor and can\'t be healed.' },
+  earthquake:   { pet: 'jaeger-earthquake', name: 'Magnitude 9', icon: '💥', cd: 55, color: 0xffb84a, desc: 'Three huge tremors shake the whole map, each one hurting and knocking down every pest on the ground.' },
+  flood:        { pet: 'jaeger-flood', name: 'Flash Flood', icon: '💧', cd: 50, color: 0x3fb4ff, desc: 'Water bursts out and floods the ground: pests in it are swept back down the path until it drains away.' },
+  hailstorm:    { pet: 'jaeger-hailstorm', name: 'Hail Mary', icon: '🧊', cd: 40, color: 0xa9b8ff, desc: 'Giant hailstones hammer down on pests all around, chilling whatever they smash into.' },
+  heatwave:     { pet: 'jaeger-heatwave', name: 'Heat Dome', icon: '☀️', cd: 45, color: 0xffa02e, desc: 'A dome of blazing heat. The longer a pest stays inside, the hotter it gets and the more it burns.' },
+  landslide:    { pet: 'jaeger-landslide', name: 'Landslide', icon: '🪨', cd: 45, color: 0xc08a4a, desc: 'Boulders crash down and block the path. Pests pile up behind the wall until it bursts apart on them. Bosses smash through it.' },
+  sandstorm:    { pet: 'jaeger-sandstorm', name: 'Desert Fury', icon: '🏝️', cd: 50, color: 0xffc85a, desc: 'A towering wall of sand sweeps across the whole map. Blinded pests lose their way and walk backwards, and hidden ones are revealed.' },
+  thunderstorm: { pet: 'jaeger-thunderstorm', name: 'Supercell', icon: '⛈️', cd: 45, color: 0xffe24a, desc: 'A black storm cloud gathers and hurls lightning at pest after pest, each bolt jumping to the ones beside it.' },
+  tornado:      { pet: 'jaeger-tornado', name: 'Twister', icon: '🌪️', cd: 50, color: 0x8ff0c8, desc: 'A tornado tears back down the path, picking up every pest it meets and dropping them far behind.' },
+  tsunami:      { pet: 'jaeger-tsunami', name: 'Tsunami', icon: '🌊', cd: 60, color: 0x2fd0e0, desc: 'A colossal wave rises at your den and crashes down the entire path, throwing every pest on the ground back.' },
+  eruption:     { pet: 'jaeger-volcanic-eruption', name: 'Eruption', icon: '🌋', cd: 45, color: 0xff5a1e, desc: 'Its volcano blows: lava bombs rain down on the path and leave burning pools of lava.' },
+  wildfire:     { pet: 'jaeger-wildfire', name: 'Wildfire', icon: '🔥', cd: 40, color: 0xff7a1e, desc: 'Sets pests alight. The fire jumps from pest to pest, and it can burn through a whole crowd.' },
 };
 const AB_BY_PET = Object.fromEntries(Object.entries(ABILITIES).map(([k, a]) => [a.pet, k]));
-export const abilityOf = spec => spec && spec.role === 'Kaiju' ? AB_BY_PET[spec.pet] || null : null;
+export const abilityOf = spec => spec && (spec.role === 'Kaiju' || spec.role === 'Jaeger') ? AB_BY_PET[spec.pet] || null : null;
 
 const isBoss = e => !!PESTS[e.type].boss;
 function pestsNear(g, x, z, r, flyers = true) {
@@ -1188,6 +1236,218 @@ function blast(g, t, x, z, r, dmg, flyers = true) {
 const stun = (e, s, bossS = s * 0.3) => { e.frozeT = Math.max(e.frozeT, isBoss(e) ? bossS : s); };
 const slowE = (e, f, s) => { e.slowF = Math.max(e.slowF, f); e.slowT = Math.max(e.slowT, s); };
 const P2 = (g, e) => { const [x, z] = epos(g, e); return [Math.round(x * 100) / 100, Math.round(z * 100) / 100]; };
+
+// ---------- Disaster Jaegers ----------
+export const MISSILE_HIT = 0.28;
+function moveMissiles(g) {
+  const M = ROLES.Jaeger.missiles, step = M.speed * DT;
+  for (const m of g.missiles) {
+    if (g.tick < m.at) continue;
+    m.px = m.x; m.pz = m.z;
+    let e = g.enemies.find(x => x.id === m.to && x.hp > 0 && !x.hole);
+    if (!e) {   // its pest is gone: on to the nearest one
+      let bd = M.seek;
+      for (const x of g.enemies) {
+        if (x.hp <= 0 || x.hole || (x.hidden && !m.det)) continue;
+        const [ex, ez] = epos(g, x), d = hyp(ex - m.x, ez - m.z); if (d < bd) { bd = d; e = x; }
+      }
+      if (!e) { m.gone = 1; g.events.push({ e: 'missileHit', id: m.t, m: m.id, x: m.x, z: m.z }); continue; }
+      m.to = e.id;
+    }
+    const [ex, ez] = epos(g, e), dx = ex - m.x, dz = ez - m.z, d = hyp(dx, dz);
+    if (d > step + MISSILE_HIT) { m.x += dx / d * step; m.z += dz / d * step; continue; }
+    m.gone = 1;
+    const t = towerOr(g, m.t, m.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: false };
+    g.events.push({ e: 'missileHit', id: m.t, m: m.id, to: e.id, x: ex, z: ez });
+    onHit(g, t, st, e, m.dmg);
+  }
+  g.missiles = g.missiles.filter(m => !m.gone);
+}
+// The Chain Sabre: slides out for `delay` ticks, then the blade turns one step a tick through its arc, hitting each pest once.
+function sabreTick(g, t, st, a) {
+  const B = st.sabre, det = st.detect || a.detect, reach = B.reach * a.range;
+  if (t.sab) {
+    const q = t.sab;
+    if (g.tick < q.at) return;
+    const w = B.arc * 0.0174532925199 / B.steps, an = q.side * (q.k + 0.5 - B.steps / 2) * w, s = sinS(an), c = cosS(an), ux = q.dx * c + q.dz * s, uz = q.dz * c - q.dx * s, lim = cosS(w * 0.75), ids = [];
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || e.hole || (e.hidden && !det) || q.hit.includes(e.id)) continue;
+      const [ex, ez] = epos(g, e), dx = ex - t.x, dz = ez - t.z, d = hyp(dx, dz);
+      if (d > reach || (d > 0.3 && dx * ux + dz * uz < d * lim)) continue;
+      q.hit.push(e.id); ids.push(e.id); onHit(g, t, { ...st, pierce: true }, e, q.dmg);
+    }
+    if (ids.length) g.events.push({ e: 'sabreHit', id: t.id, ids });
+    if (++q.k >= B.steps) t.sab = null;
+    return;
+  }
+  if (t.scd === undefined) t.scd = B.cd * 0.4;
+  if (t.scd > 0) { t.scd -= DT * a.rate; return; }
+  const near = pestsNear(g, t.x, t.z, reach * 0.95).filter(e => !e.hole && (!e.hidden || det)); if (!near.length) return;
+  const [x, z] = epos(g, near[0]), L = Math.max(0.01, hyp(x - t.x, z - t.z));
+  t.scd = B.cd; t.sside = t.sside === 1 ? -1 : 1; t.face = Math.atan2(x - t.x, z - t.z);
+  t.sab = { at: g.tick + B.delay, k: 0, dx: (x - t.x) / L, dz: (z - t.z) / L, side: t.sside, dmg: B.dmg * a.dmg, hit: [] };
+  g.events.push({ e: 'sabre', id: t.id, face: t.face, side: t.sside, reach });
+}
+
+// Their disasters. STORM[key] starts one (false = nothing to hit); the ones that last live in g.storms and run in stormStep.
+const addStorm = (g, t, key, o) => { const s = { id: g.nextId++, key, t: t.id, p: t.p, born: g.tick, ...o }; (g.storms ||= []).push(s); return s; };
+const secs = n => Math.round(n * TPS);
+const lead = (g, t, r, flyers = true) => pestsNear(g, t.x, t.z, r, flyers)[0];
+// how far along each lane's path passes the point (x, z), or null if it doesn't come by
+function laneSpots(g, x, z, r) {
+  return g.paths.map(p => { let best = null, bd = r; for (let d = 0; d <= p.total; d += 0.1) { const [px, pz] = posAt(p, d), q = hyp(px - x, pz - z); if (q < bd) { bd = q; best = d; } } return best; });
+}
+export const ST = { avalanche: { speed: 4.5, len: 8, r: 0.95 }, blizzard: { r: 3.8, dur: 7 }, cyclone: { r: 3, dur: 4.5, eye: 1.8 }, drought: { r: 4.2, dur: 8 }, earthquake: { n: 3, gap: 0.8, first: 0.2, dmg: 1 }, flood: { r: 4.4, dur: 4.5 },
+  hailstorm: { n: 24, gap: 4, reach: 6, r: 0.7, fall: 0.5 }, heatwave: { r: 4, dur: 6 }, landslide: { dur: 6, r: 1.5 }, sandstorm: { dur: 2.8 }, thunderstorm: { dur: 7.2, gap: 12, reach: 6.5 }, tornado: { speed: 1.8, dur: 4.5, r: 1, cap: 14 },
+  tsunami: { dur: 3.6 }, eruption: { n: 12, gap: 4, reach: 6, r: 0.9, pool: 5, first: 0.8 }, wildfire: { dur: 9, burn: 5, jump: 1.3 } };
+const STORM = {
+  avalanche(g, t, D, R) { const e = lead(g, t, R * 1.6, false); if (!e) return false; const p = g.paths[e.lane || 0], d = Math.min(p.total, e.d + 1.2); addStorm(g, t, 'avalanche', { D, lane: e.lane || 0, d, pd: d, end: Math.max(0, d - ST.avalanche.len), hit: [] }); return true; },
+  blizzard(g, t, D) { if (!lead(g, t, ST.blizzard.r)) return false; addStorm(g, t, 'blizzard', { D, x: t.x, z: t.z, r: ST.blizzard.r, until: g.tick + secs(ST.blizzard.dur) }); return true; },
+  cyclone(g, t, D, R) {
+    const pool = pestsNear(g, t.x, t.z, R * 1.5); if (!pool.length) return false;
+    let best = null, bn = -1; for (const e of pool) { const [x, z] = epos(g, e), n = pestsNear(g, x, z, ST.cyclone.r).length; if (n > bn) { bn = n; best = [x, z]; } }
+    addStorm(g, t, 'cyclone', { D, x: best[0], z: best[1], r: ST.cyclone.r, until: g.tick + secs(ST.cyclone.dur) }); return true;
+  },
+  drought(g, t, D) { if (!lead(g, t, ST.drought.r)) return false; addStorm(g, t, 'drought', { D, x: t.x, z: t.z, r: ST.drought.r, lv: t.level, until: g.tick + secs(ST.drought.dur) }); return true; },
+  earthquake(g, t, D) { if (!g.enemies.some(e => e.hp > 0 && !e.flying)) return false; addStorm(g, t, 'earthquake', { D, x: t.x, z: t.z, until: g.tick + secs(ST.earthquake.first + ST.earthquake.gap * (ST.earthquake.n - 1)) + 1 }); return true; },
+  flood(g, t, D) { if (!lead(g, t, ST.flood.r, false)) return false; addStorm(g, t, 'flood', { D, x: t.x, z: t.z, r: ST.flood.r, until: g.tick + secs(ST.flood.dur) }); return true; },
+  hailstorm(g, t, D) { if (!lead(g, t, ST.hailstorm.reach)) return false; addStorm(g, t, 'hailstorm', { D, x: t.x, z: t.z, r: ST.hailstorm.reach, until: g.tick + ST.hailstorm.n * ST.hailstorm.gap }); return true; },
+  heatwave(g, t, D) { if (!lead(g, t, ST.heatwave.r)) return false; addStorm(g, t, 'heatwave', { D, x: t.x, z: t.z, r: ST.heatwave.r, until: g.tick + secs(ST.heatwave.dur) }); return true; },
+  landslide(g, t, D, R, ev) {   // just ahead of the leading pest
+    const e = lead(g, t, R * 1.4, false); if (!e) return false;
+    const p = g.paths[e.lane || 0], [x, z] = posAt(p, Math.min(p.total - 0.6, e.d + 0.9)), ds = laneSpots(g, x, z, 0.55).map(d => d == null ? null : d - 0.35);
+    addStorm(g, t, 'landslide', { D, x, z, ds, until: g.tick + secs(ST.landslide.dur) });
+    for (const o of pestsNear(g, x, z, ST.landslide.r, false)) { hurt(g, t, o, D * 3, true); stun(o, 0.8, 0.2); }
+    ev.tx = x; ev.tz = z; return true;
+  },
+  sandstorm(g, t, D) { if (!g.enemies.some(e => e.hp > 0)) return false; addStorm(g, t, 'sandstorm', { D, x: -1, hit: [], until: g.tick + secs(ST.sandstorm.dur) }); return true; },
+  thunderstorm(g, t, D) { if (!lead(g, t, ST.thunderstorm.reach)) return false; addStorm(g, t, 'thunderstorm', { D, x: t.x, z: t.z, r: ST.thunderstorm.reach, until: g.tick + secs(ST.thunderstorm.dur) }); return true; },
+  tornado(g, t, D, R) { const e = lead(g, t, R * 1.6); if (!e) return false; const d = Math.min(g.paths[e.lane || 0].total, e.d + 0.5); addStorm(g, t, 'tornado', { D, lane: e.lane || 0, d, pd: d, got: [], until: g.tick + secs(ST.tornado.dur) }); return true; },
+  tsunami(g, t, D) { if (!g.enemies.some(e => e.hp > 0 && !e.flying)) return false; addStorm(g, t, 'tsunami', { D, d: 1, hit: [], until: g.tick + secs(ST.tsunami.dur) }); return true; },
+  eruption(g, t, D, R, ev) {
+    const E = ST.eruption, pool = pestsNear(g, t.x, t.z, E.reach, false); if (!pool.length) return false;
+    ev.shots = [];
+    for (let i = 0; i < E.n; i++) {   // aimed where the pest will be
+      const e = pool[Math.floor(g.rnd() * pool.length)], at = secs(E.first) + i * E.gap, p = g.paths[e.lane || 0], [x, z] = posAt(p, Math.min(p.total, e.d + e.speed * (0.5 + g.rnd() * 0.5) * at * DT));
+      g.pending.push({ at: g.tick + at, t: t.id, p: t.p, x, z, r: E.r, dmg: D * 1.2, sky: 'lava', D });
+      ev.shots.push([x, z, at * DT]);
+    }
+    return true;
+  },
+  wildfire(g, t, D, R) {
+    const pool = pestsNear(g, t.x, t.z, R * 1.5).slice(0, 3); if (!pool.length) return false;
+    const s = addStorm(g, t, 'wildfire', { D, lit: [], until: g.tick + secs(ST.wildfire.dur) });
+    for (const e of pool) { hurt(g, t, e, D * 1.5, true); ignite(g, s, e, null); } return true;
+  },
+};
+function ignite(g, s, e, from) { if (e.hp <= 0) return; s.lit.push(e.id); e.fireT = ST.wildfire.burn; e.fireS = s.id; g.events.push({ e: 'ignite', to: e.id, from }); }
+// something falling out of the sky: a hailstone (chills) or a lava bomb (leaves a burning pool)
+function skyHit(g, t, h) {
+  for (const e of pestsNear(g, h.x, h.z, h.r, h.sky !== 'lava')) { hurt(g, t, e, h.dmg, true); if (h.sky === 'hail') slowE(e, isBoss(e) ? 0.15 : 0.3, 1.5); }
+  if (h.sky === 'lava') (g.puddles ||= []).push({ t: t.id, p: t.p, x: h.x, z: h.z, r: h.r, f: 0.1, dps: h.D * 0.25, lava: 1, until: g.tick + secs(ST.eruption.pool) });
+  g.events.push({ e: h.sky === 'hail' ? 'hailHit' : 'lavaHit', id: t.id, x: h.x, z: h.z, r: h.r });
+}
+// Runs every disaster for one tick, before the pests move. Sets e.ss (how much slower) and e.dv (tiles/s it's dragged).
+function stormStep(g) {
+  const walls = [];
+  for (const e of g.enemies) { e.ss = 0; e.dv = 0; }
+  for (const s of g.storms) {
+    const age = g.tick - s.born, t = towerOr(g, s.t, s.p), D = s.D, pulse = n => age % n === 0, hit = (e, k) => hurt(g, t, e, D * k, true);
+    const inside = (flyers = true) => pestsNear(g, s.x, s.z, s.r, flyers).filter(e => !e.hole);
+    const slow = (e, f) => { e.ss = Math.max(e.ss, f); };
+    let over = s.until !== undefined && g.tick >= s.until;
+    switch (s.key) {
+      case 'avalanche': {
+        const A = ST.avalanche; s.pd = s.d; s.d = Math.max(s.end, s.d - A.speed * DT);
+        const [x, z] = posAt(g.paths[s.lane], s.d), ids = [];
+        for (const e of pestsNear(g, x, z, A.r, false)) { if (e.hole || e.twist || s.hit.includes(e.id)) continue; s.hit.push(e.id); ids.push(e.id); hit(e, 3); if (!isBoss(e)) e.d = Math.max(0, e.d - 1); stun(e, 2, 0.5); }
+        if (ids.length) g.events.push({ e: 'buried', ids });
+        over = s.d <= s.end; break;
+      }
+      case 'blizzard': for (const e of inside()) { slow(e, isBoss(e) ? 0.2 : 0.45); if (pulse(15)) hit(e, 0.3); if (age && pulse(60) && !isBoss(e)) { e.frozeT = Math.max(e.frozeT, 0.8); g.events.push({ e: 'iced', to: e.id }); } } break;
+      case 'cyclone':
+        for (const e of inside()) {
+          if (pulse(10)) hit(e, 0.17);
+          if (isBoss(e)) { slow(e, 0.4); continue; }
+          const p = g.paths[e.lane || 0], [x, z] = epos(g, e), [ax, az] = posAt(p, Math.min(p.total, e.d + 0.2)), d = hyp(x - s.x, z - s.z);
+          slow(e, 1); if (d > 0.3) e.dv = hyp(ax - s.x, az - s.z) < d ? 1.7 : -1.7;
+        }
+        if (over) { const ids = []; for (const e of pestsNear(g, s.x, s.z, ST.cyclone.eye)) { hit(e, 1.5); stun(e, 0.6, 0.1); ids.push(e.id); } g.events.push({ e: 'cycloneBoom', x: s.x, z: s.z, r: s.r, ids }); }
+        break;
+      case 'drought': for (const e of inside()) { e.dryT = 0.3; if (pulse(15)) { e.armor = 0; hurt(g, t, e, e.max * (isBoss(e) ? 0.004 : 0.02 + 0.002 * s.lv) + D * 0.12, true); } } break;
+      case 'earthquake':
+        if (age >= secs(ST.earthquake.first) && (age - secs(ST.earthquake.first)) % secs(ST.earthquake.gap) === 0) { for (const e of g.enemies) if (e.hp > 0 && !e.flying && !e.hole) { hit(e, ST.earthquake.dmg); stun(e, 0.7, 0.15); } g.events.push({ e: 'tremor', id: s.t, x: s.x, z: s.z, n: (age - secs(ST.earthquake.first)) / secs(ST.earthquake.gap) }); }
+        break;
+      case 'flood': for (const e of inside(false)) { if (isBoss(e)) slow(e, 0.35); else { slow(e, 1); e.dv = -0.75; } if (pulse(15)) hit(e, 0.25); } break;
+      case 'hailstorm':
+        if (pulse(ST.hailstorm.gap)) {
+          const pool = inside(), f = ST.hailstorm.fall; if (!pool.length) break;
+          const e = pool[Math.floor(g.rnd() * pool.length)], p = g.paths[e.lane || 0], sp = e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1), [x, z] = posAt(p, Math.min(p.total, e.d + sp * f));
+          g.pending.push({ at: g.tick + secs(f), t: s.t, p: s.p, x, z, r: ST.hailstorm.r, dmg: D * 1.1, sky: 'hail' }); g.events.push({ e: 'hailFall', x, z, dur: f });
+        }
+        break;
+      case 'heatwave': {
+        const ins = new Set(inside());
+        for (const e of g.enemies) if (ins.has(e)) { e.heat = Math.min(5, (e.heat || 0) + DT); if (pulse(10)) hit(e, 0.06 + 0.06 * e.heat); } else if (e.heat > 0) e.heat = Math.max(0, e.heat - 2 * DT);
+        break;
+      }
+      case 'landslide':
+        if (over || s.broken) { over = true; for (const e of pestsNear(g, s.x, s.z, ST.landslide.r + 0.3, false)) hit(e, 4); g.events.push({ e: 'wallBreak', x: s.x, z: s.z, r: ST.landslide.r + 0.3 }); } else walls.push(s);
+        break;
+      case 'sandstorm': {
+        s.x = -1 + (g.w + 2) * age / secs(ST.sandstorm.dur);
+        for (const e of g.enemies) {
+          if (e.hp <= 0 || e.hole || s.hit.includes(e.id)) continue; const [x] = epos(g, e); if (x > s.x || x < s.x - 1.2) continue;
+          s.hit.push(e.id); e.hidden = false; if (isBoss(e)) slowE(e, 0.35, 2.5); else e.confT = 2.5; hit(e, 1.6); g.events.push({ e: 'blinded', to: e.id });
+        }
+        break;
+      }
+      case 'thunderstorm':
+        if (age && pulse(ST.thunderstorm.gap)) {
+          const pool = inside(); if (!pool.length) break;
+          const e = pool[Math.floor(g.rnd() * pool.length)], [x, z] = epos(g, e), ch = pestsNear(g, x, z, 1.6).filter(o => o !== e).slice(0, 2);
+          g.events.push({ e: 'superBolt', x, z, sx: s.x, sz: s.z, ch: ch.map(o => P2(g, o)) }); hit(e, 1.5); for (const o of ch) hit(o, 0.6);
+        }
+        break;
+      case 'tornado': {
+        const T = ST.tornado; s.pd = s.d; s.d = Math.max(0, s.d - T.speed * DT); if (s.d <= 0) over = true;
+        const [x, z] = posAt(g.paths[s.lane], s.d);
+        for (const e of pestsNear(g, x, z, T.r)) {
+          if (isBoss(e)) { slow(e, 0.4); if (pulse(10)) hit(e, 0.5); continue; }
+          if (e.hole || e.twist || (e.lane || 0) !== s.lane || s.got.length >= T.cap) continue;
+          e.twist = s.id; s.got.push(e.id); g.events.push({ e: 'lifted', to: e.id });
+        }
+        for (const e of g.enemies) if (e.twist === s.id) {
+          if (e.hole) { e.twist = 0; continue; }
+          e.d = Math.max(0, Math.min(s.d + 0.12 * (s.got.indexOf(e.id) % 5 - 2), g.paths[s.lane].total)); if (pulse(10)) hit(e, 0.45);
+          if (over) { e.twist = 0; stun(e, 0.8); }
+        }
+        if (over) g.events.push({ e: 'twisterEnd', x, z });
+        break;
+      }
+      case 'tsunami': {
+        s.d = Math.max(0, 1 - age / secs(ST.tsunami.dur));
+        for (const e of g.enemies) {
+          if (e.hp <= 0 || e.flying || e.hole || e.twist || s.hit.includes(e.id) || e.d < g.paths[e.lane || 0].total * s.d) continue;
+          s.hit.push(e.id); g.events.push({ e: 'swept', to: e.id }); e.d = Math.max(0, e.d - (isBoss(e) ? 0.4 : 2)); slowE(e, isBoss(e) ? 0.15 : 0.35, 3); hit(e, 2.4);
+        }
+        break;
+      }
+      case 'wildfire':
+        for (const e of [...g.enemies]) {
+          if (e.fireS !== s.id || !(e.fireT > 0) || e.hp <= 0) continue;
+          if (pulse(8)) { const [x, z] = epos(g, e); for (const o of pestsNear(g, x, z, ST.wildfire.jump)) if (!o.hole && !s.lit.includes(o.id)) ignite(g, s, o, e.id); }
+          e.fireT -= DT; if (pulse(5)) hit(e, 1.15 / 6);
+        }
+        if (over) for (const e of g.enemies) if (e.fireS === s.id) e.fireT = 0;
+        break;
+    }
+    if (over) s.gone = 1;
+  }
+  g.storms = g.storms.filter(s => !s.gone);
+  if (!g.storms.length) for (const e of g.enemies) { e.ss = e.dv = 0; if (e.heat) e.heat = 0; }   // the last one is over: back to normal
+  return walls.length ? walls : null;
+}
 
 function castAbility(g, t) {
   const key = abilityOf(t.spec); if (!key || t.ab > 0) return false;
@@ -1305,6 +1565,7 @@ function castAbility(g, t) {
     g.buffs.push({ all: true, dmg: 1.3, rate: 1.25, until: g.tick + 10 * TPS });
     Object.assign(ev, { tx: Math.round(cx * 100) / 100, tz: Math.round(cz * 100) / 100, r: 5, dur: 10 });
   }
+  else if (STORM[key]) ok = STORM[key](g, t, D, R, ev);
   if (!ok) { g.events.push({ e: 'abfail', id: t.id }); return false; }
   t.ab = A.cd * TPS;
   g.events.push(ev);

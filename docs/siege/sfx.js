@@ -73,6 +73,7 @@ function noise(dst, { kind = 'lowpass', ff0, ff1 = ff0, q = 1, t = 0, a = 0.003,
 function clink(dst, f, t = 0, v = 0.05, d = 0.2) {
   [[1, 1, 1], [1.52, 0.6, 0.7], [2.31, 0.35, 0.45]].forEach(([m, k, l]) => { if (f * m < 15000) tone(dst, { f0: f * m, f1: f * m * 0.995, t, a: 0.001, d: d * l, v: v * k }); });
 }
+const K = () => 1 / Math.max(1, speed);   // long sounds run shorter at 2x and 3x, like the thing they belong to
 function coinRow(o, p, n) {
   const up = [1, 1.12, 1.26][n];
   noise(o, { kind: 'bandpass', ff0: 1900 * up, ff1: 500, q: 0.8, a: 0.001, d: 0.07, v: 0.26 });   // the pump: a tight knock of air...
@@ -369,6 +370,118 @@ const SOUNDS = {
   } },
   // coins landing in Greed's hands: quick soft tinks
   coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
+  // ---- Disaster Jaegers ----
+  // a missile leaving its pod: a hollow thunk, then the motor's rising hiss
+  missile: { gap: 55, len: 0.5, fn: (o, p) => {
+    tone(o, { type: 'triangle', f0: 230 * p, f1: 80, a: 0.002, d: 0.07, v: 0.16 });
+    noise(o, { kind: 'bandpass', ff0: 700 * p, ff1: 3000 * p, q: 1.1, t: 0.015, a: 0.03, d: 0.3, v: 0.17 });
+    noise(o, { kind: 'highpass', ff0: 4500, ff1: 7000, t: 0.02, a: 0.02, d: 0.2, v: 0.045 });
+  } },
+  // and hitting: a tight little pop with a thump under it
+  missileHit: { gap: 55, len: 0.4, fn: (o, p) => {
+    noise(o, { ff0: 3200 * p, ff1: 240, a: 0.001, d: 0.17, v: 0.22 });
+    tone(o, { f0: 170 * p, f1: 48, a: 0.002, d: 0.17, v: 0.2 });
+    noise(o, { kind: 'bandpass', ff0: 4200, ff1: 1800, q: 2, a: 0.001, d: 0.05, v: 0.08 });
+  } },
+  // the Chain Sabre sliding out: seven plates ratcheting into place, each a step higher, and a ring as it locks
+  sabreOut: { gap: 160, len: 0.8, big: true, fn: (o, p) => {
+    for (let i = 0; i < 7; i++) { const t = i * 0.036; noise(o, { kind: 'bandpass', ff0: (1700 + i * 260) * p, q: 5, t, a: 0.001, d: 0.03, v: 0.3 }); tone(o, { type: 'square', f0: (420 + i * 75) * p, f1: (300 + i * 60) * p, t, a: 0.001, d: 0.025, v: 0.05, lp: 3500 }); }
+    [1760, 2637, 3951].forEach((f, i) => tone(o, { f0: f * p, f1: f * p * 1.01, t: 0.25, a: 0.004, d: 0.4 - i * 0.08, v: 0.045 - i * 0.01 }));
+  } },
+  // the swing: a big heavy whoosh rising and falling, steel singing in it, the chain rattling
+  sabre: { gap: 160, len: 0.95, big: true, fn: (o, p) => {
+    noise(o, { kind: 'bandpass', ff0: 350 * p, ff1: 2600 * p, q: 1.3, a: 0.15, d: 0.24, v: 0.42 });
+    noise(o, { kind: 'bandpass', ff0: 2400 * p, ff1: 500, q: 1, t: 0.17, a: 0.02, d: 0.3, v: 0.25 });
+    tone(o, { type: 'sawtooth', f0: 520 * p, f1: 1500 * p, a: 0.13, d: 0.28, v: 0.045, lp: 4000 });
+    tone(o, { f0: 2100 * p, f1: 2900 * p, a: 0.12, d: 0.45, v: 0.04, vib: [26, 50] });
+    for (let i = 0; i < 9; i++) noise(o, { kind: 'bandpass', ff0: R(2800, 4600), q: 7, t: 0.05 + i * 0.045, a: 0.001, d: 0.02, v: 0.12 });
+  } },
+  sabreHit: { gap: 60, len: 0.45, fn: (o, p) => {
+    noise(o, { kind: 'highpass', ff0: 2200, ff1: 5000, a: 0.001, d: 0.07, v: 0.24 }); noise(o, { ff0: 1400, ff1: 160, a: 0.002, d: 0.13, v: 0.22 });
+    [2350, 3520, 5100].forEach((f, i) => tone(o, { f0: f * p, f1: f * p * 0.98, a: 0.001, d: 0.26 - i * 0.06, v: 0.05 - i * 0.012 }));
+  } },
+  // Their disasters. `K` stretches the long ones to match the game's speed.
+  // Avalanche: a crack high up, then a roar that swells and thunders past
+  j_avalanche: { gap: 300, len: 3, big: true, fn: (o, p) => { const k = K();
+    noise(o, { kind: 'highpass', ff0: 1800, ff1: 900, a: 0.001, d: 0.12, v: 0.3 }); tone(o, { f0: 180, f1: 50, a: 0.002, d: 0.25, v: 0.25 });
+    noise(o, { ff0: 260, ff1: 1100, t: 0.08, a: 0.7 * k, d: 1.5 * k, v: 0.6 }); noise(o, { kind: 'bandpass', ff0: 900, ff1: 3200, q: 0.6, t: 0.1, a: 0.8 * k, d: 1.2 * k, v: 0.2 });
+    tone(o, { type: 'sawtooth', f0: 38, f1: 52, t: 0.1, a: 0.5 * k, d: 1.6 * k, v: 0.24, lp: 160, vib: [11, 7] });
+    for (let i = 0; i < 12; i++) tone(o, { f0: R(70, 130), f1: 40, t: (0.2 + i * 0.13) * k, a: 0.004, d: 0.12, v: 0.13 });
+  } },
+  buried: { gap: 120, len: 0.5, fn: (o, p) => { noise(o, { ff0: 1500 * p, ff1: 220, a: 0.004, d: 0.24, v: 0.32 }); tone(o, { f0: 120 * p, f1: 50, a: 0.004, d: 0.16, v: 0.2 }); } },
+  // Whiteout: two howling winds sliding against each other, icy bells blowing about in them
+  j_blizzard: { gap: 300, len: 8, big: true, fn: (o) => { const k = K();
+    for (let i = 0; i < 4; i++) { const t = i * 1.6 * k; noise(o, { kind: 'bandpass', ff0: i % 2 ? 950 : 480, ff1: i % 2 ? 520 : 1250, q: 5, t, a: 0.8 * k, d: 1.5 * k, v: 0.42 }); tone(o, { f0: i % 2 ? 610 : 430, f1: i % 2 ? 420 : 660, t, a: 0.8 * k, d: 1.3 * k, v: 0.035, vib: [5, 14] }); }
+    noise(o, { kind: 'highpass', ff0: 5200, ff1: 6500, a: 1 * k, d: 5.4 * k, v: 0.05 }); noise(o, { ff0: 300, ff1: 200, a: 0.5 * k, d: 5.8 * k, v: 0.16 });
+    for (let i = 0; i < 18; i++) tone(o, { f0: R(2200, 4600), t: R(0, 6) * k, a: 0.003, d: 0.35, v: 0.018 });
+  } },
+  iced: { gap: 110, len: 0.5, fn: (o, p) => { [1568, 2093, 3136].forEach((f, i) => tone(o, { type: 'triangle', f0: f * p, f1: f * p * 1.03, t: i * 0.025, a: 0.002, d: 0.25, v: 0.05 })); noise(o, { kind: 'highpass', ff0: 6000, ff1: 3500, a: 0.001, d: 0.09, v: 0.12 }); } },
+  // Eye of the Storm: a spinning whoosh, faster and higher every turn
+  j_cyclone: { gap: 300, len: 5.2, big: true, fn: (o) => { const k = K(); let t = 0;
+    noise(o, { ff0: 180, ff1: 700, a: 1.5 * k, d: 3 * k, v: 0.35 });
+    for (let i = 0; t < 4.2; i++) { const d = Math.max(0.17, 0.62 - i * 0.045); noise(o, { kind: 'bandpass', ff0: 360 + i * 70, ff1: 820 + i * 130, q: 2.4, t: t * k, a: d * 0.5 * k, d: d * 0.75 * k, v: 0.3 }); t += d; }
+    tone(o, { type: 'sawtooth', f0: 60, f1: 210, a: 2 * k, d: 2.4 * k, v: 0.08, lp: 700, vib: [6, 8] });
+  } },
+  cycloneBoom: { gap: 200, len: 1.3, big: true, fn: (o) => { tone(o, { f0: 130, f1: 28, a: 0.003, d: 0.8, v: 0.42 }); noise(o, { ff0: 5000, ff1: 180, a: 0.004, d: 0.8, v: 0.42 }); noise(o, { kind: 'bandpass', ff0: 2600, ff1: 500, q: 0.8, t: 0.05, a: 0.03, d: 0.7, v: 0.22 }); } },
+  // Bone Dry: a rattlesnake, the ground creaking and splitting, and a hot shimmer
+  j_drought: { gap: 300, len: 4, big: true, fn: (o) => { const k = K();
+    for (let i = 0; i < 26; i++) noise(o, { kind: 'bandpass', ff0: 5200 + (i % 2) * 900, q: 3, t: i * 0.036 * k, a: 0.004, d: 0.022, v: 0.13 * Math.sin((i + 1) / 27 * Math.PI) });
+    for (let i = 0; i < 15; i++) { const t = (0.25 + i * R(0.09, 0.13)) * k; noise(o, { kind: 'bandpass', ff0: R(700, 2300), ff1: R(300, 700), q: 3, t, a: 0.001, d: R(0.03, 0.1), v: R(0.15, 0.35) }); if (i % 3 === 0) tone(o, { type: 'sawtooth', f0: R(110, 170), f1: R(55, 80), t, a: 0.004, d: 0.22, v: 0.08, lp: 600 }); }
+    tone(o, { f0: 880, f1: 830, t: 0.4, a: 0.9 * k, d: 2.2 * k, v: 0.03, vib: [7, 16] }); tone(o, { f0: 1318, f1: 1245, t: 0.5, a: 0.9 * k, d: 2 * k, v: 0.02, vib: [8, 20] }); noise(o, { kind: 'bandpass', ff0: 500, ff1: 350, q: 0.8, a: 0.8 * k, d: 2.4 * k, v: 0.14 });
+  } },
+  // Magnitude 9: a warning groan from below; each tremor is its own slam
+  j_earthquake: { gap: 300, len: 3.2, big: true, fn: (o) => { const k = K(); tone(o, { type: 'sawtooth', f0: 31, f1: 46, a: 0.3 * k, d: 2.4 * k, v: 0.34, lp: 130, vib: [9, 8] }); noise(o, { ff0: 130, ff1: 240, a: 0.3 * k, d: 2.4 * k, v: 0.6 }); } },
+  tremor: { gap: 200, len: 1.3, big: true, fn: (o, p) => {
+    tone(o, { f0: 105 * p, f1: 24, a: 0.003, d: 0.75, v: 0.55 }); noise(o, { ff0: 1500, ff1: 90, a: 0.003, d: 0.6, v: 0.6 });
+    for (let i = 0; i < 9; i++) noise(o, { kind: 'bandpass', ff0: R(350, 1600), q: 2.5, t: 0.1 + i * R(0.05, 0.08), a: 0.001, d: 0.06, v: 0.2 * (1 - i * 0.08) });
+  } },
+  // Flash Flood: water bursting out, rushing, and bubbling away
+  j_flood: { gap: 300, len: 5.4, big: true, fn: (o) => { const k = K();
+    noise(o, { ff0: 3400, ff1: 500, a: 0.02, d: 0.6, v: 0.42 }); tone(o, { f0: 150, f1: 55, a: 0.01, d: 0.4, v: 0.25 });
+    noise(o, { kind: 'bandpass', ff0: 700, ff1: 1100, q: 0.6, t: 0.1, a: 0.6 * k, d: 3.6 * k, v: 0.36 }); noise(o, { kind: 'highpass', ff0: 3500, ff1: 2600, t: 0.1, a: 0.6 * k, d: 3.2 * k, v: 0.06 });
+    for (let i = 0; i < 30; i++) { const f = R(280, 900); tone(o, { f0: f, f1: f * R(1.4, 2.1), t: R(0.1, 4.3) * k, a: 0.004, d: 0.07, v: 0.06 }); }
+  } },
+  // Hail Mary: a cold rumble overhead; each stone whistles in and smashes like glass
+  j_hailstorm: { gap: 300, len: 3.4, big: true, fn: (o) => { const k = K(); noise(o, { ff0: 420, ff1: 130, a: 0.1, d: 1.6, v: 0.45 }); tone(o, { f0: 75, f1: 38, a: 0.05, d: 1.2, v: 0.22 }); noise(o, { kind: 'bandpass', ff0: 700, ff1: 1000, q: 3, a: 0.6 * k, d: 2.4 * k, v: 0.2 }); for (let i = 0; i < 30; i++) noise(o, { kind: 'bandpass', ff0: R(3000, 6000), q: 6, t: R(0.3, 3) * k, a: 0.001, d: 0.02, v: 0.1 }); } },
+  hailHit: { gap: 70, len: 0.5, fn: (o, p) => { noise(o, { ff0: 2600, ff1: 200, a: 0.001, d: 0.12, v: 0.28 }); tone(o, { f0: 190 * p, f1: 60, a: 0.002, d: 0.11, v: 0.2 }); for (let i = 0; i < 4; i++) tone(o, { type: 'triangle', f0: R(2100, 4800), t: 0.01 + i * R(0.015, 0.035), a: 0.001, d: 0.14, v: 0.045 }); } },
+  // Heat Dome: a whoomph as it lights, then a droning, shimmering burn
+  j_heatwave: { gap: 300, len: 6.4, big: true, fn: (o) => { const k = K();
+    noise(o, { ff0: 200, ff1: 2000, a: 0.16, d: 0.5, v: 0.5 }); tone(o, { f0: 60, f1: 130, a: 0.12, d: 0.5, v: 0.28 });
+    [220, 277, 330].forEach((f, i) => tone(o, { type: 'sawtooth', f0: f, f1: f * 1.06, t: 0.2, a: 1.4 * k, d: 4 * k, v: 0.032, lp: 1100, vib: [4 + i, 3] })); noise(o, { kind: 'bandpass', ff0: 420, ff1: 800, q: 0.7, t: 0.2, a: 1.5 * k, d: 4 * k, v: 0.26 });
+    for (let i = 0; i < 34; i++) noise(o, { kind: 'bandpass', ff0: R(1500, 4000), q: 4, t: R(0.4, 5.6) * k, a: 0.001, d: 0.025, v: 0.14 });
+  } },
+  // Landslide: rocks tumbling in one on top of another, and the last one settling
+  j_landslide: { gap: 300, len: 1.8, big: true, fn: (o) => { noise(o, { ff0: 300, ff1: 700, a: 0.2, d: 0.7, v: 0.45 }); for (let i = 0; i < 12; i++) { const t = 0.24 + i * 0.028 + R(0, 0.03) + (i > 9 ? 0.15 : 0); tone(o, { f0: R(90, 170), f1: 42, t, a: 0.002, d: 0.16, v: 0.24 }); noise(o, { kind: 'bandpass', ff0: R(500, 1300), ff1: 300, q: 1.6, t, a: 0.001, d: 0.09, v: 0.3 }); } } },
+  wallBreak: { gap: 200, len: 1.4, big: true, fn: (o) => { tone(o, { f0: 120, f1: 30, a: 0.002, d: 0.6, v: 0.45 }); noise(o, { ff0: 3000, ff1: 140, a: 0.002, d: 0.6, v: 0.5 }); for (let i = 0; i < 12; i++) noise(o, { kind: 'bandpass', ff0: R(500, 2000), ff1: 350, q: 2, t: 0.1 + i * R(0.04, 0.075), a: 0.001, d: 0.06, v: 0.24 * (1 - i / 14) }); } },
+  // Desert Fury: a dry hissing wall of wind coming, passing and leaving, a low horn inside it
+  j_sandstorm: { gap: 300, len: 3.8, big: true, fn: (o) => { const k = K();
+    noise(o, { kind: 'bandpass', ff0: 500, ff1: 2100, q: 0.7, a: 1.2 * k, d: 1.9 * k, v: 0.5 }); noise(o, { kind: 'highpass', ff0: 3800, ff1: 6500, a: 1.3 * k, d: 1.6 * k, v: 0.13 }); noise(o, { ff0: 240, ff1: 420, a: 0.9 * k, d: 2 * k, v: 0.4 });
+    [98, 147].forEach(f => tone(o, { type: 'sawtooth', f0: f, f1: f * 0.94, t: 0.1, a: 0.6 * k, d: 1.9 * k, v: 0.07, lp: 620, vib: [5, 3] }));
+  } },
+  blinded: { gap: 170, len: 0.5, fn: (o, p) => { tone(o, { f0: 760 * p, f1: 340 * p, a: 0.01, d: 0.32, v: 0.05, vib: [11, 80] }); noise(o, { kind: 'bandpass', ff0: 3200, ff1: 1600, q: 1, a: 0.02, d: 0.2, v: 0.1 }); } },
+  // Supercell: thunder rolling in and rain; each bolt cracks
+  j_thunderstorm: { gap: 300, len: 7.6, big: true, fn: (o) => { const k = K();
+    noise(o, { ff0: 700, ff1: 70, a: 0.03, d: 2, v: 0.6 }); for (let i = 0; i < 6; i++) tone(o, { f0: R(55, 85), f1: 32, t: 0.15 + i * 0.24, a: 0.03, d: 0.35, v: 0.2 }); noise(o, { kind: 'highpass', ff0: 2600, ff1: 3200, a: 0.8 * k, d: 6 * k, v: 0.07 }); noise(o, { ff0: 160, ff1: 110, t: 2 * k, a: 1.5 * k, d: 3.6 * k, v: 0.4 });
+  } },
+  superBolt: { gap: 130, len: 0.9, fn: (o, p) => { noise(o, { kind: 'highpass', ff0: 2400 * p, ff1: 6000, a: 0.001, d: 0.09, v: 0.34 }); noise(o, { ff0: 5200, ff1: 130, t: 0.02, a: 0.002, d: 0.5, v: 0.36 }); tone(o, { type: 'sawtooth', f0: 1500 * p, f1: 70, a: 0.001, d: 0.15, v: 0.1, lp: 5000 }); tone(o, { f0: 95, f1: 32, t: 0.03, a: 0.004, d: 0.4, v: 0.26 }); } },
+  // Twister: a freight train, wobbling as it goes round
+  j_tornado: { gap: 300, len: 5, big: true, fn: (o) => { const k = K();
+    noise(o, { ff0: 220, ff1: 380, a: 0.6 * k, d: 3.8 * k, v: 0.55 }); for (let i = 0; i < 14; i++) noise(o, { kind: 'bandpass', ff0: i % 2 ? 1150 : 700, ff1: i % 2 ? 720 : 1200, q: 2.6, t: i * 0.3 * k, a: 0.14 * k, d: 0.24 * k, v: 0.26 }); tone(o, { type: 'sawtooth', f0: 92, f1: 70, a: 0.7 * k, d: 3.5 * k, v: 0.09, lp: 420, vib: [7, 9] }); tone(o, { f0: 520, f1: 780, a: 1.5 * k, d: 2.6 * k, v: 0.03, vib: [3.3, 90] });
+  } },
+  lifted: { gap: 110, len: 0.5, fn: (o, p) => { tone(o, { f0: 300 * p, f1: 1050 * p, a: 0.02, d: 0.3, v: 0.07, vib: [15, 40] }); noise(o, { kind: 'bandpass', ff0: 600, ff1: 2400, q: 1.5, a: 0.04, d: 0.22, v: 0.14 }); } },
+  twisterEnd: { gap: 200, len: 0.9, big: true, fn: (o) => { noise(o, { kind: 'bandpass', ff0: 2200, ff1: 300, q: 1, a: 0.01, d: 0.6, v: 0.32 }); for (let i = 0; i < 5; i++) tone(o, { f0: R(130, 200), f1: 60, t: 0.1 + i * 0.06, a: 0.002, d: 0.1, v: 0.16 }); } },
+  // Tsunami: the sea drawing back, then a wall of water thundering down the path
+  j_tsunami: { gap: 300, len: 4.6, big: true, fn: (o) => { const k = K();
+    noise(o, { kind: 'bandpass', ff0: 2600, ff1: 700, q: 0.8, a: 0.2, d: 0.5, v: 0.22 }); [73, 110, 147].forEach(f => tone(o, { type: 'sawtooth', f0: f, f1: f * 1.04, a: 0.4, d: 1.4 * k, v: 0.07, lp: 500 }));
+    noise(o, { ff0: 350, ff1: 2300, t: 0.25, a: 0.9 * k, d: 2.8 * k, v: 0.62 }); noise(o, { kind: 'highpass', ff0: 2600, ff1: 5000, t: 0.4, a: 1 * k, d: 2.4 * k, v: 0.11 }); tone(o, { f0: 48, f1: 36, t: 0.3, a: 0.7 * k, d: 2.6 * k, v: 0.32, vib: [6, 5] });
+  } },
+  swept: { gap: 100, len: 0.5, fn: (o, p) => { noise(o, { kind: 'bandpass', ff0: 1900 * p, ff1: 600, q: 0.9, a: 0.004, d: 0.28, v: 0.26 }); tone(o, { f0: 330 * p, f1: 720 * p, t: 0.03, a: 0.005, d: 0.09, v: 0.07 }); } },
+  // Eruption: pressure building for a moment, then the top blows and bombs go up
+  j_eruption: { gap: 300, len: 2.6, big: true, fn: (o) => { tone(o, { type: 'sawtooth', f0: 45, f1: 95, a: 0.1, d: 0.12, v: 0.25, lp: 300 }); tone(o, { f0: 125, f1: 24, t: 0.12, a: 0.003, d: 1.1, v: 0.55 }); noise(o, { ff0: 4200, ff1: 110, t: 0.12, a: 0.004, d: 1.4, v: 0.6 }); for (let i = 0; i < 12; i++) { const t = 0.15 + i * 0.045; noise(o, { kind: 'bandpass', ff0: 500, ff1: 1900, q: 1.4, t, a: 0.02, d: 0.16, v: 0.16 }); } } },
+  lavaHit: { gap: 90, len: 1, fn: (o, p) => { tone(o, { f0: 140 * p, f1: 38, a: 0.002, d: 0.3, v: 0.32 }); noise(o, { ff0: 2400, ff1: 160, a: 0.002, d: 0.34, v: 0.36 }); noise(o, { kind: 'highpass', ff0: 3600, ff1: 5600, t: 0.1, a: 0.05, d: 0.55, v: 0.07 }); for (let i = 0; i < 3; i++) { const f = R(160, 300); tone(o, { f0: f, f1: f * 1.8, t: 0.25 + i * 0.13, a: 0.004, d: 0.07, v: 0.07 }); } } },
+  // Wildfire: a match-strike, a whoosh of flame, and crackling
+  j_wildfire: { gap: 300, len: 5, big: true, fn: (o) => { const k = K(); noise(o, { kind: 'highpass', ff0: 5000, ff1: 2200, a: 0.03, d: 0.16, v: 0.24 }); noise(o, { ff0: 300, ff1: 2100, t: 0.1, a: 0.12, d: 0.6, v: 0.5 }); noise(o, { kind: 'bandpass', ff0: 480, ff1: 700, q: 0.6, t: 0.3, a: 0.6 * k, d: 3.6 * k, v: 0.24 }); for (let i = 0; i < 44; i++) noise(o, { kind: 'bandpass', ff0: R(900, 4200), q: 3.5, t: R(0.2, 4.4) * k, a: 0.001, d: R(0.01, 0.04), v: R(0.08, 0.26) }); } },
+  ignite: { gap: 90, len: 0.45, fn: (o, p) => { noise(o, { kind: 'bandpass', ff0: 420 * p, ff1: 1900 * p, q: 0.8, a: 0.05, d: 0.25, v: 0.3 }); noise(o, { kind: 'highpass', ff0: 4200, a: 0.002, d: 0.05, v: 0.09 }); } },
   orbFizz: { gap: 150, len: 0.6, fn: (o, p) => {
     noise(o, { kind: 'highpass', ff0: 5000, ff1: 2500, a: 0.02, d: 0.4, v: 0.08 });
     tone(o, { f0: 900 * p, f1: 300 * p, a: 0.01, d: 0.4, v: 0.05, vib: [14, 30] });

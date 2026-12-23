@@ -5,10 +5,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flapMaterial, wingAngle, bodyLift, FLAP } from './flap.js?v=5';
-import * as S from './sim.js?v=114';
+import * as S from './sim.js?v=115';
 import { Lobby, Lockstep, listLobbies, sweepLobbies, encodeLoadout, decodeLoadout } from './net.js?v=4';
+import { initJaeger } from './jaeger.js?v=1';
 import { THEMES } from './themes.js?v=11';
-import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=9';
+import { play as sfx, cycleSfx, sfxLevel, setSfxSpeed } from './sfx.js?v=10';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,7 +19,7 @@ let ME = 'Y';   // your player id in the game: your tag key once Brawl Pets says
 
 // ---------- data ----------
 let PETS = [], BYID = {}, MODELS = new Set(), CLASSES = {}, RIVALS = [], COINCFG = null;
-const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil', titan: 'Titan' };
+const KIND_ROLE = { artist: 'Artist', candy: 'Candy', fruit: 'Farm', plush: 'Summoner', olympian: 'Olympian', event: 'Festive', kaiju: 'Kaiju', gem: 'Fossil', titan: 'Titan', jaeger: 'Jaeger' };
 const BRAWLER_ROLES = ['Damage Dealer', 'Tank', 'Marksman', 'Artillery', 'Controller', 'Assassin', 'Support'];
 const KIND_COLOR = { brawler: 0x4dc3ff, artist: 0xb07bff, candy: 0xff6fb5, fruit: 0xffb02e, plush: 0x3fd6c6, olympian: 0xf5c542, event: 0xff4d5e, kaiju: 0x3dff9a, sin: 0xd4145a, titan: 0x7b8cff, gem: 0x3ee0d0, jaeger: 0xff8a3d, toy: 0x3d6bff, patient: 0x3ddcb0, alchemy: 0xc77a2e, prism: 0xe6a8ff };
 // Pets that can be placed on water. Brawler pets: the brawlers whose trait lets them move over
@@ -85,6 +86,7 @@ const ROLE_DESC = {
   Sloth: 'Blows a big, slow dreamy bubble that drifts after a pest and pops on it. The pest it hits falls fast asleep and gets hurt in its dreams (bosses stay awake and only slow down a little), and the pop makes pests around it drowsy. Passive: a sleepy aura that slows every pest near it.',
   Envy: 'Spits a thick cloud of poison that rolls out in a wide cone and hangs there, choking every pest inside it, armor or not. Passive: an envious aura that makes every pest near it take more damage from all attacks, yours and your teammate\'s.',
   Greed: 'Blasts rows of gold coins in a cone. Each coin stops at the first pest it hits, so the closer the pest, the more coins land and the harder it hurts. Passive: a golden aura that makes every pest that dies inside it pay out extra cash, whoever pops it.',
+  Jaeger: 'Fires salvos of homing missiles, each at a random pest in range. Every few seconds its Chain Sabre slides out and sweeps through everything around it in a wide arc, armor or not. Plus its own natural disaster as a special ability.',
   Festive: 'Sends out a freezing ring that stops every pest around it for a moment.',
   Kaiju: 'Breathes a beam that burns its target, everything around it and every pest in its path, ignoring armor. Plus a special ability. Very expensive. Bring several different Kaiju and place one of each.',
   Summoner: 'Never attacks. Sends little walkers out of your hut, back down the path. A walker hits the first pest it touches for all its health and loses the pest\'s health; if it survives it keeps going. Upgrades send more, more often, and tougher ones. Walkers can\'t reach flyers.',
@@ -109,7 +111,7 @@ function effectsList(spec, st) {
   const R = S.ROLES[spec.role];
   if (R.kind === 'summon') return ['🧸 Sends walkers out of your hut', summonLine(spec, 0), 'Walkers hit hidden pests, not flyers', 'Finishes work on walker hits', `Up to ${S.SLOT_LIMIT} per game`];
   if (R.kind === 'farm') return ['🌾 Makes cash every wave', 'Never attacks', 'Boosted by Support and Artist pets', `Up to ${S.SLOT_LIMIT} per game`];
-  return [R.kind === 'coins' ? '🔸 Coin blast: rows of coins in a cone, each stops at the first pest it hits' : '', st.gold ? `💰 Golden aura: pests that die within ${st.gold.r.toFixed(1)} tiles pay ${Math.round(st.gold.k * 100)}% more cash` : '', R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
+  return [st.missiles ? `🚀 ${st.missiles.n} homing missiles a salvo, each at a random pest` : '', st.sabre ? `⚔️ Chain Sabre: a wide sword sweep every ${st.sabre.cd.toFixed(0)}s that ignores armor` : '', R.kind === 'coins' ? '🔸 Coin blast: rows of coins in a cone, each stops at the first pest it hits' : '', st.gold ? `💰 Golden aura: pests that die within ${st.gold.r.toFixed(1)} tiles pay ${Math.round(st.gold.k * 100)}% more cash` : '', R.kind === 'spray' ? '☁️ Poison cloud: a wide cone that hangs in the air and hurts every pest inside, again and again' : '', st.envy ? `👁️ Envious aura: pests within ${st.envy.r.toFixed(1)} tiles take ${Math.round(st.envy.k * 100)}% more damage from everything` : '', R.kind === 'bubble' ? '🫧 Slow dream bubble: puts the pest it pops on to sleep, and it takes damage in its dreams' : '', st.drowse ? `💤 Sleepy aura: slows every pest within ${st.drowse.r.toFixed(1)} tiles by ${Math.round(st.drowse.slow * 100)}%` : '', R.kind === 'orb' ? '🪐 Homing cosmic ball: big damage over time, holds the pest still' : '', st.hole ? `🕳️ Black hole every ${st.hole.cd.toFixed(0)}s: sucks in up to ${st.hole.cap} pests, then bursts` : '', R.kind === 'claw' ? 'Claw swipes hit every pest in a cone' : '', st.crystal ? `💎 Crystal every ${st.crystal.cd.toFixed(0)}s: knockback, blocks, shatters` : '', R.kind === 'splash' ? 'Splash damage' : '', R.kind === 'stomp' ? 'Hits everything in range' : '', R.kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests' : '', st.bolt ? `⚡ Calls lightning every ${st.bolt.cd.toFixed(1)}s` : '',
     st.aura ? 'Boosts nearby pets' : '', R.ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '',
     R.detect || spec.finish === 'Shadow' || spec.finish === 'Cosmic' ? 'Sees hidden pests' : 'Sees hidden pests from level 2', R.limit ? 'Only 1 of this Kaiju per game' : `Up to ${S.SLOT_LIMIT} per game`,
     spec.swim ? '🌊 Swimmer: can be placed on water and lava' : ''].filter(Boolean);
@@ -133,6 +135,7 @@ function howItWorks(spec, st, mx) {
       bubble: !st.sleep ? '' : `Blows a dream bubble every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')} that drifts ${st.bubble?.speed} tiles/s after one pest (if it dies first, the bubble turns to the nearest other pest). It pops on it for ${hit(d0, d1)}, and the pest falls asleep for ${st.sleep?.dur}s (bosses stay awake: only ${Math.round(st.sleep?.boss[0] * 100)}% slower for ${st.sleep?.boss[1]}s, no stacking) and takes ${hit(st.sleep?.dream, mx.sleep?.dream)} more in its dreams over ${st.sleep?.dur}s in ${st.sleep?.pulses} pulses, ignoring armor. The pop also hits pests within ${st.bubble?.pop} tiles for ${Math.round(st.bubble?.popK * 100)}% and makes them drowsy (${Math.round(st.bubble?.drowsy[0] * 100)}% slower for ${st.bubble?.drowsy[1]}s). It aims for pests that aren't asleep yet`,
       spray: !st.spray ? '' : `Sprays a poison cloud every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}: a ${st.spray.cone}° cone toward the target that rolls out to ${two((st.range + st.spray.over).toFixed(1), (mx.range + st.spray.over).toFixed(1), ' tiles')} and hangs there for ${st.spray.dur}s. A pest that stays in it the whole time takes ${hit(d0, d1)}, in ${st.spray.pulses} pulses of ${hit(d0 / st.spray.pulses, d1 / st.spray.pulses)} (finishes apply to each). Hits every pest inside, flyers too, and clouds stack`,
       coins: !st.coins ? '' : (n => `Blasts ${n} coins every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}: ${st.coins.rows} rows, one right after another, fanned over a ${st.coins.cone}° cone toward the target. Each coin hits the first pest it touches for ${hit(d0 / n, d1 / n)} and stops there (finishes apply to each), so a pest up close takes most of the ${hit(d0, d1)} and one far away only some of it (${hit(dps0, dps1)} per second if every coin lands). Coins fly ${two((st.range + st.coins.over).toFixed(1), (mx.range + st.coins.over).toFixed(1), ' tiles')} and hit flyers too`)(S.coinCount(st.coins)),
+      missiles: !st.missiles ? '' : `Fires ${st.missiles.n} missiles every ${two((1 / st.rate).toFixed(1), (1 / mx.rate).toFixed(1), 's')}, one after another, each at a random pest in range (all different while there are enough). Each hits only its own pest for ${hit(d0 / st.missiles.n, d1 / st.missiles.n)}, finishes included: ${hit(d0, d1)} a salvo, ${hit(dps0, dps1)} per second. If its pest pops first, a missile turns to the nearest one within ${st.missiles.seek} tiles. Hits flyers too`,
       claw: `Claw swipes at the target: ${hit(d0, d1)} to every pest in a ${st.cone}° cone toward it (within range), ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second to each)`,
       single: `Shoots one pest at a time: ${hit(d0, d1)} per hit, ${two(st.rate.toFixed(2), mx.rate.toFixed(2), '/s')} (${hit(dps0, dps1)} per second)`,
       stomp: `Stomps every pest within ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} at once: ${hit(d0, d1)} each, every ${(1 / st.rate).toFixed(1)}s`,
@@ -141,7 +144,7 @@ function howItWorks(spec, st, mx) {
         : `${R.lob ? `Lobs a ${spec.role === 'Candy' ? 'syrup bottle' : 'shell'} that lands ${R.lob}s later where the pest will be` : 'Hits a pest'}: ${hit(d0, d1)} to the pest it lands on, 70% to every other pest within ${st.splash} tiles`,
     }[k];
     if (how) L.push(how + (k === 'splash' ? `, every ${(1 / st.rate).toFixed(1)}s` : ''));
-    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble' && k !== 'spray' && k !== 'coins') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
+    if (k !== 'single' && k !== 'music' && k !== 'claw' && k !== 'orb' && k !== 'bubble' && k !== 'spray' && k !== 'coins' && k !== 'missiles') L.push(`About ${hit(dps0, dps1)} damage per second to each pest it reaches`);
     L.push(`Range ${two(st.range.toFixed(1), mx.range.toFixed(1), ' tiles')} (a circle round the pet) · ${armor}`);
     if (R.ground) L.push("Can't hit flying pests");
   }
@@ -149,6 +152,7 @@ function howItWorks(spec, st, mx) {
   if (st.gold) { const v = st.gold, v1 = mx.gold; L.push(`💰 Golden aura (always on): every pest that dies within ${two(v.r.toFixed(1), v1.r.toFixed(1), ' tiles')} pays ${two(Math.round(v.k * 100), Math.round(v1.k * 100), '%')} more cash, whichever pet popped it. Kill cash goes to every player, so your teammate gets the extra too. Several Greed auras don't stack, the strongest one counts`); }
   if (st.drowse) { const d = st.drowse, d1 = mx.drowse; L.push(`💤 Sleepy aura (always on): every pest within ${two(d.r.toFixed(1), d1.r.toFixed(1), ' tiles')} moves ${two(Math.round(d.slow * 100), Math.round(d1.slow * 100), '%')} slower (bosses half that), flyers and hidden pests too. Stacks with other slows`); }
   if (st.hole) { const h = st.hole, h1 = mx.hole; L.push(`🕳️ Black hole every ${two(h.cd.toFixed(1), h1.cd.toFixed(1), 's')} over the pest it's targeting: for ${h.dur}s it sucks in every pest within ${h.r} tiles (not bosses), up to ${h.cap}. Then, or as soon as it's full, it bursts: ${hit(h.boom, h1.boom)} to every pest it held and every pest within ${h.r} tiles, ignoring armor. The ones it held drop back onto the path ${h.drop[0]}–${h.drop[1]} tiles behind where they were, dazed for ${h.daze}s`); }
+  if (st.sabre) { const b = st.sabre, b1 = mx.sabre; L.push(`⚔️ Chain Sabre every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}, when a pest is close enough: sweeps a ${b.arc}° arc out to ${two(b.reach.toFixed(1), b1.reach.toFixed(1), ' tiles')} and hits every pest the blade passes through once for ${hit(b.dmg, b1.dmg)}, ignoring armor (flyers too; finishes apply)`); }
   if (st.crystal) { const c = st.crystal, c1 = mx.crystal; L.push(`💎 Crystal every ${two(c.cd.toFixed(1), c1.cd.toFixed(1), 's')}: bursts out under a ground pest within ${two((st.range * c.reach).toFixed(1), (mx.range * c.reach).toFixed(1), ' tiles')}, hitting pests within ${c.r} tiles for ${hit(c.pop, c1.pop)} and knocking them back ${c.knock} tiles (not bosses)`, `The crystal stays on the path with ${hit(c.hp, c1.hp)} health: like a walker, pests that touch it take damage and it loses the same health. When it breaks (or after ${c.life}s) it shatters: ${hit(c.shard, c1.shard)} to every pest within ${c.sr} tiles, flyers too, ignoring armor`); }
   if (st.bolt) { const b = st.bolt, b1 = mx.bolt; L.push(`⚡ Lightning every ${two(b.cd.toFixed(1), b1.cd.toFixed(1), 's')}: strikes the biggest group of pests within ${two(b.range.toFixed(1), b1.range.toFixed(1), ' tiles')} and hits every pest within ${b.r} tile of where it lands for ${hit(b.dmg, b1.dmg)} (flyers too; finishes apply)`); }
   if (st.slow) L.push(`Each hit slows the pest by ${Math.round(st.slow[0] * 100)}% for ${st.slow[1]}s`);
@@ -160,7 +164,7 @@ function howItWorks(spec, st, mx) {
   }
   // the finish, with its numbers worked out from this pet's hit
   if (f && k !== 'farm' && k !== 'summon') {
-    const cn = k === 'coins' ? S.coinCount(st.coins) : 1, h0 = k === 'music' ? dps0 * 0.3 : d0 / cn, h1 = k === 'music' ? dps1 * 0.3 : d1 / cn, per = k === 'music' ? 'beat hit' : k === 'coins' ? 'coin' : 'hit', tox = 0.3 * (st.fin?.toxic || 1);
+    const cn = k === 'coins' ? S.coinCount(st.coins) : k === 'missiles' ? st.missiles.n : 1, h0 = k === 'music' ? dps0 * 0.3 : d0 / cn, h1 = k === 'music' ? dps1 * 0.3 : d1 / cn, per = k === 'music' ? 'beat hit' : k === 'coins' ? 'coin' : k === 'missiles' ? 'missile' : 'hit', tox = 0.3 * (st.fin?.toxic || 1);
     const F = {
       Frost: st.slow ? `Frost: its slow gets 10% stronger and 0.4s longer` : `Frost: every hit slows the pest 25% for 0.8s`,
       Rainbow: 'Rainbow: +$2 for every pest it pops itself',
@@ -170,7 +174,7 @@ function howItWorks(spec, st, mx) {
       Electric: `Electric: each ${per} zaps the nearest other pest within 1.6 tiles for 50% (${hit(h0 * 0.5, h1 * 0.5)})`,
       Glitch: `Glitch: 15% of hits crit for triple damage (${hit(h0 * 3, h1 * 3)})`,
       Meteor: `Meteor: each ${per} bursts into fire: every other pest within 0.7 tiles takes 35% (${hit(h0 * 0.35, h1 * 0.35)}), ignoring armor`,
-      Toxic: `Toxic: each ${per} poisons the pest for 3s: ${k === 'coins' ? `${hit(h0 * tox, h1 * tox)} damage a second` : `30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all)`}. Poison doesn't stack, the strongest counts`,
+      Toxic: `Toxic: each ${per} poisons the pest for 3s: ${st.fin?.toxic ? `${hit(h0 * tox, h1 * tox)} damage a second` : `30% of the hit every second (${hit(h0 * 0.3, h1 * 0.3)}/s, 90% more in all)`}. Poison doesn't stack, the strongest counts`,
     }[f];
     if (F) L.push(F);
   }
@@ -178,10 +182,26 @@ function howItWorks(spec, st, mx) {
   if (k !== 'farm') L.push(`Each upgrade: ${k === 'summon' ? `walker health ×${S.SUMMON_UP}` : 'damage ×1.45, range +6%'}, speed ×1.1${k === 'summon' || R.detect || f === 'Shadow' || f === 'Cosmic' ? '' : '; level 2 and up sees hidden pests'}`);
   return L;
 }
-// Kaiju ability numbers: D is half the Kaiju's hit (see castAbility in sim.js)
+// Ability numbers: D is half the pet's hit (a Jaeger's: half a salvo) (see castAbility in sim.js)
 function abilityNumbers(key, st, mx) {
   const D0 = st.dmg * S.ABILITY_D, D1 = mx.dmg * S.ABILITY_D, x = m => `${fmt(D0 * m)} → ${fmt(D1 * m)}`;
+  const T = S.ST;
   return {
+    avalanche: `Starts ahead of the leading pest and rolls ${T.avalanche.len} tiles back up the path: ${x(3)} to every ground pest it hits, pushes them 1 tile back and buries them 2s (bosses 0.5s, no push)`,
+    blizzard: `Within ${T.blizzard.r} tiles for ${T.blizzard.dur}s: 45% slower (bosses 20%), ${x(0.6)} a second, and a 0.8s freeze every 2s (not bosses)`,
+    cyclone: `Pulls every pest within ${T.cyclone.r} tiles of the biggest crowd into its middle for ${T.cyclone.dur}s, ${x(0.51)} a second, then blows up for ${x(1.5)}. Bosses are slowed 40% instead of pulled`,
+    drought: `Within ${T.drought.r} tiles for ${T.drought.dur}s: 4% of a pest's full health a second, 5.6% fully upgraded (bosses 0.8%), plus ${x(0.24)} a second. Armor is gone for good, and no healing`,
+    earthquake: `${T.earthquake.n} tremors, ${T.earthquake.gap}s apart, on the whole map: ${x(T.earthquake.dmg)} each to every ground pest and a 0.7s stun (bosses 0.15s)`,
+    flood: `Within ${T.flood.r} tiles for ${T.flood.dur}s: ground pests are carried back 0.75 tiles a second (bosses slowed 35%) and take ${x(0.5)} a second`,
+    hailstorm: `${T.hailstorm.n} hailstones over ${(T.hailstorm.n * T.hailstorm.gap / S.TPS).toFixed(1)}s at random pests within ${T.hailstorm.reach} tiles: ${x(1.1)} each, ${T.hailstorm.r} tiles wide, slowing 30% for 1.5s (bosses 15%)`,
+    heatwave: `Within ${T.heatwave.r} tiles for ${T.heatwave.dur}s: burns for ${x(0.18)} a second at first, rising to ${x(1.08)} after 5s inside`,
+    landslide: `${x(3)} where the rocks land (${T.landslide.r} tiles), then a wall no ground pest can pass for ${T.landslide.dur}s. It bursts for ${x(4)} within ${(T.landslide.r + 0.3).toFixed(1)} tiles. Bosses break it early`,
+    sandstorm: `Crosses the whole map in ${T.sandstorm.dur}s: ${x(1.6)} to every pest, which then walks backwards for 2.5s (bosses 35% slower instead). Reveals hidden pests for good`,
+    thunderstorm: `A bolt every ${(T.thunderstorm.gap / S.TPS).toFixed(1)}s for ${T.thunderstorm.dur}s at a random pest within ${T.thunderstorm.reach} tiles: ${x(1.5)}, and ${x(0.6)} to 2 pests beside it`,
+    tornado: `Runs back up the path for ${T.tornado.dur}s carrying up to ${T.tornado.cap} pests about ${(T.tornado.speed * T.tornado.dur).toFixed(0)} tiles: ${x(1.35)} a second, then a 0.8s stun. Can't lift bosses: ${x(1.5)} a second and 40% slower`,
+    tsunami: `Runs the entire path in ${T.tsunami.dur}s: ${x(2.4)} to every ground pest, 2 tiles back (bosses 0.4) and 35% slower for 3s (bosses 15%)`,
+    eruption: `${T.eruption.n} lava bombs at ground pests within ${T.eruption.reach} tiles: ${x(1.2)} each, ${T.eruption.r} tiles wide. Each leaves lava for ${T.eruption.pool}s: ${x(0.25)} a second`,
+    wildfire: `${x(1.5)} to 3 pests and sets them on fire for ${T.wildfire.burn}s (${x(1.15)} a second). The fire jumps to any pest within ${T.wildfire.jump} tiles that hasn't burned yet, for up to ${T.wildfire.dur}s`,
     beam: `${x(8)} to every pest in a 9-tile line, then poison for 3s (${x(1)}/s). Ignores armor`,
     pound: `${x(3)} to every pest within 3.2 tiles and stuns them 2.5s (bosses 0.8s)`,
     bolts: `The 3 toughest pests take ${x(9)} each; each bolt chains to 2 more within 2 tiles for ${x(3)}`,
@@ -774,7 +794,7 @@ function rangeRing(r, color = 0xffffff) {
   const g = new THREE.Group(); g.add(m, fill); return g;
 }
 function sizeHeight(spec, pet) {
-  let h = pet?.kind === 'kaiju' ? 1.7 : 1.3;
+  let h = pet?.kind === 'kaiju' ? 1.7 : pet?.kind === 'jaeger' ? 1.6 : 1.3;
   h *= { Huge: 1.2, Tiny: 0.75, Titanic: 1.45, Mini: 0.6 }[spec.size] || 1;
   return h;
 }
@@ -1281,7 +1301,7 @@ function startGame({ map, mode, seed, players, run }) {
   if (!renderer) initThree();
   resize();
   for (const o of towerObjs.values()) o.removeFromParent();
-  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); gasObjs.clear(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
+  towerObjs.clear(); enemyObjs.clear(); minionObjs.clear(); orbObjs.clear(); holeObjs.clear(); bubObjs.clear(); gasObjs.clear(); jag.reset(); fx = []; toxBubbles = 0; selected = null; placing = -1; speed = 1; paused = false; ghost = null; selRing = null; acc = 0;
   buildBoard();
   // Preload loadout models so placing is instant.
   const all = players.flatMap(p => p.loadout);
@@ -1387,7 +1407,10 @@ function eventSfx(ev) {
     case 'bubFizz': return sfx('bubFizz', pan);
     case 'crystal': return sfx('crystal', pan);
     case 'shatter': return sfx('shatter', pan);
-    case 'ab': sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
+    case 'ab': if (role === 'Jaeger') return sfx('j_' + ev.key, pan); sfx('ability', pan); return AB_SFX[ev.key] && sfx(AB_SFX[ev.key], pan);
+    case 'missileHit': case 'sabreHit': case 'buried': case 'iced': case 'cycloneBoom': case 'tremor': case 'hailHit': case 'lavaHit': case 'wallBreak': case 'blinded': case 'lifted': case 'twisterEnd': case 'swept': case 'ignite':
+      return sfx(ev.e, ev.x != null ? (ev.x / G.w) * 2 - 1 : (o => o ? (o.position.x / G.w) * 2 - 1 : pan)(enemyObjs.get(ev.to ?? ev.ids?.[0])));
+    case 'superBolt': return sfx('superBolt', (ev.x / G.w) * 2 - 1);
     case 'zap': return sfx('zap', pan);
     case 'burst': return sfx('burst', pan);
     case 'crit': return sfx('crit', pan);
@@ -1442,6 +1465,7 @@ function handleEvents() {
     else if (ev.e === 'coins') { const o = towerObjs.get(ev.id), C = S.ROLES.Greed.coins; if (o) { o.userData.face = G.towers.find(x => x.id === ev.id)?.face ?? 0; o.userData.rows = Array.from({ length: C.rows }, (_, n) => ({ n, t: n * C.gap / S.TPS })); } }
     else if (ev.e === 'coinHit') coinHitFx(ev);
     else if (ev.e === 'coinDrop') coinDropFx(ev);
+    else if (jag.has(ev.e)) jag.event(ev);
     else if (ev.e === 'gold') { goldFx(ev); const a = towerObjs.get(ev.id)?.userData.goldAura; if (a) a.userData.pay = 1; }
     else if (ev.e === 'shot') {
       const o = towerObjs.get(ev.id); if (!o) continue;
@@ -1621,7 +1645,7 @@ function drawPanel() {
   const st = S.towerStats(t.spec, t.level), nx = t.level < S.maxLevel(t.spec) ? S.towerStats(t.spec, t.level + 1) : null;
   const cost = nx ? S.upgradeCost(S.towerStats(t.spec, 0).cost, t.level + 1) : 0;
   const pet = BYID[t.spec.pet], mine = t.p === ME, cash = meP().cash, farmT = S.ROLES[t.spec.role].kind === 'farm';
-  const fx2 = [st.coins ? 'Coins stop at the first pest they hit: closer pests take more' : '', st.gold ? `Golden aura: pests that die nearby pay ${Math.round(st.gold.k * 100)}% more cash` : '', st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
+  const fx2 = [st.missiles ? `${st.missiles.n} homing missiles a salvo at random pests` : '', st.sabre ? `Chain Sabre: ${fmt(st.sabre.dmg)} to every pest it sweeps through, every ${st.sabre.cd.toFixed(1)}s` : '', st.coins ? 'Coins stop at the first pest they hit: closer pests take more' : '', st.gold ? `Golden aura: pests that die nearby pay ${Math.round(st.gold.k * 100)}% more cash` : '', st.spray ? 'Poison cloud hurts every pest inside it' : '', st.envy ? `Envious aura: pests nearby take ${Math.round(st.envy.k * 100)}% more damage` : '', st.bubble ? 'Dream bubbles put pests to sleep' : '', st.drowse ? `Sleepy aura: pests nearby ${Math.round(st.drowse.slow * 100)}% slower` : '', st.orb ? 'Homing cosmic ball holds pests still' : '', st.hole ? `Black hole every ${st.hole.cd.toFixed(0)}s` : '', S.ROLES[t.spec.role].kind === 'splash' ? 'Splash damage' : '', S.ROLES[t.spec.role].kind === 'music' ? 'Constant damage (per second) to every pest in range' : '', st.slow ? 'Slows pests' : '', st.residue ? 'Leaves a residue that slows and hurts' : '', st.freeze ? 'Freezes pests in a ring' : '', st.aura ? 'Boosts nearby pets' : '',
     S.ROLES[t.spec.role].ground ? "Can't hit flying pests" : '', st.pierce ? 'Ignores armor' : '', st.detect ? 'Sees hidden pests' : 'Sees hidden pests at level 2',
     t.spec.finish ? `${t.spec.finish}: ${S.FINISHES[t.spec.finish].note}` : '', t.spec.swim ? 'Swimmer' : '', t.spec.size ? `${t.spec.size}: ${S.SIZES[t.spec.size].note}` : ''].filter(Boolean);
   const stat = (lab, a, b) => `<div><span>${lab}</span>${a}${b != null && b !== a ? ` <em>→ ${b}</em>` : ''}</div>`;
@@ -1851,6 +1875,7 @@ function frame(now) {
     const fly = e.flying ? 1.1 + (o.userData.flap ? 0 : Math.sin(time * 4 + o.userData.phase) * 0.12) : 0;   // flappers bob with their wingbeat instead
     o.position.set(x, fly, z); o.rotation.y = hd;
     if (e.hole || o.userData.sk != null || o.userData.fall) heldPose(o, e, dt, time);   // caught in / dropping out of a black hole
+    jag.pose(o, e, paused ? 0 : dt * speed, time, d);
     const body = o.children[0], sp = e.frozeT > 0 ? 0 : S.PESTS[e.type].speed * (e.slowT > 0 ? 1 - e.slowF : 1);
     const ph = time * sp * 9 + o.userData.phase;
     if (o.userData.mixer) o.userData.mixer.update(paused ? 0 : dt * speed * (0.6 + sp * 0.55));
@@ -1875,7 +1900,7 @@ function frame(now) {
     if (hb.visible) { hb.quaternion.copy(o.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0, e.hp / e.max); o.userData.fg.scale.x = Math.max(0.001, f); o.userData.fg.position.x = -0.29 * (1 - f); }
     // Frozen pests turn icy; poisoned ones glow a pulsing toxic green.
     const tox = e.poisonT > 0 && e.hp > 0;
-    const tint = e.sleepT > 0 ? SLP.tint : e.cosT > 0 ? COS.tint : e.frozeT > 0 ? 0x9fe3ff : e.gasT > 0 ? ENV.tint : tox ? TOX.body : null;
+    const tint = e.sleepT > 0 ? SLP.tint : e.cosT > 0 ? COS.tint : e.frozeT > 0 ? 0x9fe3ff : e.fireT > 0 || e.heat > 2 ? 0xff5a14 : e.dryT > 0 ? 0xc07a3a : e.gasT > 0 ? ENV.tint : tox ? TOX.body : null;
     if (o.userData.tint !== tint) { o.userData.tint = tint; o.userData.tintMats = []; body.traverse(m => { if (m.isMesh && m.material.emissive && m.material !== eyeW && m.material !== eyeB) { if (m.material.userData.fin) { if (tint != null) { m.material.emissive.set(tint); m.material.emissiveIntensity = .8; o.userData.tintMats.push(m.material); } else m.material.emissiveIntensity = 1; return; } if (!m.userData.own) { m.material = m.material.clone(); m.userData.own = 1; } const own = !o.userData.glb && PEST_LOOK[e.type].emissive; m.material.emissive.set(tint ?? (own ? PEST_LOOK[e.type].color : 0x000000)); m.material.emissiveIntensity = tint ? .8 : (own ? .55 : 0); o.userData.tintMats.push(m.material); } }); }
     if (tint === TOX.body) { const k = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(time * 7 + o.userData.phase)); for (const m of o.userData.tintMats) m.emissiveIntensity = k; }
     toxicLook(o, e, tox, time);
@@ -1901,6 +1926,7 @@ function frame(now) {
   syncSloth(alpha, dt, time);
   syncEnvy(alpha, dt, time);
   syncGreed(alpha, dt, time);
+  jag.sync(alpha, dt, time);
   // Towers: hop on attack, turn to face the target, standees face the camera.
   for (const o of towerObjs.values()) {
     const u = o.userData;
@@ -1949,7 +1975,11 @@ function hslPulse(finish, t) {
   return [_h.h, _h.s, _h.l * (0.75 + 0.25 * Math.sin(t * 4))];
 }
 
-// ---------- Kaiju abilities: button and effects ----------
+// ---------- Disaster Jaegers (looks in jaeger.js) ----------
+const jag = initJaeger({ S, G: () => G, board: () => board, camera: () => camera, renderer: () => renderer, paused: () => paused, speed: () => speed, towerObjs, enemyObjs, sfx, gfx, shockRing, ringFx, bolt, twinkle, screenFlash,
+  softTex: () => (slothTextures(), softTex), starTex: () => (greedTextures(), starTex), shake: v => { shake = Math.max(shake, v); }, height: o => sizeHeight(o.userData.t.spec, BYID[o.userData.t.spec.pet]) });
+
+// ---------- Kaiju and Jaeger abilities: button and effects ----------
 // One button per Kaiju you've placed: a round portrait with a cooldown sweep; glows when ready. Tap it to fire;
 // Q fires the first one that's ready.
 function myKaijus() { return G ? G.towers.filter(t => t.p === ME && S.abilityOf(t.spec)).sort((a, b) => a.id - b.id) : []; }
@@ -3449,7 +3479,7 @@ function abilityFx(ev) {
   const ch = new THREE.Mesh(sphGeo, glowMat(col, 0.7));
   ch.position.set(x, 1.1, z);
   gfx(ch, 0.45, f => { ch.scale.setScalar(0.2 + ease.out(f) * 1.1); ch.material.opacity = 0.7 * (1 - f); });
-  const K = FX[ev.key]; if (K) K(ev, A, col, x, z);
+  const K = FX[ev.key]; if (K) K(ev, A, col, x, z); else jag.cast(ev, o);
 }
 
 const FX = {
