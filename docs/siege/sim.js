@@ -210,7 +210,7 @@ export const ROLES = {
   // aren't Patients (the same one twice is fine), at their own level, finish and size. Their spec keeps `home: 'Patient'` while
   // `role` is what they are right now. They copy attacks and auras, never a Kaiju's or Jaeger's ability button. They pay Patient prices, so towers that
   // cost more than `turn.full` come out weaker: see copyPower. With no other tower around they fight with this little attack.
-  Patient:         { cost: 450, range: 3, dmg: 9, rate: 1, kind: 'single', turn: { every: 20, first: 2, full: 500 }, icon: '🧪' },
+  Patient:         { cost: 750, range: 3, dmg: 9, rate: 1, kind: 'single', turn: { every: 30, first: 2, full: 500 }, icon: '🧪' },
   // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
   // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
   // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
