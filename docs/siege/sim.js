@@ -205,7 +205,7 @@ export const ROLES = {
   // left (+`gild.up` per level), ignoring armor; a boss loses only `gild.boss` of that share. Mutagen: every `mut.cd` s it
   // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
   // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
-  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 6, n: 4, k: 0.3, up: 0.02, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
+  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 10, n: 4, k: 0.2, up: 0.01, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
   // Patients turn into another tower on the map every `turn.every` s, picked completely at random from everyone's towers that
   // aren't Patients (the same one twice is fine), at their own level, finish and size. Their spec keeps `home: 'Patient'` while
   // `role` is what they are right now. They copy attacks and auras, never a Kaiju's or Jaeger's ability button. They pay Patient prices, so towers that
