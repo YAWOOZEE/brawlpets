@@ -370,6 +370,26 @@ const SOUNDS = {
   } },
   // coins landing in Greed's hands: quick soft tinks
   coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
+  // ---- Alchemist Creations ----
+  // the circle opens: a quick run up a golden chord with a glassy shimmer, then the orb leaves with a soft whoosh
+  exch: { gap: 70, len: 0.8, fn: (o, p) => {
+    [523, 659, 784, 1175].forEach((f, i) => { tone(o, { f0: f * p, f1: f * p, t: i * 0.028, a: 0.004, d: 0.22, v: 0.06 }); tone(o, { f0: f * 2.76 * p, f1: f * 2.76 * p, t: i * 0.028, a: 0.002, d: 0.1, v: 0.018 }); });
+    noise(o, { kind: 'bandpass', ff0: 900 * p, ff1: 3600 * p, q: 1.2, t: 0.07, a: 0.03, d: 0.2, v: 0.17 }); tone(o, { type: 'triangle', f0: 210 * p, f1: 420 * p, t: 0.05, a: 0.02, d: 0.16, v: 0.08 });
+  } },
+  // the exchange: a struck gold bar over a deep pull, and the gold ringing on its way home
+  exHit: { gap: 60, len: 0.9, fn: (o, p) => {
+    [[1, 0.13, 0.42], [2.76, 0.06, 0.24], [5.4, 0.028, 0.12]].forEach(([m, v, d]) => tone(o, { f0: 880 * m * p, f1: 876 * m * p, a: 0.001, d, v })); tone(o, { f0: 300 * p, f1: 85, a: 0.002, d: 0.16, v: 0.24 }); noise(o, { kind: 'bandpass', ff0: 3000, ff1: 900, q: 1, a: 0.001, d: 0.06, v: 0.2 });
+    [1319, 1568, 2093].forEach((f, i) => tone(o, { f0: f * p, f1: f * p, t: 0.12 + i * 0.06, a: 0.002, d: 0.14, v: 0.032 }));
+  } },
+  // syringes away: glass clinks and a puff of air each
+  mutThrow: { gap: 90, len: 0.5, fn: (o, p) => { for (let i = 0; i < 3; i++) { const t = i * 0.055; noise(o, { kind: 'bandpass', ff0: 3200 * p, ff1: 1100, q: 1.3, t, a: 0.003, d: 0.08, v: 0.2 }); tone(o, { f0: (2300 + i * 260) * p, f1: (2250 + i * 260) * p, t, a: 0.001, d: 0.07, v: 0.04 }); } } },
+  // injected: a wet jab, the plunger squeaking down, and the stuff starting to bubble
+  mutStick: { gap: 60, len: 0.8, fn: (o, p) => { noise(o, { ff0: 1900 * p, ff1: 320, a: 0.001, d: 0.06, v: 0.28 }); tone(o, { type: 'triangle', f0: 520 * p, f1: 1050 * p, t: 0.05, a: 0.02, d: 0.2, v: 0.045, vib: [22, 30] }); for (let i = 0; i < 6; i++) { const f = R(330, 760) * p; tone(o, { f0: f, f1: f * 2.1, t: 0.2 + i * R(0.045, 0.075), a: 0.004, d: 0.045, v: 0.07 }); } } },
+  // and bursting: a fat wet splat with a low thump, goo raining down, bubbles popping
+  mutBoom: { gap: 55, len: 0.9, big: 1, fn: (o, p) => {
+    tone(o, { f0: 190 * p, f1: 42, a: 0.002, d: 0.24, v: 0.42 }); noise(o, { ff0: 2600 * p, ff1: 220, a: 0.002, d: 0.2, v: 0.42 }); noise(o, { kind: 'bandpass', ff0: 620 * p, ff1: 1500 * p, q: 3, t: 0.02, a: 0.01, d: 0.12, v: 0.26 });
+    for (let i = 0; i < 6; i++) noise(o, { kind: 'bandpass', ff0: R(700, 1600) * p, ff1: 420, q: 3, t: 0.17 + i * R(0.03, 0.06), a: 0.001, d: 0.035, v: 0.13 }); for (let i = 0; i < 5; i++) { const f = R(380, 900) * p; tone(o, { f0: f, f1: f * 1.9, t: 0.24 + i * R(0.05, 0.09), a: 0.003, d: 0.04, v: 0.05 }); }
+  } },
   // ---- Living Toys ----
   // the yo-yo going out: a flick of string, then the plastic whirr climbing as it unwinds, and falling as it comes home
   yoyo: { gap: 70, len: 1.1, fn: (o, p) => { const k = K();

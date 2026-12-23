@@ -201,6 +201,11 @@ export const ROLES = {
   // `brick.max` lying there (+1 at levels 2 and 4). Each ground pest that steps on one takes `brick.dmg`, ignoring armor, and
   // knocks a stud off (a boss takes three hits and three studs); with no studs left the brick falls apart.
   Toy:             { cost: 550, range: 3.1, dmg: 6, rate: 0.62, kind: 'yoyo', yoyo: { over: 0.4, time: 1, r: 0.42, boss: 0.75 }, brick: { cd: 7, dmg: 12, studs: 8, max: 3, r: 0.42, fly: 18, boss: 3 }, icon: '🪀' },
+  // Alchemist Creations: Equivalent Exchange fires a homing orb of golden energy: `dmg` plus `gild.k` of the health its pest has
+  // left (+`gild.up` per level), ignoring armor; a boss loses only `gild.boss` of that share. Mutagen: every `mut.cd` s it
+  // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
+  // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
+  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 6, n: 4, k: 0.5, up: 0.03, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
   // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
   // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
   // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
@@ -276,6 +281,9 @@ export function towerStats(spec, level = 0) {
     envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
     missiles: r.missiles || null,
     yoyo: r.yoyo || null,
+    // the share of health it takes grows with size and level; so does the mutagen's blast
+    gild: r.gild ? { ...r.gild, k: Math.min(r.gild.max, (r.gild.k + r.gild.up * level) * (sz.dmg || 1)) } : null,
+    mut: r.mut ? { ...r.mut, n: r.mut.n + Math.floor(level / 2), k: (r.mut.k + r.mut.up * level) * (sz.dmg || 1), cd: r.mut.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     // bricks grow like the yo-yo: damage with damage, how often with attack speed; two more can lie around by level 4
     brick: r.brick ? { ...r.brick, dmg: r.brick.dmg * (sz.dmg || 1) * up, cd: r.brick.cd / ((sz.rate || 1) * powi(1.1, level)), max: r.brick.max + Math.floor(level / 2) } : null,
     // the sabre grows like the missiles: damage with damage, how often with attack speed, reach with range
@@ -475,6 +483,11 @@ function kill(g, e, t) {
   if (t) { const p = g.players.find(x => x.id === t.p); if (p) { p.kills++; if (t.spec.finish === 'Rainbow') p.cash += 2; } }
   g.events.push({ e: 'pop', id: e.id, type: e.type });
   if (extra) { rich.t.made = (rich.t.made || 0) + extra; const [x, z] = epos(g, e); g.events.push({ e: 'gold', id: rich.t.id, x, z, n: extra, type: e.type }); }
+  if (e.mut) {   // full of mutagen: it bursts a moment later, so a crowd goes off one after another
+    const [x, z] = epos(g, e), M = e.mut; e.mut = null;
+    (g.booms ||= []).push({ at: g.tick + 5, t: M.t, p: M.p, x, z, dmg: e.max * M.k * (P.boss ? ROLES.Alchemist.mut.boss : 1) });
+    g.events.push({ e: 'mutPrime', id: M.t, x, z });
+  }
   if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
     const [amt, reach] = P.deathHeal, [x, z] = epos(g, e);
     for (const o of g.enemies) if (o.hp > 0 && o !== e && !(o.dryT > 0) && (o.lane || 0) === (e.lane || 0) && Math.abs(o.d - e.d) < reach) o.hp = Math.min(o.max, o.hp + o.max * amt);
@@ -991,6 +1004,7 @@ export function step(g) {
     if (st.hole) holeTick(g, t, st, a);
     if (st.sabre) sabreTick(g, t, st, a);
     if (st.brick) brickTick(g, t, st, a, range);
+    if (st.mut) mutTick(g, t, st, a, range);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -1064,6 +1078,11 @@ export function step(g) {
       g.events.push({ e: 'yoyo', id: t.id });
       continue;
     }
+    if (st.kind === 'exchange') {   // Alchemist: one homing orb of golden energy
+      const id = g.nextId++; g.events.push({ e: 'exch', id: t.id });
+      (g.shots ||= []).push({ id, t: t.id, p: t.p, to: e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(ex - t.x, ez - t.z), dmg, k: Math.min(st.gild.max, st.gild.k * a.dmg), det: !!(st.detect || a.detect) });
+      continue;
+    }
     if (st.kind === 'missiles') {   // Jaeger: a salvo of homing missiles at random pests
       const M = st.missiles; let pool = [];
       for (let i = 0; i < M.n; i++) {
@@ -1115,6 +1134,8 @@ export function step(g) {
   if (g.coins?.length) moveCoins(g);     // Greed's coins in flight
   if (g.yoyos?.length) moveYoyos(g);       // Living Toy yo-yos, out and back
   if (g.bricks?.length) stepBricks(g);     // and their bricks on the path
+  if (g.shots?.length) moveShots(g);       // Alchemist orbs and syringes in flight
+  if (g.booms?.length) boomStep(g);        // and injected pests bursting
   if (g.missiles?.length) moveMissiles(g); // Jaeger missiles in flight
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
@@ -1157,6 +1178,8 @@ export function stateHash(g) {
   for (const c of g.coins || []) { mix(c.id); mix(Math.round(c.x * 10000)); mix(Math.round(c.z * 10000)); }
   for (const y of g.yoyos || []) { mix(y.id); mix(y.k); mix(Math.round(y.ux * 10000)); }
   for (const b of g.bricks || []) { mix(b.id); mix(b.left); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
+  for (const q of g.shots || []) { mix(q.id); mix(q.to); mix(Math.round(q.x * 10000)); mix(Math.round(q.z * 10000)); }
+  for (const b of g.booms || []) { mix(b.at); mix(Math.round(b.x * 10000)); mix(Math.round(b.dmg * 1000)); }
   for (const m of g.missiles || []) { mix(m.id); mix(m.to); mix(Math.round(m.x * 10000)); mix(Math.round(m.z * 10000)); }
   for (const q of g.storms || []) { mix(q.id); mix(Math.round((q.d || q.x || 0) * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
@@ -1310,6 +1333,55 @@ function stepBricks(g) {
     }
   }
   g.bricks = g.bricks.filter(b => !b.gone);
+}
+
+// ---------- Alchemist Creations ----------
+function mutTick(g, t, st, a, range) {
+  const M = st.mut; if (t.mcd === undefined) t.mcd = M.cd * 0.25;
+  if (t.mcd > 0) { t.mcd -= DT * a.rate; return; }
+  const det = st.detect || a.detect, taken = new Set((g.shots || []).filter(s => s.syr).map(s => s.to)), c = [];
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || e.hole || e.mut || (e.hidden && !det) || taken.has(e.id)) continue;
+    const [x, z] = epos(g, e); if (hyp(x - t.x, z - t.z) <= range) c.push({ e, x, z, n: 0 });
+  }
+  if (!c.length) return;
+  for (const q of c) for (const o of c) if (hyp(o.x - q.x, o.z - q.z) <= M.r) q.n++;
+  c.sort((p, q) => q.n - p.n || left(g, p.e) - left(g, q.e) || p.e.id - q.e.id);
+  t.face = Math.atan2(c[0].x - t.x, c[0].z - t.z);
+  for (const q of c.slice(0, M.n)) (g.shots ||= []).push({ id: g.nextId++, syr: 1, t: t.id, p: t.p, to: q.e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(q.x - t.x, q.z - t.z), k: M.k * a.dmg, det: !!det });
+  g.events.push({ e: 'mutThrow', id: t.id }); t.mcd = M.cd;
+}
+function moveShots(g) {
+  const R = ROLES.Alchemist;
+  for (const s of g.shots) {
+    const step = (s.syr ? R.mut.speed : R.gild.speed) * DT; s.px = s.x; s.pz = s.z;
+    let e = g.enemies.find(o => o.id === s.to && o.hp > 0 && !o.hole && !(s.syr && o.mut));
+    if (!e) {   // its pest is gone: on to the nearest one
+      let bd = 1.8;
+      for (const o of g.enemies) {
+        if (o.hp <= 0 || o.hole || (o.hidden && !s.det) || (s.syr && o.mut)) continue;
+        const [ex, ez] = epos(g, o), d = hyp(ex - s.x, ez - s.z); if (d < bd) { bd = d; e = o; }
+      }
+      if (!e) { s.gone = 1; continue; }
+      s.to = e.id;
+    }
+    const [ex, ez] = epos(g, e), dx = ex - s.x, dz = ez - s.z, d = hyp(dx, dz);
+    if (d > step + 0.15) { s.x += dx / d * step; s.z += dz / d * step; continue; }
+    s.gone = 1;
+    if (s.syr) { e.mut = { t: s.t, p: s.p, k: s.k }; g.events.push({ e: 'mutStick', id: s.t, to: e.id, x: ex, z: ez }); continue; }
+    const t = towerOr(g, s.t, s.p), st = t.id ? towerStats(t.spec, t.level) : { pierce: true }, k = s.k * (isBoss(e) ? R.gild.boss : 1);
+    g.events.push({ e: 'exHit', id: s.t, to: e.id, x: ex, z: ez, k: s.k });
+    onHit(g, t, st, e, s.dmg + e.hp * k);
+  }
+  g.shots = g.shots.filter(s => !s.gone);
+}
+function boomStep(g) {
+  const due = g.booms.filter(b => b.at <= g.tick); if (!due.length) return;
+  g.booms = g.booms.filter(b => b.at > g.tick);
+  for (const b of due) {
+    const r = ROLES.Alchemist.mut.r, hit = blast(g, towerOr(g, b.t, b.p), b.x, b.z, r, b.dmg);
+    g.events.push({ e: 'mutBoom', id: b.t, x: b.x, z: b.z, r, n: hit.length });
+  }
 }
 
 // ---------- Disaster Jaegers ----------
