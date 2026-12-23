@@ -389,6 +389,7 @@ const CAST = {
 };
 
 // ---------- hooks for siege.js ----------
+export { pt, burst, glow };   // toy.js uses the same particles
 export function initJaeger(tools) {
   C = tools;
   return {

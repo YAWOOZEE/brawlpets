@@ -195,6 +195,12 @@ export const ROLES = {
   // `gold.k` more kill cash (+`gold.up` per level), whoever killed it. Auras don't stack: the strongest one counts.
   // `fin`: finishes that roll or land per hit, evened out for this many small hits (Aqua's chance, Toxic's strength).
   Greed:           { cost: 800, range: 3, dmg: 90, rate: 0.65, kind: 'coins', coins: { rows: 3, per: 5, gap: 4, cone: 44, speed: 7.5, over: 0.4 }, gold: { r: 2.6, k: 0.5, up: 0.075 }, fin: { aqua: 0.05, toxic: 2 }, icon: '💰' },
+  // Living Toys throw one big yo-yo at a time in a straight line toward their target, out to range + `yoyo.over` and back like
+  // a boomerang (`yoyo.time` s for the trip, less when they attack faster): `dmg` to every pest it touches on the way out and
+  // again on the way back. Every `brick.cd` s they also toss a building brick somewhere on the path in range, up to
+  // `brick.max` lying there (+1 at levels 2 and 4). Each ground pest that steps on one takes `brick.dmg`, ignoring armor, and
+  // knocks a stud off (a boss takes three hits and three studs); with no studs left the brick falls apart.
+  Toy:             { cost: 550, range: 3.1, dmg: 6, rate: 0.62, kind: 'yoyo', yoyo: { over: 0.4, time: 1, r: 0.42, boss: 0.75 }, brick: { cd: 7, dmg: 12, studs: 8, max: 3, r: 0.42, fly: 18, boss: 3 }, icon: '🪀' },
   // Disaster Jaegers fire `missiles.n` homing missiles, one after another, each at a random pest in range (different ones while
   // there are enough). `dmg` is the whole salvo, split evenly. If its pest dies, a missile turns to the nearest one within
   // `missiles.seek` tiles. Every `sabre.cd` s a Chain Sabre slides out and sweeps an `sabre.arc` degree arc out to `sabre.reach`
@@ -269,6 +275,9 @@ export function towerStats(spec, level = 0) {
     // the envious aura: stronger and a little wider each level
     envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
     missiles: r.missiles || null,
+    yoyo: r.yoyo || null,
+    // bricks grow like the yo-yo: damage with damage, how often with attack speed; two more can lie around by level 4
+    brick: r.brick ? { ...r.brick, dmg: r.brick.dmg * (sz.dmg || 1) * up, cd: r.brick.cd / ((sz.rate || 1) * powi(1.1, level)), max: r.brick.max + Math.floor(level / 2) } : null,
     // the sabre grows like the missiles: damage with damage, how often with attack speed, reach with range
     sabre: r.sabre ? { ...r.sabre, dmg: r.sabre.dmg * (sz.dmg || 1) * up, cd: r.sabre.cd / ((sz.rate || 1) * powi(1.1, level)), reach: r.sabre.reach * (1 + 0.06 * level) } : null,
     coins: r.coins || null, fin: r.fin || null,
@@ -981,6 +990,7 @@ export function step(g) {
     if (st.crystal) crystalTick(g, t, st, a);
     if (st.hole) holeTick(g, t, st, a);
     if (st.sabre) sabreTick(g, t, st, a);
+    if (st.brick) brickTick(g, t, st, a, range);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -1046,6 +1056,14 @@ export function step(g) {
       g.events.push({ e: 'spray', id: t.id, c: id });
       continue;
     }
+    if (st.kind === 'yoyo') {   // Living Toy: aimed at where the target will be when the yo-yo gets there
+      const Y = st.yoyo, reach = range + Y.over, T = Math.round(Math.min(Y.time, 0.8 / (st.rate * a.rate)) * TPS), p = g.paths[e.lane || 0];
+      const [ax, az] = posAt(p, Math.min(p.total, e.d + (e.frozeT > 0 ? 0 : e.speed * (e.slowT > 0 ? 1 - e.slowF : 1)) * T * 0.2 * DT)), L = hyp(ax - t.x, az - t.z);
+      const ux = L > 0.05 ? (ax - t.x) / L : 0, uz = L > 0.05 ? (az - t.z) / L : 1; t.face = Math.atan2(ux, uz);
+      (g.yoyos ||= []).push({ id: g.nextId++, t: t.id, p: t.p, x: t.x, z: t.z, ux, uz, reach, k: 0, T, s: 0, ps: 0, dmg, det: !!(st.detect || a.detect), out: [], back: [] });
+      g.events.push({ e: 'yoyo', id: t.id });
+      continue;
+    }
     if (st.kind === 'missiles') {   // Jaeger: a salvo of homing missiles at random pests
       const M = st.missiles; let pool = [];
       for (let i = 0; i < M.n; i++) {
@@ -1095,6 +1113,8 @@ export function step(g) {
   if (g.dreams?.length) dreamTick(g);    // ...and the pests dreaming
   if (g.clouds?.length) cloudTick(g);    // Envy's poison clouds
   if (g.coins?.length) moveCoins(g);     // Greed's coins in flight
+  if (g.yoyos?.length) moveYoyos(g);       // Living Toy yo-yos, out and back
+  if (g.bricks?.length) stepBricks(g);     // and their bricks on the path
   if (g.missiles?.length) moveMissiles(g); // Jaeger missiles in flight
   if (!g.minions) g.minions = [];
   if (g.minions.length) moveMinions(g);   // walkers from Summoners
@@ -1135,6 +1155,8 @@ export function stateHash(g) {
   for (const b of g.bubbles || []) { mix(b.id); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
   for (const c of g.clouds || []) { mix(c.id); mix(c.n); mix(Math.round(c.ux * 10000)); mix(Math.round(c.uz * 10000)); }
   for (const c of g.coins || []) { mix(c.id); mix(Math.round(c.x * 10000)); mix(Math.round(c.z * 10000)); }
+  for (const y of g.yoyos || []) { mix(y.id); mix(y.k); mix(Math.round(y.ux * 10000)); }
+  for (const b of g.bricks || []) { mix(b.id); mix(b.left); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
   for (const m of g.missiles || []) { mix(m.id); mix(m.to); mix(Math.round(m.x * 10000)); mix(Math.round(m.z * 10000)); }
   for (const q of g.storms || []) { mix(q.id); mix(Math.round((q.d || q.x || 0) * 10000)); }
   for (const m of g.minions || []) { mix(m.id); mix(Math.round(m.hp * 1000)); mix(Math.round(m.d * 10000)); }
@@ -1236,6 +1258,59 @@ function blast(g, t, x, z, r, dmg, flyers = true) {
 const stun = (e, s, bossS = s * 0.3) => { e.frozeT = Math.max(e.frozeT, isBoss(e) ? bossS : s); };
 const slowE = (e, f, s) => { e.slowF = Math.max(e.slowF, f); e.slowT = Math.max(e.slowT, s); };
 const P2 = (g, e) => { const [x, z] = epos(g, e); return [Math.round(x * 100) / 100, Math.round(z * 100) / 100]; };
+
+// ---------- Living Toys ----------
+// How far out the yo-yo is, `u` (0..1) of the way through its trip: fast off the hand, slowing to a stop at the end of the
+// string, then faster and faster back.
+export const yoyoOut = (y, u) => { const f = u < 0.5 ? 1 - 2 * u : 2 * u - 1; return y.reach * (1 - f * f); };
+function moveYoyos(g) {
+  for (const y of g.yoyos) {
+    const t = g.towers.find(o => o.id === y.t); if (!t) { y.gone = 1; continue; }   // sold: the yo-yo goes too
+    y.k++; y.ps = y.s; y.s = yoyoOut(y, y.k / y.T);
+    const st = towerStats(t.spec, t.level), Y = ROLES.Toy.yoyo, back = y.k * 2 > y.T, list = back ? y.back : y.out, a = Math.min(y.s, y.ps), b = Math.max(y.s, y.ps);
+    for (const e of [...g.enemies]) {
+      if (e.hp <= 0 || e.hole || (e.hidden && !y.det) || list.includes(e.id)) continue;
+      const [ex, ez] = epos(g, e), dx = ex - y.x, dz = ez - y.z, al = Math.max(a, Math.min(b, dx * y.ux + dz * y.uz));   // nearest point of the stretch it just covered
+      if (hyp(dx - y.ux * al, dz - y.uz * al) > (isBoss(e) ? Y.boss : Y.r)) continue;
+      list.push(e.id); g.events.push({ e: 'yoHit', id: t.id, to: e.id, x: ex, z: ez, back: back ? 1 : 0 });
+      onHit(g, t, st, e, y.dmg);
+    }
+    if (y.k >= y.T) { y.gone = 1; g.events.push({ e: 'yoBack', id: t.id }); }
+  }
+  g.yoyos = g.yoyos.filter(y => !y.gone);
+}
+function brickTick(g, t, st, a, range) {
+  const B = st.brick; if (g.phase !== 'wave') return;
+  if (t.brc === undefined) t.brc = B.cd * 0.3;
+  if (t.brc > 0) { t.brc -= DT * a.rate; return; }
+  const all = g.bricks || []; let mine = 0; for (const b of all) if (b.t === t.id) mine++;
+  if (mine >= B.max) return;   // ready: the next one goes out as soon as one breaks
+  const spots = [];   // anywhere on the path in range, not on top of another brick, not in a wormhole or at the very ends
+  for (const p of g.paths) for (let d = 1.2; d < p.total - 0.8; d += 0.25) {
+    const [x, z, , w] = posAt(p, d); if (w !== undefined || hyp(x - t.x, z - t.z) > range) continue;
+    let free = true; for (const b of all) if (hyp(b.x - x, b.z - z) < 0.85) { free = false; break; }
+    if (free) spots.push([x, z]);
+  }
+  if (!spots.length) { t.brc = 0.5; return; }
+  const [x, z] = spots[Math.floor(g.rnd() * spots.length)], id = g.nextId++;
+  (g.bricks ||= []).push({ id, t: t.id, p: t.p, x, z, at: g.tick + B.fly, left: B.studs, dmg: B.dmg * a.dmg, lv: t.level, hit: [] });
+  g.events.push({ e: 'brick', id: t.id, b: id, x, z }); t.brc = B.cd;
+}
+function stepBricks(g) {
+  const B = ROLES.Toy.brick;
+  for (const b of g.bricks) {
+    if (g.tick < b.at) continue;
+    if (g.tick === b.at) g.events.push({ e: 'brickLand', id: b.t, b: b.id, x: b.x, z: b.z });
+    for (const e of pestsNear(g, b.x, b.z, B.r, false)) {
+      if (e.hole || e.twist || b.hit.includes(e.id)) continue;
+      const t = towerOr(g, b.t, b.p), st = t.id ? towerStats(t.spec, t.level) : {}, n = Math.min(b.left, isBoss(e) ? B.boss : 1), d = t.id && t.level > b.lv ? Math.max(b.dmg, st.brick.dmg) : b.dmg;   // old bricks get stronger with an upgrade
+      b.left -= n; b.hit.push(e.id); g.events.push({ e: 'brickHit', id: b.t, b: b.id, to: e.id, x: b.x, z: b.z, n });
+      onHit(g, t, { ...st, pierce: true }, e, d * n);
+      if (b.left <= 0) { b.gone = 1; g.events.push({ e: 'brickBreak', id: b.t, b: b.id, x: b.x, z: b.z }); break; }
+    }
+  }
+  g.bricks = g.bricks.filter(b => !b.gone);
+}
 
 // ---------- Disaster Jaegers ----------
 export const MISSILE_HIT = 0.28;

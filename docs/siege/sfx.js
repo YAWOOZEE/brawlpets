@@ -370,6 +370,25 @@ const SOUNDS = {
   } },
   // coins landing in Greed's hands: quick soft tinks
   coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
+  // ---- Living Toys ----
+  // the yo-yo going out: a flick of string, then the plastic whirr climbing as it unwinds, and falling as it comes home
+  yoyo: { gap: 70, len: 1.1, fn: (o, p) => { const k = K();
+    noise(o, { kind: 'bandpass', ff0: 1400 * p, ff1: 4200 * p, q: 1.6, a: 0.004, d: 0.1, v: 0.2 });
+    tone(o, { type: 'triangle', f0: 300 * p, f1: 660 * p, a: 0.02, d: 0.38 * k, v: 0.07, vib: [34, 40] }); tone(o, { type: 'triangle', f0: 640 * p, f1: 340 * p, t: 0.42 * k, a: 0.05 * k, d: 0.36 * k, v: 0.06, vib: [34, 40] });
+    for (let i = 0; i < 12; i++) noise(o, { kind: 'bandpass', ff0: (2300 + 900 * Math.sin(i / 11 * Math.PI)) * p, q: 6, t: (0.03 + i * 0.068) * k, a: 0.001, d: 0.02, v: 0.07 });
+  } },
+  // plastic on pest: a hollow "tok" with a bouncy tail
+  yoHit: { gap: 50, len: 0.35, fn: (o, p) => { tone(o, { f0: 720 * p, f1: 330 * p, a: 0.001, d: 0.07, v: 0.2 }); noise(o, { kind: 'bandpass', ff0: 1700 * p, ff1: 700, q: 1.6, a: 0.001, d: 0.045, v: 0.24 }); tone(o, { type: 'triangle', f0: 260 * p, f1: 520 * p, t: 0.03, a: 0.004, d: 0.12, v: 0.055, vib: [28, 30] }); } },
+  // back in the hand: string zips up, then a snug slap
+  yoBack: { gap: 70, len: 0.35, fn: (o, p) => { tone(o, { type: 'triangle', f0: 700 * p, f1: 1500 * p, a: 0.005, d: 0.05, v: 0.04 }); noise(o, { ff0: 2400 * p, ff1: 500, t: 0.04, a: 0.001, d: 0.06, v: 0.24 }); tone(o, { f0: 190 * p, f1: 110, t: 0.04, a: 0.002, d: 0.08, v: 0.16 }); } },
+  // a brick tossed: a springy slide-whistle up and over
+  brick: { gap: 90, len: 0.6, fn: (o, p) => { tone(o, { f0: 420 * p, f1: 980 * p, a: 0.02, d: 0.2, v: 0.08 }); tone(o, { f0: 960 * p, f1: 460 * p, t: 0.24, a: 0.02, d: 0.24, v: 0.05 }); noise(o, { kind: 'bandpass', ff0: 700, ff1: 1900, q: 1, a: 0.05, d: 0.2, v: 0.12 }); } },
+  // and landing: a chunky plastic clack that rattles to rest
+  brickLand: { gap: 90, len: 0.5, fn: (o, p) => { [[0, 1], [0.085, 0.5], [0.14, 0.28], [0.175, 0.16]].forEach(([t, v]) => { noise(o, { kind: 'bandpass', ff0: 1300 * p, ff1: 800, q: 2.2, t, a: 0.001, d: 0.045, v: 0.42 * v }); tone(o, { f0: 480 * p, f1: 300 * p, t, a: 0.001, d: 0.055, v: 0.18 * v }); }); tone(o, { f0: 130 * p, f1: 60, a: 0.002, d: 0.1, v: 0.2 }); } },
+  // stepped on: crunch, a stud snapping off, and a very sorry squeak
+  brickHit: { gap: 70, len: 0.4, fn: (o, p) => { noise(o, { kind: 'bandpass', ff0: 2700 * p, ff1: 1500, q: 2.5, a: 0.001, d: 0.035, v: 0.32 }); tone(o, { type: 'square', f0: 1150 * p, f1: 800 * p, t: 0.012, a: 0.001, d: 0.025, v: 0.06, lp: 4000 }); tone(o, { f0: 820 * p, f1: 1650 * p, t: 0.05, a: 0.01, d: 0.07, v: 0.055 }); tone(o, { f0: 1600 * p, f1: 950 * p, t: 0.13, a: 0.005, d: 0.11, v: 0.045 }); } },
+  // falling apart: a crack and a tub of bricks tipping over the floor
+  brickBreak: { gap: 120, len: 1, fn: (o, p) => { noise(o, { ff0: 3800, ff1: 600, a: 0.001, d: 0.09, v: 0.34 }); tone(o, { f0: 260 * p, f1: 110, a: 0.001, d: 0.1, v: 0.18 }); for (let i = 0; i < 17; i++) { const t = 0.05 + i * R(0.026, 0.042), v = 1 - i / 20, f = R(900, 2300) * p; noise(o, { kind: 'bandpass', ff0: f * 1.3, q: 4, t, a: 0.001, d: 0.025, v: 0.24 * v }); tone(o, { f0: f, f1: f * 0.75, t, a: 0.001, d: 0.035, v: 0.055 * v }); } } },
   // ---- Disaster Jaegers ----
   // a missile leaving its pod: a hollow thunk, then the motor's rising hiss
   missile: { gap: 55, len: 0.5, fn: (o, p) => {
