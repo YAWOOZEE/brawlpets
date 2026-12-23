@@ -478,6 +478,11 @@ const pickFn = (g, t) => ({
   first: (a2, b2) => left(g, a2) - left(g, b2), last: (a2, b2) => left(g, b2) - left(g, a2), strong: (a2, b2) => b2.hp - a2.hp || left(g, a2) - left(g, b2),
 }[t.mode] || ((a2, b2) => left(g, a2) - left(g, b2)));
 
+// Poison doesn't stack: the strongest one counts (and its pet gets the credit), and every new poison resets the 3 s.
+function poisonE(e, dps, t) {
+  if (e.poisonT <= 0 || dps > e.poison) { e.poison = dps; e.poisonBy = t.id; }
+  e.poisonT = 3;
+}
 function onHit(g, t, st, e, dmg, walker = false) {
   const f = t.spec.finish;
   let hit = dmg;
@@ -486,7 +491,7 @@ function onHit(g, t, st, e, dmg, walker = false) {
   // Frost: a little slow on every hit; on pets that already slow (Controller, Candy) it makes their slow stronger and longer.
   const sl = st.slow ? (f === 'Frost' ? [st.slow[0] + 0.1, st.slow[1] + 0.4] : st.slow) : f === 'Frost' ? [0.25, 0.8] : null;
   if (sl) { e.slowF = Math.max(e.slowF, sl[0]); e.slowT = Math.max(e.slowT, sl[1]); }
-  if (f === 'Toxic') { e.poison = Math.max(e.poison, dmg * 0.3); e.poisonT = 3; e.poisonBy = t.id; }
+  if (f === 'Toxic') poisonE(e, dmg * 0.3, t);
   if (f === 'Aqua' && g.rnd() < (walker ? W_FIN.aqua[0] : 0.2) && !PESTS[e.type].boss) e.d = Math.max(0, e.d - (walker ? W_FIN.aqua[1] : 0.45));
   if (f === 'Meteor') {
     const [x, z] = epos(g, e);
@@ -855,8 +860,9 @@ export function step(g) {
     if (e.vulnT > 0) e.vulnT -= DT;
     if (e.poisonT > 0) {
       e.poisonT -= DT;
+      const dps = e.poison; if (e.poisonT <= 0) e.poison = 0;   // worn off: the next poison starts fresh
       const src = g.towers.find(t => t.id === e.poisonBy);
-      if (src) hurt(g, src, e, e.poison * DT, true); else { e.hp -= e.poison * DT; if (e.hp <= 0) kill(g, e, null); }
+      if (src) hurt(g, src, e, dps * DT, true); else { e.hp -= dps * DT; if (e.hp <= 0) kill(g, e, null); }
     }
     const P = PESTS[e.type];
     if (P.heal && e.hp > 0 && g.tick % 15 === 0) {
@@ -1128,7 +1134,7 @@ function castAbility(g, t) {
         if (along < 0 || along > len) continue;
         if (hyp(px - ux * along, pz - uz * along) <= 0.6) hit.push(e);
       }
-      for (const e of hit) { hurt(g, t, e, D * 8, true); e.poison = Math.max(e.poison, D); e.poisonT = 3; e.poisonBy = t.id; }
+      for (const e of hit) { hurt(g, t, e, D * 8, true); poisonE(e, D, t); }
       Object.assign(ev, { x2: t.x + ux * len, z2: t.z + uz * len, n: hit.length });
     }
   } else if (key === 'pound') {
