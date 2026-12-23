@@ -206,6 +206,12 @@ export const ROLES = {
   // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
   // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
   Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 10, n: 4, k: 0.2, up: 0.01, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
+  // Prismatic Beasts. Light Refraction: a bolt of light that jumps from pest to pest, `refract.n` hits (+1 per level), each
+  // to the nearest pest within `refract.reach` tiles it hasn't hit yet, or back to one it has when there's nobody new; `keep` of
+  // its damage is left after every bounce. Prismatic Orb: every `disco.cd` s, a mirror ball floats to the path and then up it
+  // toward the pests for `disco.life` s, firing a laser of `disco.dmg` at a random pest within `disco.r` tiles every
+  // `disco.gap` ticks. Light ignores armor.
+  Prism:           { cost: 1300, range: 4.2, dmg: 13, rate: 0.6, kind: 'refract', pierce: true, refract: { n: 4, reach: 2.6, keep: 0.88, speed: 11 }, disco: { cd: 14, dmg: 3.5, r: 2, gap: 4, life: 7, fly: 2.6, speed: 0.7 }, icon: '🔷' },
   // Patients turn into another tower on the map every `turn.every` s, picked completely at random from everyone's towers that
   // aren't Patients (the same one twice is fine), at their own level, finish and size. Their spec keeps `home: 'Patient'` while
   // `role` is what they are right now. They copy attacks and auras, never a Kaiju's or Jaeger's ability button. They pay Patient prices, so towers that
@@ -289,6 +295,9 @@ export function towerStats(spec, level = 0) {
     envy: r.envy ? { ...r.envy, k: r.envy.k + r.envy.up * level, r: r.envy.r * (1 + 0.06 * level) } : null,
     missiles: r.missiles || null,
     yoyo: r.yoyo || null,
+    // one more bounce per level; the orb grows like the bolt: lasers with damage, how often with attack speed
+    refract: r.refract ? { ...r.refract, n: r.refract.n + level } : null,
+    disco: r.disco ? { ...r.disco, dmg: r.disco.dmg * (sz.dmg || 1) * up, cd: r.disco.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     // the share of health it takes grows with size and level; so does the mutagen's blast
     gild: r.gild ? { ...r.gild, k: Math.min(r.gild.max, (r.gild.k + r.gild.up * level) * (sz.dmg || 1)) } : null,
     mut: r.mut ? { ...r.mut, n: r.mut.n + Math.floor(level / 2), k: (r.mut.k + r.mut.up * level) * (sz.dmg || 1), cd: r.mut.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
@@ -1017,6 +1026,7 @@ export function step(g) {
     if (st.sabre) sabreTick(g, t, st, a);
     if (st.brick) brickTick(g, t, st, a, range);
     if (st.mut) mutTick(g, t, st, a, range);
+    if (st.disco) discoTick(g, t, st, a, range);
     t.cd -= DT * a.rate;
     if (t.cd > 0) continue;
     const inRange = [];
@@ -1090,6 +1100,11 @@ export function step(g) {
       g.events.push({ e: 'yoyo', id: t.id });
       continue;
     }
+    if (st.kind === 'refract') {   // Prismatic Beast: one bolt of light, off to its first pest
+      const id = g.nextId++; g.events.push({ e: 'ray', id: t.id });
+      (g.rays ||= []).push({ id, t: t.id, p: t.p, to: e.id, x: t.x, z: t.z, px: t.x, pz: t.z, dmg, k: 0, n: st.refract.n, hit: [], det: !!(st.detect || a.detect) });
+      continue;
+    }
     if (st.kind === 'exchange') {   // Alchemist: one homing orb of golden energy
       const id = g.nextId++; g.events.push({ e: 'exch', id: t.id });
       (g.shots ||= []).push({ id, t: t.id, p: t.p, to: e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(ex - t.x, ez - t.z), dmg, k: Math.min(st.gild.max, st.gild.k * a.dmg), det: !!(st.detect || a.detect) });
@@ -1146,6 +1161,8 @@ export function step(g) {
   if (g.coins?.length) moveCoins(g);     // Greed's coins in flight
   if (g.yoyos?.length) moveYoyos(g);       // Living Toy yo-yos, out and back
   if (g.bricks?.length) stepBricks(g);     // and their bricks on the path
+  if (g.rays?.length) moveRays(g);         // Prismatic Beast bolts
+  if (g.discos?.length) discoStep(g);      // and their orbs
   if (g.shots?.length) moveShots(g);       // Alchemist orbs and syringes in flight
   if (g.booms?.length) boomStep(g);        // and injected pests bursting
   if (g.missiles?.length) moveMissiles(g); // Jaeger missiles in flight
@@ -1190,6 +1207,8 @@ export function stateHash(g) {
   for (const c of g.coins || []) { mix(c.id); mix(Math.round(c.x * 10000)); mix(Math.round(c.z * 10000)); }
   for (const y of g.yoyos || []) { mix(y.id); mix(y.k); mix(Math.round(y.ux * 10000)); }
   for (const b of g.bricks || []) { mix(b.id); mix(b.left); mix(Math.round(b.x * 10000)); mix(Math.round(b.z * 10000)); }
+  for (const q of g.rays || []) { mix(q.id); mix(q.to); mix(q.k); mix(Math.round(q.x * 10000)); }
+  for (const q of g.discos || []) { mix(q.id); mix(q.n); mix(Math.round(q.x * 10000)); mix(Math.round(q.z * 10000)); }
   for (const q of g.shots || []) { mix(q.id); mix(q.to); mix(Math.round(q.x * 10000)); mix(Math.round(q.z * 10000)); }
   for (const b of g.booms || []) { mix(b.at); mix(Math.round(b.x * 10000)); mix(Math.round(b.dmg * 1000)); }
   for (const m of g.missiles || []) { mix(m.id); mix(m.to); mix(Math.round(m.x * 10000)); mix(Math.round(m.z * 10000)); }
@@ -1347,6 +1366,55 @@ function stepBricks(g) {
   g.bricks = g.bricks.filter(b => !b.gone);
 }
 
+// ---------- Prismatic Beasts ----------
+function moveRays(g) {
+  const F = ROLES.Prism.refract, step = F.speed * DT;
+  const next = (r, not) => {   // the nearest pest it hasn't hit, else the nearest one it has
+    let e = null, bd = 0, old = true;
+    for (const o of g.enemies) {
+      if (o.hp <= 0 || o.hole || o.id === not || (o.hidden && !r.det)) continue;
+      const [x, z] = epos(g, o), d = hyp(x - r.x, z - r.z), was = r.hit.includes(o.id); if (d > F.reach) continue;
+      if (!e || (old && !was) || (old === was && d < bd)) { e = o; bd = d; old = was; }
+    }
+    return e;
+  };
+  for (const r of g.rays) {
+    r.px = r.x; r.pz = r.z; let e = g.enemies.find(o => o.id === r.to && o.hp > 0 && !o.hole);
+    if (!e) { e = next(r, 0); if (!e) { r.gone = 1; continue; } r.to = e.id; }
+    const [ex, ez] = epos(g, e), dx = ex - r.x, dz = ez - r.z, d = hyp(dx, dz);
+    if (d > step) { r.x += dx / d * step; r.z += dz / d * step; continue; }
+    r.x = ex; r.z = ez; r.hit.push(e.id); r.n--; const t = towerOr(g, r.t, r.p), st = t.id ? asRole(t, 'Prism') : { pierce: true }, o = r.n > 0 ? next(r, e.id) : null;
+    g.events.push({ e: 'rayHit', id: r.t, ray: r.id, to: e.id, x: ex, z: ez, k: r.k, more: !!o });
+    onHit(g, t, st, e, r.dmg); r.k++; r.dmg *= F.keep; if (o) r.to = o.id; else r.gone = 1;
+  }
+  g.rays = g.rays.filter(r => !r.gone);
+}
+function discoTick(g, t, st, a, range) {
+  const D = st.disco; if (t.dcd === undefined) t.dcd = D.cd * 0.3;
+  if (t.dcd > 0) { t.dcd -= DT * a.rate; return; }
+  const det = st.detect || a.detect; let e = null;   // out to the pest that's furthest along
+  for (const o of g.enemies) { if (o.hp <= 0 || o.hole || (o.hidden && !det)) continue; const [x, z] = epos(g, o); if (hyp(x - t.x, z - t.z) <= range && (!e || left(g, o) < left(g, e))) e = o; }
+  if (!e) return;
+  const id = g.nextId++; (g.discos ||= []).push({ id, t: t.id, p: t.p, x: t.x, z: t.z, px: t.x, pz: t.z, lane: e.lane || 0, d: e.d, on: 0, n: 0, until: g.tick + Math.round(D.life * TPS), next: g.tick + 14, dmg: D.dmg * a.dmg, det: !!det });
+  g.events.push({ e: 'disco', id: t.id, o: id }); t.dcd = D.cd;
+}
+function discoStep(g) {
+  const D = ROLES.Prism.disco;
+  for (const b of g.discos) {
+    b.px = b.x; b.pz = b.z;
+    if (g.tick >= b.until) { b.gone = 1; g.events.push({ e: 'discoEnd', id: b.t, o: b.id, x: b.x, z: b.z }); continue; }
+    if (b.on) b.d = Math.max(0.5, b.d - D.speed * DT);   // on the path: up it, to meet them
+    const [x, z] = posAt(g.paths[b.lane], b.d), dx = x - b.x, dz = z - b.z, d = hyp(dx, dz), step = (b.on ? 1.6 : D.fly) * DT;
+    if (d <= step) { b.x = x; b.z = z; b.on = 1; } else { b.x += dx / d * step; b.z += dz / d * step; }
+    if (g.tick < b.next) continue; b.next = g.tick + D.gap;
+    const near = pestsNear(g, b.x, b.z, D.r, true).filter(e => !e.hole && (!e.hidden || b.det)); if (!near.length) continue;
+    const e = near[Math.floor(g.rnd() * near.length)], [ex, ez] = epos(g, e), t = towerOr(g, b.t, b.p);
+    g.events.push({ e: 'discoZap', id: b.t, o: b.id, to: e.id, x: ex, z: ez, n: b.n++ });
+    onHit(g, t, t.id ? asRole(t, 'Prism') : { pierce: true }, e, b.dmg);
+  }
+  g.discos = g.discos.filter(b => !b.gone);
+}
+
 // ---------- Patients ----------
 function patientTick(g, t) {
   const T = ROLES.Patient.turn; if (t.next === undefined) t.next = g.tick + T.first * TPS;
@@ -1356,7 +1424,7 @@ function patientTick(g, t) {
   if (!o && t.spec.role === role) return;
   t.spec = { ...t.spec, role };
   // a clean start: nothing half-done from the last tower (what's already flying lands as usual, but its yo-yo goes with it)
-  for (const k of ['beam', 'sab', 'bcd', 'ccd', 'hcd', 'brc', 'mcd', 'scd']) delete t[k];
+  for (const k of ['beam', 'sab', 'bcd', 'ccd', 'hcd', 'brc', 'mcd', 'scd', 'dcd']) delete t[k];
   t.cd = 0.4; if (g.yoyos) g.yoyos = g.yoyos.filter(y => y.t !== t.id);
   g.events.push({ e: 'morph', id: t.id, role, big: ROLES[role].cost >= 1400 });
 }

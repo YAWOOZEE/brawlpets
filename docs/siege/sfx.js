@@ -370,6 +370,17 @@ const SOUNDS = {
   } },
   // coins landing in Greed's hands: quick soft tinks
   coinIn: { gap: 55, len: 0.16, fn: (o, p) => { clink(o, R(3000, 4200) * p, 0, 0.02, 0.08); } },
+  // ---- Prismatic Beasts ----
+  // the bolt leaves: light gathering in crystal, then a clean glassy "pyew"
+  prRay: { gap: 70, len: 0.6, fn: (o, p) => { tone(o, { f0: 1400 * p, f1: 3600 * p, a: 0.01, d: 0.05, v: 0.05 }); tone(o, { type: 'triangle', f0: 3000 * p, f1: 620 * p, t: 0.045, a: 0.002, d: 0.17, v: 0.13 }); tone(o, { f0: 1500 * p, f1: 310 * p, t: 0.045, a: 0.002, d: 0.2, v: 0.14 }); noise(o, { kind: 'bandpass', ff0: 6500, ff1: 2200, q: 1.4, t: 0.045, a: 0.001, d: 0.1, v: 0.13 }); [2093, 3136].forEach((f, i) => tone(o, { f0: f * p, f1: f * p, t: 0.1 + i * 0.05, a: 0.002, d: 0.22, v: 0.022 })); } },
+  // the orb goes up: a wide shimmering chord swelling open, with sparkles running up over it
+  prOrb: { gap: 300, len: 1.9, big: true, fn: (o, p) => { const k = K(); [262, 392, 494, 659, 988].forEach((f, i) => tone(o, { type: i ? 'sine' : 'triangle', f0: f * 0.985, f1: f, t: i * 0.05 * k, a: 0.22 * k, d: 0.95 * k, v: 0.06, vib: [5 + i, 9] })); noise(o, { kind: 'bandpass', ff0: 700, ff1: 6500, q: 1, a: 0.3 * k, d: 0.5 * k, v: 0.13 }); for (let i = 0; i < 10; i++) { const f = 1319 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i] / 12); tone(o, { f0: f, f1: f, t: (0.2 + i * 0.06) * k, a: 0.002, d: 0.16, v: 0.03 }); } } },
+  // one of its little lasers
+  prZap: { gap: 75, len: 0.16, fn: (o, p) => { const n = [0, 4, 7, 11, 14][Math.floor(Math.random() * 5)], f = 1568 * Math.pow(2, n / 12); tone(o, { f0: f * 1.7, f1: f * 0.8, a: 0.001, d: 0.06, v: 0.05 }); noise(o, { kind: 'bandpass', ff0: 7000, ff1: 3500, q: 3, a: 0.001, d: 0.03, v: 0.05 }); } },
+  // and the orb shattering: a glass burst, pieces tinkling down, the chord letting go
+  prEnd: { gap: 200, len: 1.6, big: true, fn: (o, p) => { noise(o, { kind: 'highpass', ff0: 3800, a: 0.001, d: 0.22, v: 0.24 }); tone(o, { f0: 330 * p, f1: 120, a: 0.002, d: 0.18, v: 0.18 }); for (let i = 0; i < 15; i++) { const f = R(1900, 5200) * p, t = 0.02 + i * R(0.03, 0.055); tone(o, { f0: f, f1: f * 0.98, t, a: 0.001, d: R(0.08, 0.22), v: 0.045 * (1 - i / 20) }); } [659, 988, 1319].forEach((f, i) => tone(o, { f0: f, f1: f * 0.99, t: 0.05 + i * 0.04, a: 0.01, d: 0.6, v: 0.045 })); } },
+  // every bounce of the bolt is a struck crystal, one note further up the scale
+  ...Object.fromEntries([0, 2, 4, 7, 9, 12, 14, 16, 19].map((n, i) => ['prHit' + i, { gap: 45, len: 0.6, fn: o => { const f = 784 * Math.pow(2, n / 12); [[1, 0.13, 0.32], [2.01, 0.05, 0.22], [3.9, 0.028, 0.1]].forEach(([m, v, d]) => tone(o, { f0: f * m, f1: f * m, a: 0.001, d, v })); noise(o, { kind: 'bandpass', ff0: f * 4, q: 3, a: 0.001, d: 0.025, v: 0.14 }); } }])),
   // ---- Patients ----
   // about to turn: the slot machine ticking slower and slower over bubbling serum, a wobbly note climbing underneath
   ptRoll: { gap: 250, len: 1.5, fn: (o, p) => { const k = K(); let t = 0; for (let i = 0; t < 1.24; i++) { const q = t / 1.3; noise(o, { kind: 'bandpass', ff0: 2600 * p, q: 5, t: t * k, a: 0.001, d: 0.02, v: 0.16 }); tone(o, { f0: (620 + (i % 3) * 110) * p, f1: (600 + (i % 3) * 110) * p, t: t * k, a: 0.001, d: 0.035, v: 0.055 }); t += 0.05 + 0.13 * q * q; }
