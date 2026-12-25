@@ -37,6 +37,10 @@ Fusing uses the same database. It needs the newer rules in `firebase-rules.json`
 
 Until then, pressing Fuse says fusing isn't switched on yet, and nothing changes.
 
+## Pet Safari
+
+Keeping wild pets and battle results use the same database. It needs the newer rules in `firebase-rules.json`, which add a `safari` section: open the **Rules** tab, replace everything with the current contents of `firebase-rules.json`, then click **Publish**. Until then Pet Safari opens but can't save.
+
 ## What the rules allow
 
 - Anyone can read which eggs were hatched, and when. The pets themselves are already public in `docs/state/game.json`.

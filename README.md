@@ -140,6 +140,22 @@ meshy.ai website are usually millions of triangles (70+ MB). Remesh them there t
 - **Daily eggs ended** on Dec 7, 2026 (`bonusEggs.dailyUntil`); coins replaced them.
 - **Database rules:** the shop needs the `equip` and `buys` sections of `firebase-rules.json` published (same as fusing).
 
+## Pet Safari
+
+A walking game for phones (`docs/safari.html`, 🧭 tab). The real map around you has wild pets on it; the place decides who shows up.
+
+- **Catching**: flick treats when the pet's ring glows. No luck involved. Everything caught waits in your bag; you keep **two a day**, the rest go home for 6 coins each.
+- **Giants** appear for 3 hours at a time. Beat one (3v1) for a chance to befriend it.
+- **Battles**: 3v3 against the other player's team, or live over the same lobbies Pet Siege uses.
+- **Walking**: your buddy finds a pet every 400 m, and counts distance covered while the page was closed the next time you open it.
+- Both players see the same wild pets with nothing sent: they are worked out from the map, the time and `safari.seed`.
+- **Location never goes into the database.** Map tiles come from [OpenFreeMap](https://openfreemap.org), which sees which map squares are loaded.
+
+Settings are in `docs/config.json` under `safari`. Files: `world.js` (what lives where), `catch.js`, `battle.js` + `fight.js`, `rules.js` (what is saved). Test with `node engine/safari_test.js`.
+Changing `safari.coins` changes coins already won, so add to it rather than editing old amounts.
+
+The site can be installed: on iPhone open it in Safari, Share, Add to Home Screen; on Android, menu, Install app.
+
 ## Updating the database rules
 
 `python3 engine/push_rules.py` uploads `firebase-rules.json` to the database (shows the changes and asks first; `--check`

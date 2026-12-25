@@ -14,6 +14,13 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brawl Pets">
+<style>html, body { overscroll-behavior-y: none; }</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -45,6 +52,6 @@
 <div class="fade" id="fade" hidden></div>
 <div class="game" id="game" hidden></div>
 <div class="loading" id="loading">Loading the valley…</div>
-<script type="module" src="valley/valley.js?v=20"></script>
+<script type="module" src="valley/valley.js?v=21"></script>
 </body>
 </html>

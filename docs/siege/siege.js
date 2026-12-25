@@ -278,7 +278,7 @@ function rewardText(mode) {
 async function loadAccount() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=68');
+    await import('../app.js?v=69');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn('Brawl Pets data unavailable:', e); BP = null; }
 }
@@ -651,7 +651,7 @@ async function pollInvites() {
   if (!online() || LOBBY || G || setup.practice || document.hidden) { if (!online() || LOBBY || G || setup.practice) showInvite(null); return; }
   try {
     const list = await listLobbies(BP.dbUrl()), pk = partnerKey(), now = Date.now();
-    showInvite(list.find(l => l.host === pk && !l.guest && !l.go && now - Date.parse(l.t) < 30 * 60e3) || null);
+    showInvite(list.find(l => S.MAPS[l.map] && l.host === pk && !l.guest && !l.go && now - Date.parse(l.t) < 30 * 60e3) || null);
   } catch { showInvite(null); }
 }
 function showInvite(l) {

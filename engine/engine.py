@@ -327,6 +327,14 @@ def load_unlocked(cfg, state):
             for eid, x in (((run or {}).get("end") or {}).get("eggs") or {}).items():
                 if (x or {}).get("pet", {}).get("id"):
                     out.setdefault(key, set()).add(x["pet"]["id"]); pet_of[f"{key}_{eid}"] = x["pet"]["id"]
+    try:   # Pet Safari catches they kept (its rules may not be published yet)
+        safari = get("safari")
+    except Exception:
+        safari = {}
+    for key, evs in safari.items():
+        for eid, x in (evs or {}).items():
+            if (x or {}).get("a") == "keep" and x.get("id"):
+                out.setdefault(key, set()).add(x["id"]); pet_of[f"{key}_{eid}"] = x["id"]
     for tr in trades.values():
         if (tr or {}).get("status") != "accepted":
             continue

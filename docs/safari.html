@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120f24">
+<title>Pet Safari · Brawl Pets</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brawl Pets">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="safari/safari.css?v=1">
+</head>
+<body>
+<div id="map"></div>
+<div class="sky" aria-hidden="true"></div>
+<div class="shud">
+  <a class="hb" href="./" aria-label="Back to Brawl Pets">‹</a>
+  <div class="hab" id="hab" hidden></div>
+  <div class="sp"></div>
+  <div class="coin">🪙 <b id="scoins">…</b></div>
+  <button class="hb" id="b-menu" aria-label="Menu">☰</button>
+</div>
+<div class="find" id="find" hidden></div>
+<div class="ride" id="ride" hidden>🚗 You're moving fast. Catching is off until you slow down.</div>
+<button class="hb recenter" id="b-center" aria-label="Center the map on me" hidden>🧭</button>
+<div class="dock">
+  <button id="b-bag"><i>🎒</i><span>Bag</span><em id="bagn">0/12</em></button>
+  <button id="b-buddy" class="buddy"><span class="bring"></span><img alt=""><span>Buddy</span></button>
+  <button id="b-battle"><i>⚔️</i><span>Battle</span><em id="batn" hidden>!</em></button>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="ssheet" id="sheet" hidden><div class="sbox" id="sbox"></div></div>
+<div class="scene" id="scene" hidden></div>
+<div class="loading" id="loading">Packing treats…</div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script type="module" src="safari/safari.js?v=1"></script>
+</body>
+</html>

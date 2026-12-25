@@ -1,6 +1,7 @@
 // Brawl Pets front end. No 3D engine: pets are AI-art PNGs on CSS pedestals with tilt, bob and variant effects.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+import * as SR from './safari/rules.js?v=1';   // Pet Safari: the catches you kept, and battle coins
 import * as VS from './valley/sim.js?v=8';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
@@ -67,6 +68,7 @@ function eggFrom(e) {
   if (e.src === 'pity') return `Pity egg · ${bn} escaped`;
   if (e.src === 'gift') return '🎁 Christmas gift';
   if (e.src === 'shop') return `🛒 Egg shop · bought by ${esc(player(tagOfKey(e.buyer))?.name || '?')}`;
+  if (e.src === 'safari') return '🧭 Caught on Pet Safari';
   if (e.src === 'siege') return '🏰 Pet Siege reward';
   if (e.event) return `🎄 from ${bn}`;
   return `from ${bn}`;
@@ -1009,9 +1011,10 @@ function renderPets() {
 //     Pet Siege runs (siege.js): the entry fee is paid when the game starts, the reward when it ends. Eggs are only yours.
 //   /sells/<tag key>/<egg id> = { egg, coins, t }   an unopened egg sold for coins (CFG.coins.sellShare of its shop price).
 //     The rules stop an egg from being both sold and hatched.
+//   /safari/<tag key>/<id> = Pet Safari events (safari/rules.js): kept catches are pets, won battles pay coins.
 //   /valley/<tag key>/<id> = Pet Valley events (valley/sim.js). Once your town is founded your equips stop earning;
 //     coins you collect from its Coin Bank are added and what you spend building is taken off.
-let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), SELLS = LS.get('sells', {}), VALLEY = LS.get('valley', {}), HIST = {};
+let EQUIPS = LS.get('equips', {}), BUYS = LS.get('buys', {}), SIEGE = LS.get('siege', {}), SELLS = LS.get('sells', {}), VALLEY = LS.get('valley', {}), SAFARI = LS.get('safari', {}), HIST = {};
 const soldEgg = (tag, id) => !!SELLS[syncKey(tag)]?.[id];
 // What an unopened egg sells for: sellShare (75%) of the shop price of that kind of egg (special eggs by their kind, the rest by tier).
 const TIER_KEYS = ['common', 'rare', 'epic', 'mythic', 'legendary'];
@@ -1036,8 +1039,9 @@ async function pullCoins() {
     const sg = await fetch(`${SYNC.url}/siege.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SIEGE, () => SIEGE) || {};
     const sl = await fetch(`${SYNC.url}/sells.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SELLS, () => SELLS) || {};
     const vl = await fetch(`${SYNC.url}/valley.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : VALLEY, () => VALLEY) || {};
-    const changed = JSON.stringify([e, b, sg, sl, vl]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS, VALLEY]);
-    EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; VALLEY = vl; LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); LS.set('valley', vl); SYNC.coinOk = true; VCACHE.clear();
+    const sf = await fetch(`${SYNC.url}/safari.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SAFARI, () => SAFARI) || {};
+    const changed = JSON.stringify([e, b, sg, sl, vl, sf]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS, VALLEY, SAFARI]);
+    EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; VALLEY = vl; SAFARI = sf; LS.set('safari', sf); LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); LS.set('valley', vl); SYNC.coinOk = true; VCACHE.clear();
     applyBuys();
     return changed;
   } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
@@ -1062,7 +1066,19 @@ function applyBuys() {
         pet: { kind: x.pet.kind, id: x.pet.id, finish: x.pet.finish || null, size: x.pet.size || null } });
     }
   }
+  applySafari();
 }
+// Pet Safari catches you kept: already hatched pets, yours from the moment you kept them.
+const safariOf = (tag, until) => CFG.safari ? SR.replay(CFG.safari, SAFARI[syncKey(tag)], until) : null;
+function applySafari() {
+  for (const p of CFG.players) for (const k of safariOf(p.tag)?.kept || []) {
+    if (!ROSTER.by[k.pet.id]) continue;
+    const lst = (STATE.eggs[p.tag] ||= []);
+    if (!lst.some(e => e.id === k.id)) lst.push({ id: k.id, boss: null, tier: k.tier, t: k.t, src: 'safari', pet: k.pet });
+    markOpened(p.tag, k.id, k.t);
+  }
+}
+const safariNet = (tag, now) => safariOf(tag, Date.parse(now))?.coins || 0;
 // Pet Siege: entry fees paid minus coins won
 const siegeNet = tag => Object.values(SIEGE[syncKey(tag)] || {}).reduce((n, r) => n - (+r?.fee || 0) + (+r?.end?.coins || 0), 0);
 function equipsOf(tag) {
@@ -1125,7 +1141,7 @@ function coinsOf(tag, now = new Date().toISOString()) {
   // hand-given coins (config coins.grants: { "#TAG": [{ coins, t, why }] }), e.g. a reward that went missing
   const granted = (COIN().grants?.[tag] || []).filter(g => g.t <= now).reduce((n, g) => n + (+g.coins || 0), 0);
   const o = opened(tag), sold = Object.entries(SELLS[syncKey(tag)] || {}).reduce((n, [id, s]) => n + (o[id] ? 0 : +s?.coins || 0), 0);
-  return COIN().start + earned - spent + siegeNet(tag) + granted + sold + valleyNet(tag, Date.parse(now));
+  return COIN().start + earned - spent + siegeNet(tag) + granted + sold + valleyNet(tag, Date.parse(now)) + safariNet(tag, now);
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };
@@ -1519,6 +1535,9 @@ async function headless() {
     teamPets: () => [...new Set(CFG.players.flatMap(p => petsOf(p.tag).filter(x => !x.mystery && x.uid).map(x => x.egg.pet.id)))],
     // every distinct pet anyone on the team owns, with its finish and size: { id, finish, size } (Siege bosses)
     teamPetSpecs: () => { const seen = new Map(); for (const p of CFG.players) for (const x of petsOf(p.tag)) if (!x.mystery && x.uid) { const q = x.egg.pet, k = [q.id, q.finish || '', q.size || ''].join('|'); if (!seen.has(k)) seen.set(k, { id: q.id, finish: q.finish || null, size: q.size || null }); } return [...seen.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(e => e[1]); },
+    // Pet Safari (safari.js)
+    safariOf, setSafari: (tag, id, ev) => { const k = syncKey(tag); SAFARI = { ...SAFARI, [k]: { ...(SAFARI[k] || {}), [id]: ev } }; LS.set('safari', SAFARI); applySafari(); VCACHE.clear(); refreshCoins(); },
+    petStage, petName, tagHTML, artUrl, liveEvent, hasArt: id => !Object.keys(ARTV).length || !!ARTV[`art/pets/${id}.png`],
     // Pet Valley (valley.js)
     valleyEvents, valleyCtx, valleyFounded, refreshCoins,
     setValley: (tag, id, ev) => { const k = syncKey(tag); VALLEY = { ...VALLEY, [k]: { ...(VALLEY[k] || {}), [id]: ev } }; LS.set('valley', VALLEY); VCACHE.clear(); refreshCoins(); },
@@ -1557,3 +1576,5 @@ async function boot() {
   tradeNews();
 }
 if (window.BP_HEADLESS) window.BP_HEAD = headless(); else boot();
+// Installable app (Home Screen) and a spotty-signal fallback: see sw.js
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
