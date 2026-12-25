@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as S from './sim.js?v=8';
-import { makeCity, COLLIDERS, ROOMS } from './city.js?v=1';
+import * as S from './sim.js?v=9';
+import { makeCity, COLLIDERS, ROOMS } from './city.js?v=2';
+import { casinoRoom, CASINO_ROOM } from './casino-room.js?v=1';
+import { openCasino, casinoOpen, GAME_LIST } from './casino.js?v=1';
+import { BIGW } from './casino-rules.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +43,7 @@ function refreshPets() {
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=70');
+    await import('../app.js?v=71');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -234,6 +237,7 @@ function nextInfo(b, to) {
     if (d.beds) out.push(to > 1 ? `beds ${at(d.beds, to - 1)} → ${at(d.beds, to)}` : `${at(d.beds, 1)} beds`);
     if (S.resOf(b) === 'mats' && to > 1) out.push(`speed ×${at(d.rate, to - 1)} → ×${at(d.rate, to)}`);
     if (d.charm && !d.deco) out.push(`⭐ charm ${d.charm * (to - 1)} → ${d.charm * to}`);
+    if (d.bets) out.push(to > 1 ? `bets up to 🪙 ${at(d.bets, to - 1)} → ${at(d.bets, to)}` : `bets up to 🪙 ${at(d.bets, 1)}`);
     if (FUN_UP[b.type]?.[to]) out.push(FUN_UP[b.type][to]);
     if (S.capped(V) && d.capHours && to > 1 && at(d.capHours, to) !== at(d.capHours, to - 1)) out.push(`storage ${at(d.capHours, to - 1)}h → ${at(d.capHours, to)}h`);
   }
@@ -271,6 +275,7 @@ function buildingHTML(b) {
   if (d.desc) h += `<p class="note">${esc(d.desc)}</p>`;
   if (d.group === 'fun') h += `<div class="stats"><div><b>⭐ ${d.charm * Math.max(1, b.lvl)}</b><span>City Charm (+${d.charm} a level)</span></div><div><b>${ROOMS.has(b.type) ? '🚪' : '🎟️'}</b><span>${ROOMS.has(b.type) ? 'walk up to the door to go in' : 'walk up to it to play'}</span></div></div>`;
   if (b.type === 'museum') h += museumHTML();
+  if (b.type === 'casino') h += `<p>${GAME_LIST().map(g => `<span class="chipg">${g.icon} ${esc(g.name)}</span>`).join(' ')}</p><p class="note">Bets from 🪙 10 to 🪙 ${betLimit(b.lvl)} a round here.</p>`;
   if (d.deco) h += `<p class="note">⭐ +${d.charm} City Charm (decorations count up to ${V.charm?.decoMax ?? '∞'} in all).</p>`;
   if (b.type === 'house') h += `<p>🛏️ ${S.slots(V, b) || V.buildings.house.beds[Math.max(0, b.lvl - 1)]} beds here. Pets in town (working or roaming): <b>${S.placed(town)}/${S.beds(V, town)}</b></p>
     <div class="btnrow"><button class="btn" data-act="pick" data-bid="roam">🐾 Let a pet roam the valley</button></div>`;
@@ -691,7 +696,7 @@ function updateLabels() {
     const txt = `${bname(b)}${b.lvl >= 1 ? ' · ' + b.lvl : ''}`, sub = b.up ? `🏗️ ${dur(b.up.done - now())}` : '';
     if (o.labelTxt !== txt + sub) {
       o.label?.removeFromParent(); o.label = labelSprite(txt, sub); o.labelTxt = txt + sub;
-      o.label.position.set(x, b.type === 'hall' ? 7 : isDeco(b.type) ? 3 : b.type === 'wheel' ? 8.5 : V.buildings[b.type].size >= 3 ? 6 : 4.6, z); world.add(o.label);
+      o.label.position.set(x, b.type === 'hall' ? 7 : isDeco(b.type) ? 3 : b.type === 'wheel' ? 8.5 : b.type === 'casino' ? 7.6 : V.buildings[b.type].size >= 3 ? 6 : 4.6, z); world.add(o.label);
     }
     o.label.visible = isDeco(b.type) ? mode === 'build' && !!placing : mode === 'build' || !!b.up || (avatar && Math.hypot(avatar.obj.position.x - x, avatar.obj.position.z - z) < n * CELL * 0.9 + 3);
     const st = S.resOf(b) ? S.storage(V, ctx, town, b) : null, show = !VISIT && st && st.st >= 1 && (st.full || st.slow || st.st >= pileOf(st) * 0.25);
@@ -1184,6 +1189,7 @@ const tmpV = new THREE.Vector3();
 const sunOff = new THREE.Vector3(0, 50, 20);
 function frame(tms) {
   const t = tms / 1000, dt = Math.min(0.1, t - (lastT || t)); lastT = t;
+  if (casinoOpen()) return;   // a Casino table covers the whole screen: save the battery
   if (town?.founded) {
     moveAvatar(dt, t);
     for (const p of pets.values()) if (p.mode !== 'avatar') petAI(p, dt, t);
@@ -1361,7 +1367,7 @@ function chooseAct(p) {
   const opts = [['sit', 12], ['fish', 11], ['play', 9], ['swing', 6], ['chat', 15], ['wander', 14], ['fountain', 7], ['sand', 4], ['slide', 4]];
   if (isEve(h) || isNight(h)) opts.push(['camp', 30]);
   const has = t => S.ofType(town, t).some(b => b.lvl >= 1);
-  if (has('cafe')) opts.push(['cafe', 12]); if (has('museum')) opts.push(['museum', 7]); if (has('library')) opts.push(['library', 6]); if (has('arcade')) opts.push(['arcade', 7]);
+  if (has('cafe')) opts.push(['cafe', 12]); if (has('museum')) opts.push(['museum', 7]); if (has('library')) opts.push(['library', 6]); if (has('arcade')) opts.push(['arcade', 7]); if (has('casino')) opts.push(['casino', 9]);
   if (RIDES.some(r => r.kind === 'carousel' || r.kind === 'wheel')) opts.push(['ride', 12]); if (has('pool')) opts.push(['swim', 10]); if (has('garden')) opts.push(['garden', 7]);
   if (has('theater')) opts.push(['show', isEve(h) ? 40 : 6]); if (S.list(town).some(b => isDeco(b.type))) opts.push(['decor', 8]);
   let r = Math.random() * opts.reduce((a, o) => a + o[1], 0);
@@ -1386,10 +1392,10 @@ function planAct(p, type) {
       go(hx, hz);
       break;
     }
-    case 'cafe': case 'museum': case 'library': case 'arcade': {   // pop inside for a while (and sometimes sit at a café table)
+    case 'cafe': case 'museum': case 'library': case 'arcade': case 'casino': {   // pop inside for a while (and sometimes sit at a café table)
       if (type === 'cafe' && Math.random() < 0.5) { const st = freeSpot(CSEATS.filter(x => x.place === 'cafe')); if (st) { reserve(st); go(st.x, st.z); q.push({ fn: p => setProp(p, 'cup') }, { do: rnd(10, 20), anim: 'sit', face: st.face, y: st.y, spot: st, at: [st.x, st.z], prop: true, emos: ['☕', '🍰', '😋', '💬'] }); break; } }
       const b = pickOne(S.ofType(town, type).filter(x => x.lvl >= 1)); if (!b) return planAct(p, 'wander');
-      go(...doorOf(b)); q.push({ do: rnd(12, 30), anim: 'hide' }, { fn: p => { if (type === 'cafe') setProp(p, 'cup'); emote(p, { cafe: '☕', museum: '🖼️', library: '📖', arcade: '🕹️' }[type], 2); } }, { go: freeNear(doorOf(b)[0] + rnd(-2, 2), doorOf(b)[1] + rnd(1, 3)) }, { do: 3, anim: 'look', prop: type === 'cafe' });
+      go(...doorOf(b)); q.push({ do: rnd(12, 30), anim: 'hide' }, { fn: p => { if (type === 'cafe') setProp(p, 'cup'); emote(p, { cafe: '☕', museum: '🖼️', library: '📖', arcade: '🕹️', casino: pickOne(['🎰', '🤑', '😭', '🎲']) }[type], 2); } }, { go: freeNear(doorOf(b)[0] + rnd(-2, 2), doorOf(b)[1] + rnd(1, 3)) }, { do: 3, anim: 'look', prop: type === 'cafe' });
       break;
     }
     case 'ride': {
@@ -2082,12 +2088,12 @@ function residentsOf(b) {
 }
 function buildRoom(b) {
   const lvl = Math.max(1, b.lvl), beds = V.buildings.house.beds?.[lvl - 1] || 4;
-  const [w, d] = b.type === 'museum' ? museumSize() : { hall: [14, 10], bank: [11, 9], workshop: [12, 9], house: [8 + Math.ceil(beds / 2) * 1.2, 8], cafe: [11, 9], arcade: [12, 10], library: [12, 9] }[b.type] || [12, 9];
+  const [w, d] = b.type === 'museum' ? museumSize() : { hall: [14, 10], bank: [11, 9], workshop: [12, 9], house: [8 + Math.ceil(beds / 2) * 1.2, 8], cafe: [11, 9], arcade: [12, 10], library: [12, 9], casino: CASINO_ROOM }[b.type] || [12, 9];
   const g = new THREE.Group(), boxes = [], spots = [], stations = [], X = IX, Z = IZ, roomPets = [];
   const at = (m, x, y, z) => { m.position.set(X + x, y, Z + z); g.add(m); return m; };
   const furn = (bw, bh, bd, color, x, z, y0 = 0, solid = true) => { const m = at(box(bw, bh, bd, M(color)), x, y0 + bh / 2, z); if (solid) boxes.push({ x: X + x, z: Z + z, hx: bw / 2, hz: bd / 2 }); return m; };
-  const wallC = { hall: 0xf3e6c8, bank: 0xdfeee6, workshop: 0xd9b48a, house: 0xfbe7d0, museum: 0xeee6d6, cafe: 0xf3d9b1, arcade: 0x2a1a44, library: 0x8a5a3a, candy: 0xffd6e6, farm: 0xe8c89a, toys: 0xcfe0ff, gym: 0xc8ccd4, temple: 0xf5f1e6, festival: 0xfff0d8, quarry: 0xb8aa98 }[b.type] ?? 0xe8dcc0;
-  const floorC = { hall: ['#b07a4a', '#94643a'], bank: ['#cfc8b8', '#b8b0a0'], workshop: ['#9a7a5a', '#7a5a3c'], house: ['#c8945a', '#a87a48'], museum: ['#e8e2d4', '#d0c8b4'], cafe: ['#b07a4a', '#8a5a3a'], arcade: ['#1a1030', '#2a1a50'], library: ['#7a4a2a', '#5a3a1c'], temple: ['#f0ead8', '#d8d0bc'], gym: ['#5a6270', '#4a5260'] }[b.type] || ['#9a7a5a', '#7a5a3c'];
+  const wallC = { hall: 0xf3e6c8, bank: 0xdfeee6, workshop: 0xd9b48a, house: 0xfbe7d0, museum: 0xeee6d6, cafe: 0xf3d9b1, arcade: 0x2a1a44, casino: 0x6a1236, library: 0x8a5a3a, candy: 0xffd6e6, farm: 0xe8c89a, toys: 0xcfe0ff, gym: 0xc8ccd4, temple: 0xf5f1e6, festival: 0xfff0d8, quarry: 0xb8aa98 }[b.type] ?? 0xe8dcc0;
+  const floorC = { hall: ['#b07a4a', '#94643a'], bank: ['#cfc8b8', '#b8b0a0'], workshop: ['#9a7a5a', '#7a5a3c'], house: ['#c8945a', '#a87a48'], museum: ['#e8e2d4', '#d0c8b4'], cafe: ['#b07a4a', '#8a5a3a'], arcade: ['#1a1030', '#2a1a50'], casino: ['#5a0f2c', '#48102e'], library: ['#7a4a2a', '#5a3a1c'], temple: ['#f0ead8', '#d8d0bc'], gym: ['#5a6270', '#4a5260'] }[b.type] || ['#9a7a5a', '#7a5a3c'];
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: floorTex(...floorC), roughness: .9 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; at(fl, 0, 0, 0);
   at(box(w + 0.4, 3.2, 0.2, M(wallC)), 0, 1.6, -d / 2 - 0.1); at(box(0.2, 3.2, d + 0.2, M(wallC)), -w / 2 - 0.1, 1.6, 0); at(box(0.2, 3.2, d + 0.2, M(wallC)), w / 2 + 0.1, 1.6, 0);
   at(box(w + 0.4, 0.2, 0.24, M(0x7a5230)), 0, 0.1, -d / 2 + 0.02);
@@ -2273,7 +2279,7 @@ function updateNear() {
 let CSPOTS = [], CSEATS = [], RIDES = [], NIGHT_SHOW = false, citySig = '';
 const FUN_UP = {
   museum: { 2: 'a grander hall, a bigger dome', 3: 'the grandest museum in the land' }, garden: { 2: 'another flower bed', 3: 'four flower beds' },
-  cafe: { 2: 'a bigger café', 3: 'the cosiest café in town' }, carousel: { 2: 'brighter lights', 3: 'the full fairground look' }, arcade: { 2: 'more neon', 3: 'a giant marquee' },
+  cafe: { 2: 'a bigger café', 3: 'the cosiest café in town' }, carousel: { 2: 'brighter lights', 3: 'the full fairground look' }, arcade: { 2: 'more neon', 3: 'a giant marquee' }, casino: { 2: 'fountains and golden chips', 3: 'searchlights over the city' },
   library: { 2: 'more shelves', 3: 'a grand reading room' }, wheel: { 2: 'a bigger wheel', 3: 'the biggest wheel: see the whole city' },
   theater: { 2: 'a taller stage', 3: 'a grand stage' }, pool: { 2: 'a fancier pool', 3: 'an olympic pool' },
 };
@@ -2428,8 +2434,8 @@ async function gameOver() {
 function endGame() { if (GAME) GAME.over = true; GAME = null; $('game').hidden = true; $('game').innerHTML = ''; }
 
 // ---------- inside the city buildings ----------
-function roomVisitors(room, n, planner) {
-  const used = new Set([...pets.keys()]), list = MYPETS.filter(x => !used.has(x.uid)).sort((a, b) => hash(a.uid + room.b.id + todayKey()) - hash(b.uid + room.b.id + todayKey())).slice(0, n);
+function roomVisitors(room, n, planner, used = new Set(pets.keys())) {
+  const list = MYPETS.filter(x => !used.has(x.uid)).sort((a, b) => hash(a.uid + room.b.id + todayKey()) - hash(b.uid + room.b.id + todayKey())).slice(0, n);
   for (const x of list) { const p = makePet(x.uid, x.pet); p.nav = room.nav; p.mode = 'room'; p.planner = planner || roomPlanner(room); const [px, pz] = freeNear(IX + rnd(-2, 2), IZ + rnd(-1, 2), 0, room.nav); p.obj.position.set(px, 0, pz); room.g.add(p.obj); room.pets.push(p); }
 }
 const LORE = ['Long ago the valley was just one Town Hall and a very confused duck.', 'Kaiju pets once helped build the quarry. The rocks are still a bit scared.', 'Olympians say the Temple glows brighter when they work there.', 'Every Ferris Wheel ride is exactly as long as one good daydream.', 'Legend says a Valley Whale once swam in the pond. Nobody believes the fisherman.', 'City Charm is real: happy towns build faster.', 'The Paw Café’s secret recipe is “more sugar”.', 'Brawlers train at the Gym. Artists make Bricks at the Workshop. Everyone naps.', 'Collect the Coin Bank twice a day and you never lose a coin.', 'Museum milestones pay Bricks for every new kind of pet you find.', 'Plush pets stitch toys twice as fast at the Toy Factory.', 'Decorations count for charm up to a point. Fun buildings count more.'];
@@ -2485,7 +2491,36 @@ const CITY_ROOM = {
   festival({ at, room }) { at(box(3, 0.4, 1.6, M(0x8a2a3a)), 0, 0.2, -0.6); const lights = []; for (let i = 0; i < 12; i++) lights.push(at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xffffff, { emissive: 0xffffff })), -2.2 + i * 0.4, 2.6 + Math.sin(i) * 0.1, -1.4)); room.nav.boxes.push({ x: IX, z: IZ - 0.6, hx: 1.5, hz: 0.8 }); room.anims.push(t => lights.forEach((l, i) => l.material.emissive.setHSL((t * 0.3 + i / 12) % 1, 1, 0.55))); },
   quarry({ at, room }) { for (let i = 0; i < 5; i++) at(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + (i % 3) * 0.15), M([0x8a7a6a, 0x9a8a78, 0x6f6458][i % 3])), -1 + i * 0.5, 0.3, -0.5 + (i % 2) * 0.4); room.nav.boxes.push({ x: IX, z: IZ - 0.3, hx: 1.6, hz: 0.7 }); },
   museum(o) { museumRoom(o); },
+  casino(o) {
+    const dealers = casinoRoom(o, { THREE, box, cyl, M, flat, textPlane, canvasTex, BIGW, play: playCasino, records: () => openSheet({ html: rollersHTML }) }), { room, X, Z } = o;
+    // your pets deal the cards; a few more play the machines
+    const used = new Set(pets.keys()), staff = MYPETS.filter(x => !used.has(x.uid) && !['kaiju'].includes(x.pet.kind)).sort((a, b) => hash(a.uid + 'deal' + todayKey()) - hash(b.uid + 'deal' + todayKey())).slice(0, dealers.length);
+    staff.forEach((x, i) => { const q = dealers[i], p = makePet(x.uid, x.pet); p.nav = room.nav; p.mode = 'room'; p.obj.position.set(X + q.x, 0, Z + q.z); p.body.position.y = .5; p.planner = () => [{ do: rnd(5, 10), anim: 'sit', y: .5, face: 0, emos: q.emos, at: [X + q.x, Z + q.z] }]; room.g.add(p.obj); room.pets.push(p); used.add(x.uid); });
+    roomVisitors(room, TOUCH ? 3 : 6, null, used);
+  },
 };
+// ---------- the Casino: opening a table, and the High Rollers board ----------
+const betLimit = lvl => { const a = V.buildings.casino.bets; return a[Math.max(0, Math.min(a.length, lvl) - 1)]; };
+function playCasino(id) {
+  if (!BP.valleyFounded(BP.ME)) return toast('Found your own Pet Valley first: that’s where your Casino coins are kept.', 4000);
+  const mine = BP.myPets(BP.ME).sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet)), seen = new Set(), best = mine.filter(x => !seen.has(x.pet.id) && seen.add(x.pet.id)).map(x => ({ id: x.pet.id, name: petName(x.pet) }));
+  const ids = [...new Set(BP.teamPets())].filter(k => BYID[k]), all = ids.length >= 6 ? ids : Object.keys(BYID), rest = Object.keys(BYID).filter(k => !seen.has(k)).map(k => ({ id: k, name: BYID[k].name }));
+  keys.clear(); joyVec = null; walkTo = null; $('near').hidden = true; nearSig = '';
+  openCasino(id, { coins: () => BP.coins(), add: BP.casino.add, flush: BP.casino.flush, key: BP.syncKey(BP.ME), max: betLimit(inside?.b.lvl || 1), me: { id: ME_AV?.pet.id || avatar && BYUID[avatar.uid]?.pet.id || best[0]?.id }, racers: all.map(k => ({ id: k, name: BYID[k].name })), slotPets: best.concat(rest).slice(0, 3),
+    onClose: left => { if (left > 0) toast(`Your last round paid 🪙 ${fmt(left)}`, 3500); if (avatar) emote(avatar.p, pickOne(['🎰', '😎', '🐾'])); refreshTown(); tick(); } });
+}
+function rollersHTML() {
+  const G = Object.fromEntries(GAME_LIST().map(g => [g.id, g])), sgn = n => `<b style="color:var(--${n < 0 ? 'loss' : 'win'})">${n < 0 ? '−' : '+'}🪙 ${fmt(Math.abs(n))}</b>`;
+  let h = head('🏆 High Rollers', 'Everything played in the Casinos so far') + '<div class="sbody">';
+  for (const p of BP.CFG.players) {
+    const st = Object.entries(BP.casino.stats(p.tag)).filter(([, g]) => g.n > 0), sum = k => st.reduce((n, [, g]) => n + g[k], 0), top = st.slice().sort((a, b) => b[1].w - a[1].w)[0], fav = st.slice().sort((a, b) => b[1].n - a[1].n)[0];
+    h += `<h3 style="margin:14px 0 6px">${esc(p.name)}</h3>`;
+    if (!st.length) { h += '<p class="note">Hasn’t played yet.</p>'; continue; }
+    h += `<div class="stats"><div><b>${fmt(sum('n'))}</b><span>rounds played</span></div><div>${sgn(sum('out') - sum('in'))}<span>won or lost overall</span></div><div><b>🪙 ${fmt(top[1].w)}</b><span>biggest win${top[1].w ? `, ${esc(G[top[0]]?.name || top[0])}` : ''}</span></div><div><b>${G[fav[0]]?.icon || ''} ${esc(G[fav[0]]?.name || fav[0])}</b><span>favourite game</span></div></div>`;
+    h += `<table class="castab">${st.sort((a, b) => b[1].n - a[1].n).map(([k, g]) => `<tr><td>${G[k]?.icon || ''} ${esc(G[k]?.name || k)}</td><td>${fmt(g.n)}</td><td>${sgn(g.out - g.in)}</td></tr>`).join('')}</table>`;
+  }
+  return h + '</div>';
+}
 function museumLayout() {
   const all = Object.values(BYID), secs = KIND_ORDER.map(k => ({ k, list: all.filter(p => p.kind === k).sort((a, b) => (a.name < b.name ? -1 : 1)) })).filter(x => x.list.length);
   return { secs, C: 14, sx: 1.7, rg: 2.0, hg: 2.6 };

@@ -2,7 +2,8 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 import * as SR from './safari/rules.js?v=1';   // Pet Safari: the catches you kept, and battle coins
-import * as VS from './valley/sim.js?v=8';   // Pet Valley rules: its Coin Bank replaces the equip slots
+import * as LEDGER from './valley/ledger.js?v=1';   // Casino rounds not in the database yet
+import * as VS from './valley/sim.js?v=9';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('bp_' + k)); return v ?? d; } catch { return d; } },
@@ -1050,6 +1051,7 @@ async function pullCoins() {
     const sf = await fetch(`${SYNC.url}/safari.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : SAFARI, () => SAFARI) || {};
     const changed = JSON.stringify([e, b, sg, sl, vl, sf]) !== JSON.stringify([EQUIPS, BUYS, SIEGE, SELLS, VALLEY, SAFARI]);
     EQUIPS = e; BUYS = b; SIEGE = sg; SELLS = sl; VALLEY = vl; SAFARI = sf; LS.set('safari', sf); LS.set('equips', e); LS.set('buys', b); LS.set('siege', sg); LS.set('sells', sl); LS.set('valley', vl); SYNC.coinOk = true; VCACHE.clear();
+    if (ME) { const k = syncKey(ME); LEDGER.prune(k, vl[k] || {}); casinoFlush(); }
     applyBuys();
     return changed;
   } catch (err) { SYNC.coinOk = false; console.warn('Coins unavailable:', err); applyBuys(); return false; }
@@ -1112,6 +1114,14 @@ function valleyFounded(tag) {   // ms the town was founded (equips stop earning 
   const c = VCACHE.get(k); if (c && c.raw === raw) return c.v;
   const v = VS.foundedAt(valleyEvents(tag)); VCACHE.set(k, { raw, v }); return v;
 }
+// ---- the Casino: rounds played on this phone that aren't saved yet still count in your balance
+const casinoFlush = () => SYNC.url && ME && LEDGER.waiting(syncKey(ME), valleyEvents(ME)).length ? LEDGER.flush(syncKey(ME), SYNC.url, (id, ev) => setValley(ME, id, ev)) : Promise.resolve();
+function setValley(tag, id, ev) { const k = syncKey(tag); VALLEY = { ...VALLEY, [k]: { ...(VALLEY[k] || {}), [id]: ev } }; LS.set('valley', VALLEY); VCACHE.clear(); refreshCoins(); }
+function casinoStats(tag) {   // every game's totals for a player, unsaved rounds included
+  const out = structuredClone(valleyTown(tag)?.casino || {});
+  if (tag === ME) for (const e of LEDGER.waiting(syncKey(tag), valleyEvents(tag))) VS.casinoAdd(out, e);
+  return out;
+}
 function valleyTown(tag, now = Date.now()) {   // replayed town; the coin totals only change with new events
   if (!CFG.valley || !valleyFounded(tag)) return null;
   ownership();
@@ -1149,7 +1159,8 @@ function coinsOf(tag, now = new Date().toISOString()) {
   // hand-given coins (config coins.grants: { "#TAG": [{ coins, t, why }] }), e.g. a reward that went missing
   const granted = (COIN().grants?.[tag] || []).filter(g => g.t <= now).reduce((n, g) => n + (+g.coins || 0), 0);
   const o = opened(tag), sold = Object.entries(SELLS[syncKey(tag)] || {}).reduce((n, [id, s]) => n + (o[id] ? 0 : +s?.coins || 0), 0);
-  return COIN().start + earned - spent + siegeNet(tag) + granted + sold + valleyNet(tag, Date.parse(now)) + safariNet(tag, now);
+  return COIN().start + earned - spent + siegeNet(tag) + granted + sold + valleyNet(tag, Date.parse(now)) + safariNet(tag, now)
+    + (tag === ME && Date.parse(now) > Date.now() - 6e4 ? LEDGER.net(syncKey(tag), valleyEvents(tag)) : 0);
 }
 // live counter in the header (and anywhere with [data-coins])
 let COIN_BASE = { at: 0, bal: 0, rate: 0 };
@@ -1564,7 +1575,8 @@ async function headless() {
     petStage, petName, tagHTML, artUrl, liveEvent, hasArt: id => !Object.keys(ARTV).length || !!ARTV[`art/pets/${id}.png`],
     // Pet Valley (valley.js)
     valleyEvents, valleyCtx, valleyFounded, refreshCoins,
-    setValley: (tag, id, ev) => { const k = syncKey(tag); VALLEY = { ...VALLEY, [k]: { ...(VALLEY[k] || {}), [id]: ev } }; LS.set('valley', VALLEY); VCACHE.clear(); refreshCoins(); },
+    setValley,
+    casino: { add: (g, d) => LEDGER.add(syncKey(ME), g, d), flush: casinoFlush, stats: casinoStats },
     equippedNow: tag => equippedNow(tag), petRate, ownerAt: (u, t) => (ownership(), ownerAt(u, t)), eggByUid,
     rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id] && !soldEgg(ME, e.id)).length,
   };

@@ -13,6 +13,8 @@
 //   { a: 'reward', t, k, ... }     a reward for playing (fish, goal, game, day, museum milestone r)
 //   { a: 'remove', t, id, m }      sell a building or decoration: m = the Bricks given back (half of what it cost, see sellValue).
 //                                  Decorations taken away before selling existed have no m and gave nothing back.
+//   { a: 'casino', t, g, in, out, n, w }  rounds played at one Casino game, added up (ledger.js): coins bet, coins paid back,
+//                                  how many rounds and the biggest win. Your own town's log, also when you played at a friend's.
 // Every phone replays the same events in the same order, so both of us always see the same town, the same
 // storage and the same coins. Events that break a rule (not enough materials, no free slot...) are skipped.
 //
@@ -243,8 +245,11 @@ export function check(V, ctx, town, ev) {
   if (a === 'collect') return ev.id === 'all' || ev.id === 'gift' || (b && resOf(b)) ? null : 'Nothing to collect';
   if (a === 'avatar') return ctx.petAt(ev.u, town.now) ? null : "That pet isn't yours";
   if (a === 'reward') return rewardWhyNot(V, town, ev, ctx);
+  if (a === 'casino') return typeof ev.g === 'string' && [ev.in, ev.out, ev.n, ev.w].every(x => Number.isInteger(x) && x >= 0) ? null : 'Unknown round';
   return 'Unknown';
 }
+// the Casino's totals per game: { game: { in, out, n, w } }
+export function casinoAdd(all, e) { const g = (all[e.g] ||= { in: 0, out: 0, n: 0, w: 0 }); g.in += e.in; g.out += e.out; g.n += e.n; g.w = Math.max(g.w, e.w); }
 // ---------- rewards for playing in the valley (fishing, goals, finishing the day's to-dos) ----------
 // Each reward is an event; its size comes from config (never from the event), and each kind has a daily limit
 // (by UTC day; the to-do reward is once per to-do day, the player's own date, which must be near the event's time).
@@ -316,6 +321,7 @@ function apply(V, ctx, town, ev, t) {
     for (const u of jobsIn(town, b.id)) town.jobs[u] = 'roam';   // its workers stay in town
     delete town.b[b.id];
   }
+  else if (a === 'casino') { town.coinsIn += ev.out; town.coinsOut += ev.in; casinoAdd(town.casino, ev); }
   else if (a === 'reward') {
     const w = rewardOf(V, ev), d = utcDay(t);
     town.mats += w.mats; town.coinsIn += w.coins; town.rewards.mats += w.mats; town.rewards.coins += w.coins;
@@ -336,7 +342,7 @@ export function sortEvents(events) {
 }
 export function newTown(key) {
   return { key, founded: 0, now: 0, b: {}, jobs: {}, mats: 0, coinsIn: 0, coinsOut: 0, giftDay: 0, avatar: null,
-    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0, rew: {}, days: [], fish: {}, rewards: { mats: 0, coins: 0 }, museum: [] };
+    made: { coins: 0, mats: 0 }, done: [], skipped: [], last: 0, rew: {}, days: [], fish: {}, rewards: { mats: 0, coins: 0 }, museum: [], casino: {} };
 }
 export function replay(V, ctx, events, until = Date.now()) {
   const town = newTown(ctx.key);

@@ -156,6 +156,14 @@ Changing `safari.coins` changes coins already won, so add to it rather than edit
 
 The site can be installed: on iPhone open it in Safari, Share, Add to Home Screen; on Android, menu, Install app.
 
+## The Casino
+
+A Pet Valley building (Town Hall 4) you walk into: slots, blackjack, roulette, video poker, baccarat, craps, a big wheel, pet races, plinko, a rocket, bone dig and higher or lower, all for Paw Coins. Higher levels raise the bet limit (`valley.buildings.casino.bets`).
+
+- Files in `docs/valley/`: `casino-rules.js` (the odds), `casino.js` + `casino.css` (the tables), `casino-room.js` (the room), `ledger.js` (the money).
+- Every game pays back 94 to 99% over time. Check with `node engine/casino_test.js` after changing any odds. Changing odds never touches coins already won or lost.
+- Bets and wins are written down on the phone before anything spins, then saved as one event per game when you leave the table.
+
 ## Updating the database rules
 
 `python3 engine/push_rules.py` uploads `firebase-rules.json` to the database (shows the changes and asks first; `--check`

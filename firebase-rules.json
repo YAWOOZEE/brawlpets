@@ -323,7 +323,7 @@
           ".write": "!data.exists()",
           ".validate": "$ev.matches(/^b[0-9]+-9$/) && $ev.length >= 16 && newData.hasChildren(['a', 't'])",
           "a": {
-            ".validate": "newData.val() === 'found' || newData.val() === 'build' || newData.val() === 'up' || newData.val() === 'move' || newData.val() === 'job' || newData.val() === 'collect' || newData.val() === 'avatar' || newData.val() === 'reward' || newData.val() === 'remove'"
+            ".validate": "newData.val() === 'found' || newData.val() === 'build' || newData.val() === 'up' || newData.val() === 'move' || newData.val() === 'job' || newData.val() === 'collect' || newData.val() === 'avatar' || newData.val() === 'reward' || newData.val() === 'remove' || newData.val() === 'casino'"
           },
           "t": {
             ".validate": "newData.isString() && newData.val().length <= 40"
@@ -332,7 +332,7 @@
             ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^([A-Z0-9]+_b[0-9]+-[0-9]+)?(,[A-Z0-9]+_b[0-9]+-[0-9]+){0,2}$/)"
           },
           "b": {
-            ".validate": "newData.val() === 'workshop' || newData.val() === 'house' || newData.val() === 'candy' || newData.val() === 'farm' || newData.val() === 'toys' || newData.val() === 'gym' || newData.val() === 'temple' || newData.val() === 'festival' || newData.val() === 'quarry' || newData.val() === 'museum' || newData.val() === 'garden' || newData.val() === 'cafe' || newData.val() === 'carousel' || newData.val() === 'arcade' || newData.val() === 'library' || newData.val() === 'wheel' || newData.val() === 'theater' || newData.val() === 'pool' || newData.val() === 'tree' || newData.val() === 'flowers' || newData.val() === 'lamp' || newData.val() === 'bench' || newData.val() === 'hedge' || newData.val() === 'balloons' || newData.val() === 'statue' || newData.val() === 'fountain'"
+            ".validate": "newData.val() === 'workshop' || newData.val() === 'house' || newData.val() === 'candy' || newData.val() === 'farm' || newData.val() === 'toys' || newData.val() === 'gym' || newData.val() === 'temple' || newData.val() === 'festival' || newData.val() === 'quarry' || newData.val() === 'museum' || newData.val() === 'garden' || newData.val() === 'cafe' || newData.val() === 'carousel' || newData.val() === 'arcade' || newData.val() === 'library' || newData.val() === 'wheel' || newData.val() === 'theater' || newData.val() === 'pool' || newData.val() === 'tree' || newData.val() === 'flowers' || newData.val() === 'lamp' || newData.val() === 'bench' || newData.val() === 'hedge' || newData.val() === 'balloons' || newData.val() === 'statue' || newData.val() === 'fountain' || newData.val() === 'casino'"
           },
           "id": {
             ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9-]+$/)"
@@ -372,6 +372,21 @@
           },
           "cm": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+          },
+          "g": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,10}$/)"
+          },
+          "in": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0"
+          },
+          "out": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 === 0"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+          },
+          "w": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
           },
           "day": {
             ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$/)"

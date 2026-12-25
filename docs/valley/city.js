@@ -8,12 +8,13 @@ export const COLLIDERS = {
   gym: [[0, -0.12, 0.82, 0.62]], temple: [[0, -0.05, 0.78, 0.74]], festival: [[0, 0, 0.72, 0.72]], quarry: [[-0.2, -0.3, 0.62, 0.5], [0.62, -0.62, 0.2, 0.2]],
   museum: [[0, -0.12, 0.8, 0.66]], garden: [[-0.48, -0.42, 0.26, 0.22], [0.48, -0.42, 0.26, 0.22], [0, 0.05, 0.16, 0.16]],
   cafe: [[0, -0.22, 0.8, 0.56]], carousel: [[0, 0, 0.68, 0.68]], arcade: [[0, -0.12, 0.8, 0.62]], library: [[0, -0.12, 0.8, 0.64]],
+  casino: [[0, -0.14, 0.88, 0.6]],
   wheel: [[0, -0.15, 0.5, 0.16], [0.72, 0.72, 0.15, 0.14]], theater: [[0, -0.62, 0.86, 0.3]], pool: [[0, -0.05, 0.62, 0.5]],
   tree: [[0, 0, 0.18, 0.18]], flowers: [], lamp: [[0, 0, 0.06, 0.06]], bench: [[0, -0.05, 0.42, 0.14]], hedge: [[0, 0, 0.45, 0.18]],
   balloons: [[0, 0, 0.32, 0.22]], statue: [[0, 0, 0.32, 0.32]], fountain: [[0, 0, 0.46, 0.46]],
 };
 // buildings you can walk into (the others are outdoor fun)
-export const ROOMS = new Set(['hall', 'bank', 'workshop', 'house', 'candy', 'farm', 'toys', 'gym', 'temple', 'festival', 'quarry', 'museum', 'cafe', 'arcade', 'library']);
+export const ROOMS = new Set(['hall', 'bank', 'workshop', 'house', 'candy', 'farm', 'toys', 'gym', 'temple', 'festival', 'quarry', 'museum', 'cafe', 'arcade', 'library', 'casino']);
 
 export function makeCity(type, L, n, H) {
   const f = MAKERS[type]; if (!f) return null;
@@ -249,6 +250,43 @@ const MAKERS = {
     for (let i = 0; i < 2; i++) { const bt = H.cyl(0.1, 0.1, 0.08, H.M(i ? 0x3bd9ff : 0xffd75e, { emissive: i ? 0x3bd9ff : 0xffd75e, emissiveIntensity: 0.5 }), 0.32, 12); bt.position.x = 0.3 + i * 0.22; bt.position.z = 0.15; joy.add(bt); }
     g.add(joy);
     g.userData.ticks.push(t => { stick.rotation.z = Math.sin(t * 2.5) * 0.35; stick.rotation.x = Math.cos(t * 1.7) * 0.25; neon.forEach((b, i) => { b.material.emissiveIntensity = 0.6 + 0.5 * Math.abs(Math.sin(t * 2 + i)); }); });
+  },
+  casino(g, L, n, H) {   // a round gold-domed hall between two neon wings, slot reels turning over the door
+    const T = H.THREE, z0 = -n * 0.07, h = 2.5 + L * 0.3, r = n * 0.26, gold = H.M(0xffc84a, { metalness: .25, roughness: .35, emissive: 0x5a3600 }), wine = H.M(0x7a1238, { roughness: .55 }), night = H.M(0x2a1240), ticks = g.userData.ticks;
+    const neon = (c, k = 1) => H.M(c, { emissive: c, emissiveIntensity: k }), lit = [], add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+    g.add(H.box(n * 0.9, 0.2, n * 0.62, H.M(0xf5ead8), 0, 0.1, z0), H.box(n * 0.92, 0.06, n * 0.64, gold, 0, 0.2, z0));
+    // the wings
+    for (const s of [-1, 1]) {
+      const x = s * n * 0.29, wh = h * 0.72; g.add(H.box(n * 0.3, wh, n * 0.46, night, x, 0.2 + wh / 2, z0), H.box(n * 0.32, 0.14, n * 0.48, gold, x, 0.24 + wh, z0));
+      for (let i = 0; i < 3; i++) { const b = H.box(0.1, wh * 0.72, 0.05, neon([0xff3b8a, 0xffd75e, 0x3bd9ff][i]), x + (i - 1) * 0.5, 0.2 + wh * 0.5, z0 + n * 0.23 + 0.03); g.add(b); lit.push(b); }
+      const e = H.box(n * 0.32 + 0.04, 0.07, n * 0.48 + 0.04, neon(s < 0 ? 0xff3b8a : 0x3bd9ff), x, 0.36 + wh, z0); g.add(e); lit.push(e);
+      const suit = add(H.textPlane(s < 0 ? '♠ ♥' : '♦ ♣', 1.1, 0.5, '#2a1240', s < 0 ? '#ff7aa8' : '#7ad9ff'), x, 0.95 + wh, z0 + n * 0.2); suit.material.emissive = new T.Color(0xffffff); suit.material.emissiveMap = suit.material.map; suit.material.emissiveIntensity = 0.6;
+    }
+    // the round hall, its ribs and the dome
+    g.add(H.cyl(r, r, h, wine, 0.2 + h / 2, 32)); g.children[g.children.length - 1].position.z = z0 + n * 0.05;
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, c = H.cyl(0.07, 0.07, h, gold, 0.2 + h / 2, 8); c.position.x = Math.cos(a) * r; c.position.z = z0 + n * 0.05 + Math.sin(a) * r; g.add(c); }
+    for (const y of [0.3, h * 0.62, h + 0.2]) { const t = new T.Mesh(new T.TorusGeometry(r + 0.03, 0.09, 8, 36), gold); t.rotation.x = Math.PI / 2; add(t, 0, y, z0 + n * 0.05); }
+    const dome = new T.Mesh(new T.SphereGeometry(r * 0.98, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), gold); dome.scale.y = 0.72; dome.castShadow = true; add(dome, 0, h + 0.2, z0 + n * 0.05);
+    const top = h + 0.2 + r * 0.7; const chip = H.cyl(0.62, 0.62, 0.14, H.M(0xe8304a), 0, 28), chipT = H.canvasTex(128, 128, x => { x.fillStyle = '#e8304a'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#fff'; for (let i = 0; i < 8; i += 1) { x.beginPath(); x.moveTo(64, 64); x.arc(64, 64, 64, i * 0.785, i * 0.785 + 0.36); x.fill(); } x.fillStyle = '#ffd75e'; x.beginPath(); x.arc(64, 64, 44, 0, 7); x.fill(); x.font = '56px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🐾', 64, 68); });
+    chip.rotation.x = Math.PI / 2; const spin = new T.Group(); spin.add(chip); for (const k of [0, 1]) { const f = new T.Mesh(new T.CircleGeometry(0.62, 28), new T.MeshStandardMaterial({ map: chipT, roughness: .4, emissive: 0x331108 })); f.position.z = k ? -0.075 : 0.075; f.rotation.y = k * Math.PI; spin.add(f); } add(spin, 0, top + 0.72, z0 + n * 0.05); g.add(H.cyl(0.06, 0.1, 0.4, gold, top, 8)); g.children[g.children.length - 1].position.z = z0 + n * 0.05; ticks.push(t => { spin.rotation.y = t * 1.3; });
+    // the front: a marquee on two columns, three big reels, and bulbs running round it
+    const fz = z0 + n * 0.05 + r + 0.28, my = h * 0.66 + 0.3; for (const s of [-1, 1]) { const c = H.cyl(0.13, 0.16, my - 0.3, H.M(0xfff6e4), my / 2 - 0.05, 12); c.position.x = s * 1.25; c.position.z = fz; g.add(c); g.add(H.box(0.42, 0.14, 0.42, gold, s * 1.25, 0.27, fz)); }
+    g.add(H.box(3.1, 1.02, 0.5, H.M(0xc01838, { roughness: .4 }), 0, my + 0.3, fz - 0.1), H.box(3.24, 0.1, 0.62, gold, 0, my + 0.84, fz - 0.1), H.box(3.24, 0.1, 0.62, gold, 0, my - 0.22, fz - 0.1));
+    const sg = add(H.textPlane('CASINO', 2.6, 0.72, '#7a0f28', '#ffe07a'), 0, my + 0.31, fz + 0.16); sg.material.emissive = new T.Color(0xffffff); sg.material.emissiveMap = sg.material.map; sg.material.emissiveIntensity = 0.55;
+    const bulbs = []; for (let i = 0; i < 26; i++) { const p = i / 26 * 7.6, [bx, by] = p < 2.9 ? [-1.45 + p, 0.42] : p < 3.8 ? [1.45, 0.42 - (p - 2.9)] : p < 6.7 ? [1.45 - (p - 3.8), -0.45] : [-1.45, -0.45 + (p - 6.7)]; bulbs.push(bulb(H, g, bx, my + 0.32 + by, fz + 0.18, 0xffe9a0, 0.06)); }
+    const reelT = H.canvasTex(64, 256, x => { x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 64, 256); ['7', '🐾', '🍒', '💎'].forEach((s, i) => { x.fillStyle = '#e8203a'; x.font = s === '7' ? '900 54px "Lilita One", system-ui' : '40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(32, 32 + i * 64); x.fillText(s, 0, 3); x.restore(); }); }), reels = [];
+    const ry = my + 1.42; g.add(H.box(2.3, 1.16, 0.7, gold, 0, ry, fz - 0.45)); for (let i = 0; i < 3; i++) { const tx = reelT.clone(); tx.wrapT = T.RepeatWrapping; tx.repeat.set(1, 0.25); tx.needsUpdate = true; const p = add(new T.Mesh(new T.PlaneGeometry(0.62, 0.86), new T.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.4 })), (i - 1) * 0.7, ry, fz - 0.09); reels.push(tx); }
+    ticks.push(t => { const c = t % 9; reels.forEach((x, i) => { const stop = 1.6 + i * 0.8, k = Math.floor(t / 9), land = (k * 3 + (k % 4 ? i : 0)) % 4; x.offset.y = c < stop ? (0.75 - land * 0.25 + (stop - c) * 2.2) % 1 : 0.75 - land * 0.25; }); });
+    let last = -1; ticks.push(t => { const s = Math.floor(t * 7); if (s !== last) { last = s; bulbs.forEach((b, i) => { b.material.emissiveIntensity = (i + s) % 3 ? 0.15 : 1.6; }); } lit.forEach((b, i) => { b.material.emissiveIntensity = 0.55 + 0.6 * Math.abs(Math.sin(t * 2.2 + i * 0.7)); }); });
+    // the doors, the red carpet and its ropes
+    for (const s of [-1, 1]) { g.add(H.box(0.55, 1.3, 0.07, H.M(0xffe9a0, { emissive: 0xffb84a, emissiveIntensity: .5, roughness: .2 }), s * 0.3, 0.85, fz - 0.26)); g.add(H.box(0.05, 0.4, 0.05, gold, s * 0.08, 0.85, fz - 0.2)); } g.add(H.box(1.4, 0.1, 0.12, gold, 0, 1.55, fz - 0.24));
+    const len = n / 2 - fz + 0.3; g.add(H.box(1.5, 0.05, len, gold, 0, 0.03, fz + len / 2 - 0.3), H.box(1.32, 0.07, len, H.M(0xd01838), 0, 0.03, fz + len / 2 - 0.3));
+    for (const s of [-1, 1]) for (const k of [0.45, 1]) { const px = s * 0.95, pz = fz + 0.1 + k * (n / 2 - fz - 0.25); g.add(H.cyl(0.04, 0.06, 0.6, gold, 0.3, 8)); const p = g.children[g.children.length - 1]; p.position.x = px; p.position.z = pz; add(new T.Mesh(new T.SphereGeometry(0.075, 8, 6), gold), px, 0.63, pz); }
+    // giant dice and chips by the doors; fountains from level 2, searchlights at level 3
+    const die = new T.Mesh(new T.BoxGeometry(0.62, 0.62, 0.62), new T.MeshStandardMaterial({ map: H.canvasTex(64, 64, x => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#d01838'; for (const [a, b] of [[16, 16], [48, 16], [32, 32], [16, 48], [48, 48]]) { x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); } }), roughness: .3 })); die.castShadow = true; die.rotation.set(0, 0.5, 0); add(die, -n * 0.38, 0.32, n * 0.34); const d2 = die.clone(); d2.scale.setScalar(0.75); d2.rotation.y = -0.3; add(d2, -n * 0.27, 0.24, n * 0.4);
+    [0xe8304a, 0x2a6fd0, 0x2eaa6a, 0x222228, 0xf0b840].forEach((c, i) => { const p = H.cyl(0.34, 0.34, 0.13, H.M(c), 0.08 + i * 0.14, 20); p.position.x = n * 0.37 + Math.sin(i * 2) * 0.04; p.position.z = n * 0.35; g.add(p); });
+    if (L >= 2) for (const s of [-1, 1]) { const x = s * n * 0.41, z = n * 0.2; const b = H.cyl(0.42, 0.46, 0.22, H.M(0xf5ead8), 0.11, 18); b.position.x = x; b.position.z = z; g.add(b); const w = H.cyl(0.35, 0.35, 0.03, H.M(0x5cc8ff, { roughness: .1, emissive: 0x114466 }), 0.23, 18); w.position.x = x; w.position.z = z; g.add(w); const js = [0, 1, 2, 3].map(() => add(new T.Mesh(new T.SphereGeometry(0.07, 6, 5), H.M(0xd8f4ff, { transparent: true, opacity: .8 })), x, 0.4, z)); ticks.push(t => js.forEach((j, i) => { const k = (t * 0.9 + i / 4) % 1; j.position.y = 0.25 + Math.sin(k * Math.PI) * 1.1; j.position.x = x + Math.cos(i * 1.57) * k * 0.28; j.position.z = z + Math.sin(i * 1.57) * k * 0.28; })); }
+    if (L >= 3) for (const s of [-1, 1]) { const beam = new T.Mesh(new T.CylinderGeometry(0.75, 0.08, 7, 14, 1, true), new T.MeshBasicMaterial({ color: s < 0 ? 0xffd0ec : 0xcdeeff, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })); beam.position.y = 3.5; const p = new T.Group(); p.add(beam); add(p, s * n * 0.33, h * 0.72 + 0.4, z0 - n * 0.12); ticks.push(t => { p.rotation.z = Math.sin(t * 0.7 + s) * 0.35 - s * 0.15; p.rotation.x = Math.cos(t * 0.5 + s) * 0.25; }); }
   },
   library(g, L, n, H) {
     const w = n * 0.8, h = 1.8 + L * 0.2, d = w * 0.76;
