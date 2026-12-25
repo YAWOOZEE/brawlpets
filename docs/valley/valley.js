@@ -40,7 +40,7 @@ function refreshPets() {
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=67');
+    await import('../app.js?v=68');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };

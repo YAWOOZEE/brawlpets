@@ -441,13 +441,14 @@ def bonus_eggs(state, cfg, roster, now, ranked):
             if start <= now:
                 give(f"b{day:%Y%m%d}-1", bc["dailyTier"], iso(start), src="daily")
             day += dt.timedelta(days=1)
-        # Event gift days (e.g. Christmas): one event egg each, from dailyHour that day. Id b<YYYYMMDD>-2.
+        # Event gift days (e.g. Christmas): giftCount event eggs each, from dailyHour that day. Ids b<YYYYMMDD>-2, -3...
         for name, ev in (cfg["eggs"].get("events") or {}).items():
             for gd in ev.get("giftDays", []):
                 d = dt.date.fromisoformat(gd)
                 start = dt.datetime.combine(d, dt.time(bc.get("dailyHour", 7)), tz).astimezone(dt.timezone.utc)
                 if start <= now and ev["from"] <= iso(start) < ev["to"]:
-                    give(f"b{d:%Y%m%d}-2", ev.get("giftTier", 0), iso(start), name, src="gift", event=name)
+                    for k in range(ev.get("giftCount", 1)):
+                        give(f"b{d:%Y%m%d}-{k + 2}", ev.get("giftTier", 0), iso(start), name, src="gift", event=name)
         seasons = ((ranked or {}).get("seasons") or {}).get(tag, {})
         latest = max([int(k) for k in seasons] + list(((ranked or {}).get("current") or {}).values()) or [0])
         for sid in sorted(int(k) for k in seasons):
@@ -503,6 +504,9 @@ def advance(state, ledger, cfg, pools, now):
             cur["dealt"] += hit["d"]
             if cur["dealt"] >= cur["hp"]:
                 cur["status"], cur["end"] = "dead", g["t"]
+                ev = cfg["eggs"].get("events", {}).get(cur.get("event"))
+                if ev and cur["end"] >= ev["to"]:   # beaten after the event ended: normal eggs
+                    del cur["event"]
                 drop_eggs(state, cur, cfg, pools)
         history.append(g)
         state["processed"] = g["t"]

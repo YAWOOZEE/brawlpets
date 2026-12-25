@@ -33,6 +33,8 @@ async function load() {
   // Shiny and Golden were replaced by Frost and Cosmic; old pets switch over
   const RENAMED = { Shiny: 'Frost', Golden: 'Cosmic' };
   for (const list of Object.values(STATE.eggs)) for (const e of list) if (RENAMED[e.pet.finish]) e.pet.finish = RENAMED[e.pet.finish];
+  // a Christmas boss still standing when the event ends is a normal boss again (engine.py does the same)
+  for (const b of STATE.bosses) if (b.event && !b.end && new Date().toISOString() >= (CFG.eggs.events?.[b.event]?.to || '')) delete b.event;
   GBY = Object.fromEntries(GAMES.map(g => [g.t, g]));
 }
 const SPECIAL_TIER = { xmas: ['Christmas', '#ff4d5e'], artist: ['Artist', '#b07bff'], candy: ['Candy', '#ff6fb5'], fruit: ['Fruit', '#ffb02e'], plush: ['Plush', '#3fd6c6'], olympian: ['Olympian', '#f5c542'], titan: ['Titan', '#7b8cff'], gem: ['Gem', '#3ee0d0'], jaeger: ['Jaeger', '#ff8a3d'], toy: ['Toy', '#3d6bff'], patient: ['Patient', '#3ddcb0'], alchemy: ['Alchemy', '#c77a2e'], prism: ['Prism', '#e6a8ff'], kaiju: ['Kaiju', '#3dff9a'], sin: ['Sin', '#d4145a'] };
@@ -860,7 +862,7 @@ function renderEggs() {
   }
   el.innerHTML = `<div class="row"><h2>Eggs</h2><button class="btn big" id="hatch-all">Hatch ${list.length > 1 ? 'all ' + list.length : 'it'}!</button></div>
     <div class="eggs">${list.map(e => { return `<div class="eggslot"><button class="eggcard" data-egg="${e.id}" style="--tc:${tierColor(eT(e))}">${eggArt(eT(e), 'wob')}<b>${tierName(eT(e))}</b><small>${esc(eggFrom(e))}</small></button>${SYNC.url && CFG.coins ? `<button class="sellegg" data-sell="${e.id}">Sell 🪙 ${fmtC(eggSellValue(e))}</button>` : ''}</div>`; }).join('')}</div>
-    ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus a 🎁 Christmas egg each on Christmas Day.</p>` : '')(liveEvent())}
+    ${(ev => ev ? `<p class="note event">🎄 <b>${esc(ev.name)} event until ${evEnd(ev)}:</b> eggs have a ${Math.round(ev.chanceByTier[0] * 100)}% (Common) to ${Math.round(ev.chanceByTier[4] * 100)}% (Legendary) chance of one of ${ROSTER.pets.filter(p => p.event === ev.key).length} limited-edition ${esc(ev.name)} pets, and ones neither of you has yet come up more often. ${Math.round((ev.bossChance || 0) * 100)}% of rival bosses are 🎄 Christmas bosses: same HP and eggs, but every egg is a Christmas egg. Plus 🎁 ${ev.giftCount || 1} Christmas egg${ev.giftCount > 1 ? 's' : ''} each on Christmas Day${ev.sale ? `, and Christmas eggs are ${Math.round((1 - ev.sale) * 100)}% off in the shop` : ''}.</p>` : '')(liveEvent())}
     ${shopHTML()}
     <p class="note">Bigger bosses drop rarer eggs. You also each get a Common pity egg when a boss escapes, and Mythic/Legendary eggs at the end of each ranked season (Diamond and up). Rarer eggs mean better odds for ${[['sinChanceByTier', 'Deadly Sins'], ['kaijuChanceByTier', 'kaiju hybrids'], ['titanChanceByTier', 'Space Titans'], ['gemChanceByTier', 'Gem Fossils'], ['jaegerChanceByTier', 'Disaster Jaegers'], ['prismChanceByTier', 'Prismatic Beasts'], ['alchemyChanceByTier', 'Alchemist Creations'], ['toyChanceByTier', 'Living Toys'], ['patientChanceByTier', 'Patients'], ['candyChanceByTier', 'candy hybrids'], ['fruitChanceByTier', 'fruit hybrids'], ['plushChanceByTier', 'horror plushies'], ['olympianChanceByTier', 'Olympians'], ['artistChanceByTier', 'artist pets']].filter(([k]) => CFG.eggs[k]).map(([k, n]) => `${n} (${+(CFG.eggs[k][0] * 100).toFixed(1)}%–${+(CFG.eggs[k][4] * 100).toFixed(1)}%)`).join(', ')} and variants.</p>`;
   $('#hatch-all').onclick = () => hatchFlow(list);
@@ -874,7 +876,7 @@ function sellFlow(e) {
   const value = eggSellValue(e), key = eggSellKey(e);
   openModal(`<div style="text-align:center">${eggArt(eT(e), 'wob big')}
     <h3 class="lilita" style="font-size:24px;margin:6px 0">Sell this ${esc(tierName(eT(e)))} egg?</h3>
-    <p class="note">You get 🪙 <b>${fmtC(value)}</b> (${Math.round((COIN().sellShare ?? 0.75) * 100)}% of its shop price) and never find out what was inside. This can't be undone.</p>
+    <p class="note">You get 🪙 <b>${fmtC(value)}</b> (${Math.round((COIN().sellShare ?? 0.75) * 100)}% of ${e.paid && e.paid < COIN().shop[key] ? 'its sale price' : 'its shop price'}) and never find out what was inside. This can't be undone.</p>
     <p id="smsg" class="tmsg bad" hidden></p>
     <p><button class="btn big" id="sgo">Sell for 🪙 ${fmtC(value)}</button></p></div>`, m => {
     $('#sgo', m).onclick = async ev => {
@@ -1014,7 +1016,8 @@ const soldEgg = (tag, id) => !!SELLS[syncKey(tag)]?.[id];
 // What an unopened egg sells for: sellShare (75%) of the shop price of that kind of egg (special eggs by their kind, the rest by tier).
 const TIER_KEYS = ['common', 'rare', 'epic', 'mythic', 'legendary'];
 function eggSellKey(e) { return e.shop || (e.event === 'christmas' ? 'christmas' : TIER_KEYS[e.tier] || 'common'); }
-const eggSellValue = e => Math.round((COIN().shop[eggSellKey(e)] || 0) * (COIN().sellShare ?? 0.75));
+// An egg bought on sale sells for that share of what was paid, so a sale never makes coins.
+const eggSellValue = e => Math.round(Math.min(COIN().shop[eggSellKey(e)] || 0, e.paid || Infinity) * (COIN().sellShare ?? 0.75));
 const COIN = () => CFG.coins;
 const SHOP_TIER = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
 const SPECIAL_EGGS = { christmas: { name: 'Christmas', look: 'xmas' }, artist: { name: 'Artist', look: 'artist' }, candy: { name: 'Candy', look: 'candy' }, fruit: { name: 'Fruit', look: 'fruit' }, plush: { name: 'Plush', look: 'plush' }, olympian: { name: 'Olympian', look: 'olympian' }, titan: { name: 'Titan', look: 'titan' }, gem: { name: 'Gem', look: 'gem' }, jaeger: { name: 'Jaeger', look: 'jaeger' }, toy: { name: 'Toy', look: 'toy' }, patient: { name: 'Patient', look: 'patient' }, alchemy: { name: 'Alchemy', look: 'alchemy' }, prism: { name: 'Prism', look: 'prism' }, kaiju: { name: 'Kaiju', look: 'kaiju' }, sin: { name: 'Sin', look: 'sin' } };
@@ -1045,7 +1048,7 @@ function applyBuys() {
     for (const p of CFG.players) {
       const pet = b.pets?.[syncKey(p.tag)], lst = (STATE.eggs[p.tag] ||= []);
       if (!pet || lst.some(e => e.id === id)) continue;
-      lst.push({ id, boss: null, tier: +b.tier || 0, t: b.t, src: 'shop', shop: b.egg, buyer: key, pet: { kind: pet.kind, id: pet.id, finish: pet.finish || null, size: pet.size || null },
+      lst.push({ id, boss: null, tier: +b.tier || 0, t: b.t, src: 'shop', shop: b.egg, buyer: key, paid: +b.cost || 0, pet: { kind: pet.kind, id: pet.id, finish: pet.finish || null, size: pet.size || null },
         ...(b.egg === 'christmas' ? { event: 'christmas' } : {}) });
     }
   }
@@ -1227,7 +1230,7 @@ function eggOdds(tier, { kind = null, event = null, vt = tier } = {}) {
 }
 function shopList() {
   const ev = liveEvent(), s = COIN().shop;
-  return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, price: s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
+  return Object.keys(s).filter(k => k !== 'christmas' || ev?.key === 'christmas').map(k => ({ key: k, full: s[k], price: k === ev?.key ? Math.round(s[k] * (ev.sale || 1)) : s[k], tier: SHOP_TIER[k] ?? COIN().specialVariantTier,
     look: SPECIAL_EGGS[k]?.look ?? SHOP_TIER[k], name: SPECIAL_EGGS[k]?.name ?? tierName(SHOP_TIER[k]) }));
 }
 const SHOP_BLURB = { christmas: 'a Christmas pet, every time', artist: 'an artist pet, every time', candy: 'a candy hybrid, every time', fruit: 'a fruit hybrid, every time', plush: 'a horror plushie, every time', olympian: 'an Olympian, every time', titan: 'a Space Titan, every time', gem: 'a Gem Fossil, every time', jaeger: 'a Disaster Jaeger, every time', toy: 'a Living Toy, every time', patient: 'a Patient, every time', alchemy: 'an Alchemist Creation, every time', prism: 'a Prismatic Beast, every time', kaiju: 'a kaiju hybrid, every time', sin: 'one of the Seven Deadly Sins, every time' };
@@ -1239,7 +1242,7 @@ function shopHTML() {
     <div class="shop">${shopList().map(x => { const short = x.price - bal, wait = rate > 0 ? short / rate * 24 : Infinity;
       return `<button class="shopegg${x.look === 'xmas' || SPECIAL_EGGS[x.key] ? ' special' : ''}" data-buy="${x.key}" style="--tc:${tierColor(x.look)}" ${short > 0 ? 'data-short="1"' : ''}>
         ${eggArt(x.look, 'wob')}<b>${esc(x.name)} egg</b>${SHOP_BLURB[x.key] ? `<small>${SHOP_BLURB[x.key]}</small>` : ''}
-        <span class="price">🪙 ${fmtC(x.price)}</span>${short > 0 ? `<small class="wait">${wait === Infinity ? (town ? 'put pets in the Coin Bank' : 'equip pets to earn') : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
+        <span class="price">🪙 ${x.price < x.full ? `<s>${fmtC(x.full)}</s> ` : ''}${fmtC(x.price)}</span>${x.price < x.full ? `<small class="sale">${Math.round((1 - x.price / x.full) * 100)}% off until ${evEnd(liveEvent())}!</small>` : ''}${short > 0 ? `<small class="wait">${wait === Infinity ? (town ? 'put pets in the Coin Bank' : 'equip pets to earn') : wait < 1 ? 'in under an hour' : wait < 48 ? `in ~${Math.ceil(wait)}h` : `in ~${Math.ceil(wait / 24)} days`}</small>` : ''}</button>`; }).join('')}</div>
     <p class="note">Tap an egg to see its odds. Tier eggs have the same odds as boss eggs of that tier. Artist, Candy, Fruit, Plush, Olympian, Titan, Gem, Jaeger, Toy, Patient, Alchemy, Prism, Kaiju, Sin and Christmas eggs always give that kind of pet, with Mythic-egg variant odds.</p>`;
 }
 const buyOpts = (key, tier) => ({ vt: tier, ...(key === 'artist' || key === 'candy' || key === 'fruit' || key === 'plush' || key === 'olympian' || key === 'titan' || key === 'gem' || key === 'jaeger' || key === 'toy' || key === 'patient' || key === 'alchemy' || key === 'prism' || key === 'kaiju' || key === 'sin' ? { kind: key } : key === 'christmas' ? { kind: 'event', event: 'christmas' } : {}) });
@@ -1248,7 +1251,7 @@ function buyFlow(key) {
   const bal = coinsNow();
   openModal(`<div style="text-align:center">${eggArt(x.look, 'wob big')}
     <h3 class="lilita" style="font-size:24px;margin:6px 0">${esc(x.name)} egg</h3>
-    <p class="note">🪙 ${fmtC(x.price)} · you have 🪙 ${fmtC(bal)}<br>${esc(player(PARTNER)?.name || 'Your partner')} gets one too.</p>
+    <p class="note">🪙 ${x.price < x.full ? `<s>${fmtC(x.full)}</s> ` : ''}${fmtC(x.price)} · you have 🪙 ${fmtC(bal)}<br>${esc(player(PARTNER)?.name || 'Your partner')} gets one too.</p>
     ${eggOdds(x.tier, buyOpts(key, x.tier))}
     <p id="bmsg" class="tmsg bad" hidden></p>
     <p><button class="btn big" id="bgo" ${bal < x.price ? 'disabled' : ''}>${bal < x.price ? `Need 🪙 ${fmtC(x.price - bal)} more` : `Buy for 🪙 ${fmtC(x.price)}`}</button></p></div>`, m => {
@@ -1257,6 +1260,7 @@ function buyFlow(key) {
       const id = `b${Date.now()}-3`, msg = $('#bmsg', m), opts = buyOpts(key, x.tier);
       const pets = Object.fromEntries(CFG.players.map(p => [syncKey(p.tag), rollPet(x.tier, { ...opts, tag: p.tag })]));
       try {
+        if (shopList().find(s => s.key === key)?.price !== x.price) throw new Error('over');   // the sale or event ended while this was open
         await pullCoins(); refreshCoins();
         if (coinsNow() < x.price) throw new Error('poor');
         const r = await fetch(`${SYNC.url}/buys/${syncKey(ME)}/${id}.json`, { method: 'PUT', body: JSON.stringify({ egg: key, tier: x.tier, cost: x.price, t: new Date().toISOString(), pets }) });
@@ -1269,6 +1273,7 @@ function buyFlow(key) {
       } catch (err) {
         msg.hidden = false; e.target.disabled = false; e.target.textContent = `Buy for 🪙 ${fmtC(x.price)}`;
         msg.textContent = err.message === 'rules' ? 'The shop isn\'t switched on in the database yet (it needs the new database rules).'
+          : err.message === 'over' ? 'This offer just ended. Close this and check the shop again.'
           : err.message === 'poor' ? 'Not enough coins.' : 'Couldn\'t reach the database. Check your connection and try again.';
       }
     };
@@ -1476,7 +1481,7 @@ async function bonusNews() {
   const season = fresh.filter(e => e.src === 'season'), daily = fresh.filter(e => e.src === 'daily'), gift = fresh.filter(e => e.src === 'gift');
   if (gift.length) {
     await Arena.dropEggs(gift.length, 'xmas');
-    await banner(`🎁 MERRY CHRISTMAS! 🎄<small>a Christmas egg for each of you</small>`, tierColor('xmas'), 2400);
+    await banner(`🎁 MERRY CHRISTMAS! 🎄<small>${gift.length > 1 ? `${gift.length} Christmas eggs` : 'a Christmas egg'} for each of you</small>`, tierColor('xmas'), 2400);
   }
   if (season.length) {
     const s = season[0], top = Math.max(...season.map(e => e.tier)), names = season.map(e => tierName(e.tier)).join(' + ');

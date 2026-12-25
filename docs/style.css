@@ -681,6 +681,7 @@ h4.sec small { font-family: Nunito, sans-serif; font-size: 12px; color: var(--mu
 .shopegg b { font-size: 13px; } .shopegg small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
 .shopegg.special { border-color: var(--tc); box-shadow: 0 0 12px color-mix(in srgb, var(--tc) 35%, transparent); }
 .shopegg .price { margin-top: 3px; background: rgba(255, 201, 60, .16); color: #ffe7a0; border-radius: 999px; padding: 2px 9px; font-weight: 700; font-size: 12.5px; }
+.shopegg .price s, .note s { opacity: .6; font-weight: 400; } .shopegg .sale { color: #7dffa0; font-weight: 700; }
 .shopegg[data-short] .price { opacity: .55; } .shopegg .wait { color: #ffb4b4; }
 /* shop egg looks until their art exists (art/eggs/artist.png, candy.png, kaiju.png) */
 .eggart.candy .eggcss { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.7) 0 7%, transparent 8%), repeating-linear-gradient(135deg, #ff6fb5 0 10%, #fff 10% 16%, #7ff0d0 16% 24%, #fff 24% 30%), #ff6fb5 !important; box-shadow: 0 0 14px rgba(255, 111, 181, .55) !important; }
