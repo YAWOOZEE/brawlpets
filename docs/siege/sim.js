@@ -161,7 +161,7 @@ export const ROLES = {
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
-  Summoner:        { cost: 900, range: 1.2, dmg: 192, rate: 1 / 12, kind: 'summon', pierce: true, max: 5, icon: '🧸' },
+  Summoner:        { cost: 900, range: 1.2, dmg: 307.2, rate: 1 / 24, kind: 'summon', pierce: true, max: 5, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
@@ -223,7 +223,7 @@ export const ROLES = {
   // tiles: `sabre.dmg` once to every pest the blade passes through, ignoring armor. Each Jaeger also has its own natural
   // disaster as an ability (see ABILITIES and stormStep).
   Jaeger:          { cost: 1900, range: 4.4, dmg: 69, rate: 0.5, kind: 'missiles', missiles: { n: 4, gap: 4, speed: 6.5, seek: 2.5 }, sabre: { dmg: 74, cd: 8, reach: 2.6, arc: 200, steps: 10, delay: 9 }, fin: { toxic: 0.6 }, icon: '🤖' },
-  Kaiju:           { cost: 2000, range: 4.2, dmg: 126, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
+  Kaiju:           { cost: 2000, range: 4.2, dmg: 157.5, rate: 0.173, kind: 'splash', splash: 1.6, pierce: true, beam: 1, icon: '🦖' },
 };
 export const ROLE_NAMES = Object.keys(ROLES);
 
