@@ -39,6 +39,12 @@ const D = path.join(__dirname, '..', 'docs');
   console.log('sizes vs plain:', ['Huge', 'Tiny', 'Titanic', 'Mini'].map(s => `${s} ${wr(() => any({ size: s }), any, .6, .6, 1500).split(' ')[0]}`).join(' '));
   const giant = () => [{ ...any()[0], size: 'Huge' }];
   console.log('vs giant, skill .3/.6/.9:', [.3, .6, .9].map(s => wr(any, giant, s, .55, 1500, { boost: [1, C.giantHp] })).join(', '));
+  // ---- team-ups: two players against a mega giant
+  { const src = fs.readFileSync(path.join(D, 'safari', 'raid.js'), 'utf8').replace('./battle.js?v=1', 'data:text/javascript;base64,' + fs.readFileSync(path.join(D, 'safari', 'battle.js')).toString('base64')), A = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+    const go = (s, seed, r) => { const b = giant()[0], g = A.newRaid([any(), any()], b, { hp: C.raidHp, seed }), ai = [A.makeAlly(0, s, r), A.makeAlly(1, s, r)], log = []; const t0 = structuredClone(g); while (g.phase !== 'over') { for (const f of ai) for (const c of f(g)) { log.push([g.tick, c]); A.apply(g, c); } A.step(g); g.events.length = 0; } return { g, t0, log }; };
+    const { g, t0, log } = go(.6, 9, rng); let i = 0; while (t0.phase !== 'over') { while (log[i]?.[0] === t0.tick) A.apply(t0, log[i++][1]); A.step(t0); t0.events.length = 0; } assert.equal(A.stateHash(t0), A.stateHash(g));   // same commands, same fight
+    console.log('team-up vs mega giant, skill .3/.6/.9:', [.3, .6, .9].map(s => { let w = 0; for (let i = 0; i < 500; i++) w += go(s, i, rng).g.win; return (w / 5).toFixed(0) + '%'; }).join(', ')); }
+  { const q = R.replay(C, { 'b1-10': e('battle', '10:00', { vs: 'giant', n: 2, won: true }), 'b2-10': e('battle', '11:00', { vs: 'giant', n: 2, won: true }), 'b3-10': e('battle', '12:00', { vs: 'giant', won: true }) }); assert.equal(q.coins, C.coins.raid.win + C.coins.giant.win); }
   // ---- real map tiles, if given
   if (process.argv[2]) for (const f of fs.readdirSync(process.argv[2])) {
     const t0 = Date.now(), t = W.readTile(fs.readFileSync(path.join(process.argv[2], f))), [x, y] = f.split(/[-.]/).map(Number), ll = W.toLatLng(x + .5, y + .5, 14), c = {};

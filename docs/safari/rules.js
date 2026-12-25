@@ -4,7 +4,7 @@
 //   { a: 'keep', t, day, id, kind, finish, size, n }   a catch you kept (safari.keeps a day; n = how many you let go with the last one)
 //                                                      the pet's uid is "<tag key>_<event id>", so it trades and fuses like any pet
 //   { a: 'team', t, pets: "uid,uid,uid" }              the 3 pets that defend for you (the newest one counts)
-//   { a: 'battle', t, day, vs, won }                   a finished battle: vs = 'giant' | 'team' | 'live'
+//   { a: 'battle', t, day, vs, won, n }                a finished battle: vs = 'giant' | 'team' | 'live'; giant with n: 2 = both of you together ('raid')
 // Coin amounts are never in an event: they come from config safari.coins (daily cap per kind of battle) and safari.letGo.
 // `day` is the player's own date (YYYY-MM-DD), which must be near the event's time.
 
@@ -31,11 +31,11 @@ export function replay(C, events, until = Infinity) {
     } else if (e.a === 'team') out.team = String(e.pets || '').split(',').filter(Boolean).slice(0, 3);
     else if (e.a === 'battle') {
       if (!dayOk(e.day, e.ms)) continue;
-      const r = C.coins?.[e.vs]; if (!r) continue;
-      const rec = (out.record[e.vs] ||= { won: 0, lost: 0 }); rec[e.won ? 'won' : 'lost']++;
+      const vs = e.vs === 'giant' && e.n === 2 ? 'raid' : e.vs, r = C.coins?.[vs]; if (!r) continue;
+      const rec = (out.record[vs] ||= { won: 0, lost: 0 }); rec[e.won ? 'won' : 'lost']++;
       let pay = 0;
-      if (e.won) { const k = `${e.day}|${e.vs}`; if ((out.paid[k] || 0) < r.cap) { out.paid[k] = (out.paid[k] || 0) + 1; pay = r.win; } }
-      out.coins += pay; out.feed.push({ ...e, pay });
+      if (e.won) { const k = `${e.day}|${vs}`; if ((out.paid[k] || 0) < r.cap) { out.paid[k] = (out.paid[k] || 0) + 1; pay = r.win; } }
+      out.coins += pay; out.feed.push({ ...e, vs, pay });
     }
   }
   return out;

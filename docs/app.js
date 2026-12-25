@@ -1,7 +1,7 @@
 // Brawl Pets front end. No 3D engine: pets are AI-art PNGs on CSS pedestals with tilt, bob and variant effects.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-import * as SR from './safari/rules.js?v=1';   // Pet Safari: the catches you kept, and battle coins
+import * as SR from './safari/rules.js?v=2';   // Pet Safari: the catches you kept, and battle coins
 import * as LEDGER from './valley/ledger.js?v=1';   // Casino rounds not in the database yet
 import * as VS from './valley/sim.js?v=9';   // Pet Valley rules: its Coin Bank replaces the equip slots
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
