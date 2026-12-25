@@ -208,7 +208,8 @@
     "grants": {
       "#2QL9URJRV": [{ "coins": 300, "t": "2026-12-13T22:45:00Z", "why": "Siege reward that went missing (Sugar Spiral Hard clear, Dec 13)" },
                      { "coins": 100, "t": "2026-12-15T05:45:00Z", "why": "Given by hand on request (Dec 14)" }],
-      "#QUJL8CLUC": [{ "coins": 60, "t": "2026-12-15T05:00:00Z", "why": "Given by hand on request (Dec 14)" }]
+      "#QUJL8CLUC": [{ "coins": 60, "t": "2026-12-15T05:00:00Z", "why": "Given by hand on request (Dec 14)" },
+                     { "coins": 100, "t": "2026-12-25T08:20:00Z", "why": "Given by hand on request (Dec 25)" }]
     }
   },
   "valley": {

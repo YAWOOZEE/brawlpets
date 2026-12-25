@@ -389,7 +389,7 @@ function historyRows() {
 const histDate = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 function histRow(r) {
   const e = r.end, m = S.MAPS[r.map], md = S.MODES[r.mode], max = md?.waves || '?';
-  const res = !e ? ['left', '⏸', 'Unfinished'] : e.won ? ['won', '🏆', `Won · all ${max} waves`] : ['lost', '💀', `Lost · got through ${e.waves} of ${max}`];
+  const res = !e ? ['left', '⏸', 'Unfinished'] : refunded(r) ? ['left', '↩️', 'Left before wave 1 · coins back'] : e.won ? ['won', '🏆', `Won · all ${max} waves`] : ['lost', '💀', `Lost · got through ${e.waves} of ${max}`];
   const mins = e && r.t ? Math.round((new Date(e.t) - new Date(r.t)) / 60000) : null;
   const who = r.duo ? `🤝 ${r.with ? 'With ' + esc(r.with) : 'Duo'}` : '👤 Solo';
   const st = r.stats, best = st?.best && BYID[st.best];
@@ -408,7 +408,7 @@ function renderHistory() {
   if (!online() && histWho !== 'practice') histWho = 'practice';
   const tabs = [online() && ['me', 'You'], hasP && ['them', BP.player(BP.PARTNER).name], hasPr && ['practice', 'Practice']].filter(Boolean);
   const rows = historyRows().sort((a, b) => String(b.t).localeCompare(String(a.t)));
-  const done = rows.filter(r => r.end), wins = done.filter(r => r.end.won).length;
+  const done = rows.filter(r => r.end && !refunded(r)), wins = done.filter(r => r.end.won).length;
   const net = rows.reduce((a, r) => a + (r.end?.coins || 0) - (r.fee || 0), 0);
   $('histsum').textContent = rows.length ? `${rows.length} game${rows.length === 1 ? '' : 's'} · ${wins} won${done.length ? ` (${Math.round(100 * wins / done.length)}%)` : ''}${histWho !== 'practice' ? ` · 🪙 ${net >= 0 ? '+' : '−'}${fmtC(Math.abs(net))} net` : ''}` : '';
   box.innerHTML = (tabs.length > 1 ? `<div class="htabs">${tabs.map(([k, n]) => `<button class="${histWho === k ? 'on' : ''}" data-hist="${k}">${esc(n)}</button>`).join('')}</div>` : '')
@@ -1719,8 +1719,14 @@ $('pause').onclick = () => { paused = !paused; drawHud(); };
 $('auto').onclick = () => cmd({ t: 'auto', on: !G.autoSkip });
 $('exit').onclick = async () => {
   if (G.phase === 'won' || G.phase === 'lost' || endShown) { leave(); return; }
-  const back = RUN ? lossCoins(G.wave - 1) : 0;
-  if (!confirm(RUN ? `Leave this game? You get 🪙 ${back} back for the waves you survived.` : 'Leave this game?')) return;
+  const back = RUN ? lossCoins(G.wave - 1) : 0, refund = RUN && G.wave === 0;
+  if (!confirm(refund ? `Leave this game? The first wave hasn't started, so you get your 🪙 ${back} back.` : RUN ? `Leave this game? You get 🪙 ${back} back for the waves you survived.` : 'Leave this game?')) return;
+  if (refund && !RUN.paid) {   // the refund first: if it can't be saved, stay here so it can be tried again
+    $('exit').disabled = true;
+    const err = await payReward(false, 0).then(() => null, e => e);
+    $('exit').disabled = false;
+    if (err) { alert(`Your coins couldn't be given back yet, so you're still in the game. ${dbErr(err)}`); return; }
+  }
   if (NET) await NET.leave();
   if (RUN && !RUN.paid) await payReward(false, Math.max(0, G.wave - 1)).catch(() => {});
   leave();
@@ -1728,6 +1734,11 @@ $('exit').onclick = async () => {
 addEventListener('beforeunload', e => { if (G && RUN && !RUN.paid) e.preventDefault(); });
 // Closing the tab in a duo game: say so straight away (keepalive survives the page closing), so the other player
 // carries on solo at once instead of waiting.
+// Closing the tab before the first wave gives the entry fee back too.
+addEventListener('pagehide', e => {
+  if (!G || !RUN || RUN.paid || G.wave !== 0 || e.persisted) return;
+  fetch(`${BP.dbUrl()}/siege/${ME}/${RUN.id}/end.json`, { method: 'PUT', keepalive: true, body: JSON.stringify({ won: false, waves: 0, coins: ECON[RUN.mode].fee, t: new Date().toISOString() }) }).catch(() => {});
+});
 addEventListener('pagehide', e => { if (NET && G && !e.persisted && G.phase !== 'won' && G.phase !== 'lost') NET.leave(true); });
 function leave() {
   stopMusic();
@@ -1739,7 +1750,9 @@ function leave() {
 }
 
 // ---------- rewards ----------
-const lossCoins = survived => RUN ? ECON[RUN.mode].perWave * Math.max(0, survived) : 0;
+// Leaving before the first wave starts gives the whole entry fee back.
+const lossCoins = survived => !RUN ? 0 : G.wave === 0 ? ECON[RUN.mode].fee : ECON[RUN.mode].perWave * Math.max(0, survived);
+const refunded = r => !!r.end && !r.end.won && !r.end.waves && r.end.coins > 0 && r.end.coins === r.fee;   // a game left before wave 1
 // Saves the end of the run: coins (and eggs, which are yours alone). choice = which reward, where a mode offers two.
 async function payReward(won, survived, choice = 0) {
   const o = ECON[RUN.mode].win[choice] || ECON[RUN.mode].win[0];
