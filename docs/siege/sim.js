@@ -205,7 +205,9 @@ export const ROLES = {
   // left (+`gild.up` per level), ignoring armor; a boss loses only `gild.boss` of that share. Mutagen: every `mut.cd` s it
   // injects up to `mut.n` pests (+1 per 2 levels), picking the ones in the thickest crowds. An injected pest explodes when it
   // dies, whoever kills it: `mut.k` of its max health (`mut.boss` of that for a boss) to everything within `mut.r` tiles.
-  Alchemist:       { cost: 750, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 10, n: 4, k: 0.2, up: 0.01, boss: 0.1, r: 1.1, speed: 6.5 }, icon: '⚗️' },
+  // Both shares of a pest's health are capped (`gild.cap` a hit, `mut.cap` a pest for each blast), or they'd outgrow every other
+  // pet as pests get tougher. The caps grow with level, size and boosts like normal damage.
+  Alchemist:       { cost: 1000, range: 3.4, dmg: 12, rate: 0.9, kind: 'exchange', pierce: true, gild: { k: 0.12, up: 0.02, boss: 0.02, max: 0.6, cap: 14, speed: 9 }, fin: { toxic: 0.6 }, mut: { cd: 10, n: 4, k: 0.2, up: 0.01, boss: 0.1, cap: 12, r: 1.1, speed: 6.5 }, icon: '⚗️' },
   // Prismatic Beasts. Light Refraction: a bolt of light that jumps from pest to pest, `refract.n` hits (+1 per level), each
   // to the nearest pest within `refract.reach` tiles it hasn't hit yet, or back to one it has when there's nobody new; `keep` of
   // its damage is left after every bounce. Prismatic Orb: every `disco.cd` s, a mirror ball floats to the path and then up it
@@ -299,8 +301,8 @@ export function towerStats(spec, level = 0) {
     refract: r.refract ? { ...r.refract, n: r.refract.n + level } : null,
     disco: r.disco ? { ...r.disco, dmg: r.disco.dmg * (sz.dmg || 1) * up, cd: r.disco.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     // the share of health it takes grows with size and level; so does the mutagen's blast
-    gild: r.gild ? { ...r.gild, k: Math.min(r.gild.max, (r.gild.k + r.gild.up * level) * (sz.dmg || 1)) } : null,
-    mut: r.mut ? { ...r.mut, n: r.mut.n + Math.floor(level / 2), k: (r.mut.k + r.mut.up * level) * (sz.dmg || 1), cd: r.mut.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
+    gild: r.gild ? { ...r.gild, k: Math.min(r.gild.max, (r.gild.k + r.gild.up * level) * (sz.dmg || 1)), cap: r.gild.cap * (sz.dmg || 1) * up } : null,
+    mut: r.mut ? { ...r.mut, n: r.mut.n + Math.floor(level / 2), k: (r.mut.k + r.mut.up * level) * (sz.dmg || 1), cap: r.mut.cap * (sz.dmg || 1) * up, cd: r.mut.cd / ((sz.rate || 1) * powi(1.1, level)) } : null,
     // bricks grow like the yo-yo: damage with damage, how often with attack speed; two more can lie around by level 4
     brick: r.brick ? { ...r.brick, dmg: r.brick.dmg * (sz.dmg || 1) * up, cd: r.brick.cd / ((sz.rate || 1) * powi(1.1, level)), max: r.brick.max + Math.floor(level / 2) } : null,
     // the sabre grows like the missiles: damage with damage, how often with attack speed, reach with range
@@ -503,7 +505,7 @@ function kill(g, e, t) {
   if (extra) { rich.t.made = (rich.t.made || 0) + extra; const [x, z] = epos(g, e); g.events.push({ e: 'gold', id: rich.t.id, x, z, n: extra, type: e.type }); }
   if (e.mut) {   // full of mutagen: it bursts a moment later, so a crowd goes off one after another
     const [x, z] = epos(g, e), M = e.mut; e.mut = null;
-    (g.booms ||= []).push({ at: g.tick + 5, t: M.t, p: M.p, x, z, dmg: e.max * M.k * (P.boss ? ROLES.Alchemist.mut.boss : 1) });
+    (g.booms ||= []).push({ at: g.tick + 5, t: M.t, p: M.p, x, z, dmg: Math.min(M.cap, e.max * M.k * (P.boss ? ROLES.Alchemist.mut.boss : 1)) });
     g.events.push({ e: 'mutPrime', id: M.t, x, z });
   }
   if (P.deathHeal) {   // a Glowworm bursts when it dies, healing the pests around it
@@ -1107,7 +1109,7 @@ export function step(g) {
     }
     if (st.kind === 'exchange') {   // Alchemist: one homing orb of golden energy
       const id = g.nextId++; g.events.push({ e: 'exch', id: t.id });
-      (g.shots ||= []).push({ id, t: t.id, p: t.p, to: e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(ex - t.x, ez - t.z), dmg, k: Math.min(st.gild.max, st.gild.k * a.dmg), det: !!(st.detect || a.detect) });
+      (g.shots ||= []).push({ id, t: t.id, p: t.p, to: e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(ex - t.x, ez - t.z), dmg, k: Math.min(st.gild.max, st.gild.k * a.dmg), cap: st.gild.cap * a.dmg, det: !!(st.detect || a.detect) });
       continue;
     }
     if (st.kind === 'missiles') {   // Jaeger: a salvo of homing missiles at random pests
@@ -1442,7 +1444,7 @@ function mutTick(g, t, st, a, range) {
   for (const q of c) for (const o of c) if (hyp(o.x - q.x, o.z - q.z) <= M.r) q.n++;
   c.sort((p, q) => q.n - p.n || left(g, p.e) - left(g, q.e) || p.e.id - q.e.id);
   t.face = Math.atan2(c[0].x - t.x, c[0].z - t.z);
-  for (const q of c.slice(0, M.n)) (g.shots ||= []).push({ id: g.nextId++, syr: 1, t: t.id, p: t.p, to: q.e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(q.x - t.x, q.z - t.z), k: M.k * a.dmg, det: !!det });
+  for (const q of c.slice(0, M.n)) (g.shots ||= []).push({ id: g.nextId++, syr: 1, t: t.id, p: t.p, to: q.e.id, x: t.x, z: t.z, px: t.x, pz: t.z, d0: hyp(q.x - t.x, q.z - t.z), k: M.k * a.dmg, cap: M.cap * a.dmg, det: !!det });
   g.events.push({ e: 'mutThrow', id: t.id }); t.mcd = M.cd;
 }
 function moveShots(g) {
@@ -1462,10 +1464,10 @@ function moveShots(g) {
     const [ex, ez] = epos(g, e), dx = ex - s.x, dz = ez - s.z, d = hyp(dx, dz);
     if (d > step + 0.15) { s.x += dx / d * step; s.z += dz / d * step; continue; }
     s.gone = 1;
-    if (s.syr) { e.mut = { t: s.t, p: s.p, k: s.k }; g.events.push({ e: 'mutStick', id: s.t, to: e.id, x: ex, z: ez }); continue; }
+    if (s.syr) { e.mut = { t: s.t, p: s.p, k: s.k, cap: s.cap }; g.events.push({ e: 'mutStick', id: s.t, to: e.id, x: ex, z: ez }); continue; }
     const t = towerOr(g, s.t, s.p), st = t.id ? asRole(t, 'Alchemist') : { pierce: true }, k = s.k * (isBoss(e) ? R.gild.boss : 1);
     g.events.push({ e: 'exHit', id: s.t, to: e.id, x: ex, z: ez, k: s.k });
-    onHit(g, t, st, e, s.dmg + e.hp * k);
+    onHit(g, t, st, e, s.dmg + Math.min(s.cap, e.hp * k));
   }
   g.shots = g.shots.filter(s => !s.gone);
 }
