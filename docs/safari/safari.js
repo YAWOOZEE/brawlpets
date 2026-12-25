@@ -106,11 +106,11 @@ function syncMarkers() {
   const add = (o, cls, html, sig) => {
     seen.add(o.key); let m = MK.get(o.key);
     if (!m) { const e = document.createElement('button'); e.className = 'mk'; e.onclick = ev => { ev.stopPropagation(); const cur = MK.get(o.key); if (cur) tapped(cur.o); }; m = { mk: new maplibregl.Marker({ element: e, anchor: 'bottom' }).setLngLat([o.ll[1], o.ll[0]]).addTo(MAP), sig: '' }; MK.set(o.key, m); }
-    m.o = o; const e = m.mk.getElement(); e.classList.toggle('near', o.d <= (o.giant ? C.giantReach : rch)); if (m.sig !== sig) { m.sig = sig; for (const c of [...e.classList]) if (/^(wild|giant|stand|rival|dim|special|used|find)$/.test(c)) e.classList.remove(c); cls.split(' ').forEach(c => c && e.classList.add(c)); e.innerHTML = html; }
+    m.o = o; const e = m.mk.getElement(); e.classList.toggle('near', o.d <= (o.giant ? C.giantReach : rch)); if (m.sig !== sig) { m.sig = sig; for (const c of [...e.classList]) if (/^(wild|giant|stand|rival|dim|special|used|sniffed)$/.test(c)) e.classList.remove(c); cls.split(' ').forEach(c => c && e.classList.add(c)); e.innerHTML = html; }
   };
   for (const w of NEAR.wild) {
     const far = w.d > 150, sp = w.pet.finish || w.pet.size || !['brawler', 'artist'].includes(w.pet.kind);
-    add(w, `wild ${far ? 'dim' : ''} ${sp ? 'special' : ''} ${w.find ? 'find' : ''}`, `<span class="shd"></span><img src="${thumb(w.pet.id)}" alt="${far ? 'A wild pet, too far to tell' : esc(BP.petName(w.pet))}">${sp ? '<i class="spk">✦</i>' : ''}`, `${far}${w.pet.id}`);
+    add(w, `wild ${far ? 'dim' : ''} ${sp ? 'special' : ''} ${w.find ? 'sniffed' : ''}`, `<span class="shd"></span><img src="${thumb(w.pet.id)}" alt="${far ? 'A wild pet, too far to tell' : esc(BP.petName(w.pet))}">${sp ? '<i class="spk">✦</i>' : ''}`, `${far}${w.pet.id}`);
   }
   for (const g of NEAR.giants) add(g, 'giant', `<span class="shd"></span><img src="${thumb(g.pet.id)}" alt="Giant ${esc(BP.petName(g.pet))}"><b>⚔️ GIANT</b>`, 'g');
   for (const s of NEAR.stands) { const u = (ST.stands[s.key] || 0) > now(); add(s, `stand ${u ? 'used' : ''}`, `<span class="cartb">${s.name === 'Snack cart' ? '🛒' : '🎪'}</span>`, 's' + u); }
@@ -151,6 +151,8 @@ function glide(to) {   // the buddy walks smoothly to each new fix, the camera f
 async function firstFix() {
   $('loading').hidden = true; initMap(POS.ll); refreshPets();
   if (ST.rival?.day !== today()) { const r = W.makeRng(W.hash(today() + KEY)), a = r() * 6.283, d = 30 + r() * 20; ST.rival = { day: today(), ll: [POS.ll[0] + Math.cos(a) * d / 111195, POS.ll[1] + Math.sin(a) * d / 111195 / Math.cos(POS.ll[0] * Math.PI / 180)] }; save(); }
+  
+  if (!ST.findFix) { ST.findFix = 1; if (ST.walk.total >= C.walk.find && !ST.find) ST.walk.finds = Math.min(C.walk.store, ST.walk.finds + 1); save(); }   // sniffed-out pets could not be tapped at first: one find back
   refresh(); hud(); news();
 }
 function startGPS() {
@@ -182,7 +184,7 @@ function hud() {
 }
 function useFind() {
   if (!ST.walk.finds || !POS) return; ST.walk.finds--;
-  const X = Math.random, a = X() * 6.283, d = 12 + X() * 14, ll = [POS.ll[0] + Math.cos(a) * d / 111195, POS.ll[1] + Math.sin(a) * d / 111195 / Math.cos(POS.ll[0] * Math.PI / 180)];
+  const X = Math.random, a = X() * 6.283, d = 22 + X() * 10, ll = [POS.ll[0] + Math.cos(a) * d / 111195, POS.ll[1] + Math.sin(a) * d / 111195 / Math.cos(POS.ll[0] * Math.PI / 180)];
   ST.find = { key: 'f' + now(), ll, hab: NEAR.hab || 'street', until: now() + 20 * 6e4, pet: W.rollWild(C, PETS, X, { hab: NEAR.hab || 'street', night: night(), event: BP.liveEvent()?.key || null, luck: C.walk.findLuck }) };
   save(); sfx('find'); refresh(); hud(); toast('There it is! Tap it.');
 }
