@@ -161,7 +161,7 @@ export const ROLES = {
   // Farms (fruit hybrids) never attack: each wave they harvest rate x 10 drops of `dmg` cash for their owner (see farm()).
   // Summoners (horror plushies) never attack: they send walkers out of the hut, back along the path. dmg = a walker's health,
   // rate = waves of walkers per second, SUMMON_N(level) walkers each time (see summon()).
-  Summoner:        { cost: 900, range: 1.2, dmg: 307.2, rate: 1 / 24, kind: 'summon', pierce: true, max: 5, icon: '🧸' },
+  Summoner:        { cost: 1080, range: 1.2, dmg: 245.76, rate: 1 / 24, kind: 'summon', pierce: true, max: 5, icon: '🧸' },
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
