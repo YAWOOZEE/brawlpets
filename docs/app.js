@@ -109,13 +109,15 @@ async function syncPush() {   // send any of my hatches the database doesn't hav
     } catch { break; }
   }
 }
-async function syncNow() {
+let SYNCING = null, PETS_DIRTY = false;
+const syncNow = () => SYNCING ||= syncOnce().finally(() => { SYNCING = null; });   // one at a time: overlapping syncs could finish out of order
+async function syncOnce() {
   await syncPush();
   const hatched = await syncPull(), traded = await pullTrades(), fused = await pullFusions(), coins = await pullCoins();
   refreshCoins();
   if (hatched || coins) { updateEggBadge(); if (!$('#v-eggs').hidden) renderEggs(); }
-  if (hatched || traded || fused || coins) { updateTradeBadge(); if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
-  if (coins && LS.get('seen', null) !== null) buyNews();
+  if (hatched || traded || fused || coins) { updateTradeBadge(); if (TRADE_VIEW) PETS_DIRTY = true; else if (!$('#v-pets').hidden) renderPets(); TRADE_VIEW?.(); }
+  if (coins && LS.get('seen', null) !== null && $('#modal').hidden) buyNews();
   if (traded) tradeNews();
 }
 
@@ -251,13 +253,16 @@ async function fuseShow(m, pet, egg) {   // the two pets slam together, flash, a
 const openTrades = () => Object.entries(TRADES).filter(([, t]) => t.status === 'open').sort(([, a], [, b]) => String(b.t).localeCompare(String(a.t)));
 const incoming = () => { const { own } = ownership(); return openTrades().filter(([, t]) => tagOfKey(t.to) === ME && tradeOk(t, own)); };
 function updateTradeBadge() { const n = incoming().length, e = $('#tradecount'); if (!e) return; e.hidden = !n; e.textContent = n; }
+let TSENT = 0, TDONE = 0;
 async function pullTrades() {
   if (!SYNC.url) return false;
+  const n = ++TSENT;
   try {
     const r = await fetch(`${SYNC.url}/trades.json`, { cache: 'no-store' });
     SYNC.tradesRules = r.status === 401 || r.status === 403;
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = (await r.json()) || {}, changed = JSON.stringify(d) !== JSON.stringify(TRADES);
+    const d = (await r.json()) || {}; if (n < TDONE) return false; TDONE = n;   // a slow old answer never replaces a newer one
+    const changed = JSON.stringify(d) !== JSON.stringify(TRADES);
     TRADES = d; LS.set('trades', d); SYNC.tradesOk = true;
     return changed;
   } catch (e) { SYNC.tradesOk = false; console.warn('Trades unavailable:', e); return false; }
@@ -392,13 +397,13 @@ function wireModel(root) {
   mv.addEventListener('error', () => mv.parentNode.remove());   // keep the 2D art
   loadModelViewer().catch(() => mv.parentNode.remove());
 }
-function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = {}) {
+function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false, lite = false } = {}) {   // lite: still picture with its colours, for long lists
   const full = artUrl(`art/pets/${encodeURIComponent(pet.id)}.png`);
   const m3d = model && MODELS.has(pet.id);
   if (m3d) tilt = false;   // dragging spins the model instead
   const src = size === 'sm' ? artUrl(`art/pets/sm/${encodeURIComponent(pet.id)}.png`) : full;   // grids use small thumbnails
   const glitch = pet.finish === 'Glitch' ? `<img class="gl-r" src="${src}" alt=""><img class="gl-c" src="${src}" alt="">` : '';
-  const spk = pet.finish === 'Shadow' || pet.size === 'Titanic'
+  const spk = !lite && (pet.finish === 'Shadow' || pet.size === 'Titanic')
     ? `<div class="spks">${[...Array(size === 'sm' ? 4 : 8)].map(() => `<i style="--x:${rnd(8, 92).toFixed(0)}%;--y:${rnd(5, 80).toFixed(0)}%;--d:${rnd(0, 2.4).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)}"></i>`).join('')}</div>` : '';
   // Frost / Cosmic / Aqua / Electric effects live in layers behind and in front of the pet, so tilting shows depth
   const dots = (n, extra = () => '', y0 = -8, y1 = 60) => [...Array(n)].map(() => `<i style="--x:${rnd(2, 94).toFixed(0)}%;--y:${rnd(y0, y1).toFixed(0)}%;--d:${rnd(-6, 0).toFixed(2)}s;--s:${rnd(.6, 1.2).toFixed(2)};${extra()}"></i>`).join('');
@@ -427,7 +432,8 @@ function petStage(pet, { tier = 0, size = 'md', tilt = false, model = false } = 
             : pet.finish === 'Toxic'
               ? [`<div class="pops">${pops(size === 'sm' ? 4 : 6)}</div><div class="fx fxb">${fumes(Math.round(8 * few))}${sparks(Math.round(8 * few))}</div>`, `<div class="fx fxf">${fumes(Math.round(5 * few))}${sparks(Math.round(5 * few))}</div>`]
               : ['', ''];
-  const cls = ['pstage', size, pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : '', m3d ? 'has3d' : ''].join(' ');
+  if (lite) fx[0] = fx[1] = '';
+  const cls = ['pstage', size, lite ? 'lite' : '', pet.finish ? 'v-' + pet.finish : '', pet.size ? 's-' + pet.size : '', tilt ? 'tiltable' : '', m3d ? 'has3d' : ''].join(' ');
   const mv = m3d ? `<div class="m3dw"><model-viewer class="m3d" src="${artUrl(`art/models/${encodeURIComponent(pet.id)}.glb`)}" alt="${esc(petName(pet))} in 3D" camera-controls disable-zoom disable-pan interaction-prompt="none" touch-action="pan-y" camera-orbit="0deg 82deg auto" environment-image="neutral" exposure="1.05" shadow-intensity="0"></model-viewer></div>` : '';
   return `<div class="${cls}" data-finish="${pet.finish || ''}" style="--tc:${tierColor(tier)};--mask:url('${src}');--bd:${rnd(0, 2).toFixed(2)}s">
     <div class="aura"></div>
@@ -762,11 +768,11 @@ function wireMusic(root, autoplay = false) {
 
 // ---------------------------------------------------------------- modal + viewer
 function openModal(html, onOpen) {
-  TRADE_VIEW = null; const m = $('#modal'); m.innerHTML = `<div class="sheet"><button class="x" aria-label="Close">✕</button>${html}</div>`; m.hidden = false;
+  TRADE_VIEW = null; document.body.classList.remove('trading'); const m = $('#modal'); m.innerHTML = `<div class="sheet"><button class="x" aria-label="Close">✕</button>${html}</div>`; m.hidden = false;
   $('.x', m).onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); };
   onOpen?.(m);
 }
-function closeModal() { const m = $('#modal'); if (!m) return; m.hidden = true; m.innerHTML = ''; TRADE_VIEW = null; clearInterval(TRADE_POLL); }
+function closeModal() { const m = $('#modal'); if (!m) return; m.hidden = true; m.innerHTML = ''; TRADE_VIEW = null; clearInterval(TRADE_POLL); document.body.classList.remove('trading'); if (PETS_DIRTY) { PETS_DIRTY = false; if (!$('#v-pets').hidden) renderPets(); } }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 function viewPet(egg, ownerTag, hatchedBy = ownerTag) {
@@ -923,7 +929,7 @@ function petsOf(tag) {   // pets this player owns now (hatched or traded in); fo
   return list.sort((a, b) => String(b.egg.t).localeCompare(String(a.egg.t)) || b.egg.id.localeCompare(a.egg.id, undefined, { numeric: true }));
 }
 const petCard = ({ egg, uid, hatchedBy }, owner, extra = '') => `<button class="pcard ${EQ_NOW.has(uid) ? 'equipped ' : ''}${egg.pet.kind}${isUltra(egg.pet) ? ' ultra' : ''} ${egg.pet.finish ? 'f-' + egg.pet.finish : ''} ${egg.pet.size || ''}${extra}" data-pet="${uid}" style="--tc:${tierColor(egg.tier)}">${petStage(egg.pet, { tier: egg.tier, size: 'sm' })}<b>${esc(petName(egg.pet))}</b><div class="tags">${tagHTML(egg.pet)}${egg.fused ? '<span class="tag fused">🧬 Fused</span>' : ''}${hatchedBy !== owner ? '<span class="tag traded">🔁 Traded</span>' : ''}</div></button>`;
-let EQ_NOW = new Set();
+let EQ_NOW = new Set(), PETS_IO = null;
 function renderPets() {
   const el = $('#v-pets');
   PV.owner = PV.owner || ME;
@@ -998,6 +1004,8 @@ function renderPets() {
   $('#psort', el)?.addEventListener('change', e => { PV.sort = e.target.value; LS.set('psort', PV.sort); renderPets(); });
   $$('[data-pet]', el).forEach(b => b.onclick = () => { const x = eggByUid(b.dataset.pet); if (x) viewPet(x.egg, PV.owner, x.tag); });
   $$('[data-fuse]', el).forEach(b => b.onclick = () => fuseFlow(fusePair(fgs[+b.dataset.fuse])));
+  PETS_IO?.disconnect(); PETS_IO = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)), { rootMargin: '250px 0px' });
+  $$('.pcard', el).forEach(c => { c.classList.add('off'); PETS_IO.observe(c); });
   $('#opentrades', el)?.addEventListener('click', () => tradesView());
   $('#eqbest', el)?.addEventListener('click', async e => { e.target.disabled = true; try { await saveEquip(bestThree()); renderPets(); } catch (err) { e.target.disabled = false; equipErr(err); } });
 }
@@ -1315,7 +1323,7 @@ async function buyNews() {
 let TRADE_POLL = null;
 function tradeModal(draw) {   // a modal that redraws itself when trades change, and checks for news every 15s
   openModal(`<div class="tbody"></div>`);
-  TRADE_VIEW = draw; draw();
+  document.body.classList.add('trading'); TRADE_VIEW = draw; draw();
   clearInterval(TRADE_POLL); TRADE_POLL = setInterval(() => { if (TRADE_VIEW) syncNow(); else clearInterval(TRADE_POLL); }, 15000);
 }
 const tbody = () => $('#modal .tbody');
@@ -1323,11 +1331,11 @@ function tradeMsg(text, bad = true) { const e = $('#tmsg'); if (e) { e.textConte
 const tradeErr = e => e.message === 'rules'
   ? 'The database isn\'t set up for trades yet. The new rules in firebase-rules.json need to be published in Firebase.'
   : 'Couldn\'t reach the trade database. Check your connection and try again.';
-function tpet(uid) {
+function tpet(uid, lite = true) {
   const x = eggByUid(uid); if (!x) return '';
-  return `<div class="tpet" style="--tc:${tierColor(x.egg.tier)}">${petStage(x.egg.pet, { tier: x.egg.tier, size: 'sm' })}<span>${esc(petName(x.egg.pet))}</span><div class="tags">${tagHTML(x.egg.pet)}</div></div>`;
+  return `<div class="tpet" style="--tc:${tierColor(x.egg.tier)}">${petStage(x.egg.pet, { tier: x.egg.tier, size: 'sm', lite })}<span>${esc(petName(x.egg.pet))}</span><div class="tags">${tagHTML(x.egg.pet)}</div></div>`;
 }
-const tradeSide = uids => uids.length ? `<div class="tpets">${uids.map(tpet).join('')}</div>` : '<div class="tnone">Nothing</div>';
+const tradeSide = uids => uids.length ? `<div class="tpets">${uids.map(u => tpet(u)).join('')}</div>` : '<div class="tnone">Nothing</div>';
 function tradeCard([id, t], own, skipped) {
   const from = tagOfKey(t.from), mine = from === ME, ok = tradeOk(t, own), other = esc(player(mine ? tagOfKey(t.to) : from)?.name);
   const give = sideOf(t, 'give'), get = sideOf(t, 'get');
@@ -1368,12 +1376,12 @@ function tradesView() {
 async function tradeAct(id, status, btn) {
   $$('[data-act]', tbody()).forEach(b => b.disabled = true); btn.textContent = '…';
   try {
-    await syncNow();
+    await syncNow(); await pullTrades();
     const t = TRADES[id];
     if (!t || t.status !== 'open') { TRADE_VIEW?.(); return tradeMsg('That offer was already answered.'); }
     if (status === 'accepted' && !tradeOk(t, ownership().own)) { TRADE_VIEW?.(); return tradeMsg('Some of those pets have already moved, so this trade can\'t happen.'); }
     await tradeWrite(`trades/${id}`, 'PATCH', { status, doneAt: new Date().toISOString() });
-    await pullTrades(); updateTradeBadge(); if (!$('#v-pets').hidden) renderPets();
+    await pullTrades(); updateTradeBadge(); PETS_DIRTY = true;
     if (status === 'accepted') { LS.set('tradeSeen_' + ME, { ...LS.get('tradeSeen_' + ME, {}), [id]: 1 }); tradeDone(TRADES[id] || t); }
     else TRADE_VIEW?.();
   } catch (e) { TRADE_VIEW?.(); tradeMsg(tradeErr(e)); }
@@ -1381,29 +1389,44 @@ async function tradeAct(id, status, btn) {
 function tradeBuilder(pre = {}) {
   if (!SYNC.url) return;
   const sel = { give: new Set(pre.give || []), get: new Set(pre.get || []) };
+  let sending = false, sig = null;
   tradeModal(() => {
+    if (sending) return;
     const { own } = ownership();
     const locked = new Set(openTrades().filter(([, t]) => tradeOk(t, own)).flatMap(([, t]) => [...sideOf(t, 'give'), ...sideOf(t, 'get')]));
     const lists = { give: petsOf(ME), get: petsOf(PARTNER).filter(x => !x.mystery) };
     for (const s of ['give', 'get']) for (const u of [...sel[s]]) if (own[u] !== (s === 'give' ? ME : PARTNER) || locked.has(u)) sel[s].delete(u);
     const pick = (x, s) => `<button class="tpick${sel[s].has(x.uid) ? ' on' : ''}${locked.has(x.uid) ? ' locked' : ''}" data-side="${s}" data-uid="${x.uid}" ${locked.has(x.uid) ? 'disabled' : ''} style="--tc:${tierColor(x.egg.tier)}">
-      ${petStage(x.egg.pet, { tier: x.egg.tier, size: 'sm' })}<span>${esc(petName(x.egg.pet))}</span><div class="tags">${tagHTML(x.egg.pet)}</div>${locked.has(x.uid) ? '<i>In an offer</i>' : '<i class="chk">✓</i>'}</button>`;
+      ${petStage(x.egg.pet, { tier: x.egg.tier, size: 'sm', lite: true })}<span>${esc(petName(x.egg.pet))}</span><div class="tags">${tagHTML(x.egg.pet)}</div>${locked.has(x.uid) ? '<i>In an offer</i>' : '<i class="chk">✓</i>'}</button>`;
     const grid = (s, none) => lists[s].length ? `<div class="tgrid">${lists[s].map(x => pick(x, s)).join('')}</div>` : `<p class="note">${none}</p>`;
-    const n = sel.give.size + sel.get.size;
+    const foot = () => {   // picking a pet only touches that pet, the counts and the button
+      const n = sel.give.size + sel.get.size, b = $('#tsend'); b.disabled = !n; b.textContent = n ? `Send offer (${sel.give.size} for ${sel.get.size})` : 'Pick pets to trade';
+      for (const s of ['give', 'get']) $('#tn-' + s).textContent = sel[s].size;
+      $$('[data-uid]', tbody()).forEach(e => e.classList.toggle('on', sel[e.dataset.side].has(e.dataset.uid)));
+    };
+    const now = JSON.stringify([lists.give.map(x => x.uid), lists.get.map(x => x.uid), [...locked]]);
+    if (now === sig && $('#tsend')) return foot();   // nothing moved: leave the list (and your place in it) alone
+    sig = now; const n = sel.give.size + sel.get.size, sheet = $('#modal .sheet'), top = sheet.scrollTop;
     tbody().innerHTML = `<button class="tback" id="tback">← Trades</button><h2 class="ttitle">New trade</h2>
       <p class="tsub">Tap pets to add them. You can also just give a pet as a gift, or ask for one.</p>
-      <h4 class="sec">You give <small>${sel.give.size}</small></h4>${grid('give', 'You don\'t have any hatched pets yet.')}
-      <h4 class="sec">You get from ${esc(player(PARTNER)?.name)} <small>${sel.get.size}</small></h4>${grid('get', 'They haven\'t hatched any pets yet.')}
+      <h4 class="sec">You give <small id="tn-give">${sel.give.size}</small></h4>${grid('give', 'You don\'t have any hatched pets yet.')}
+      <h4 class="sec">You get from ${esc(player(PARTNER)?.name)} <small id="tn-get">${sel.get.size}</small></h4>${grid('get', 'They haven\'t hatched any pets yet.')}
       <div class="tfoot"><p id="tmsg" class="tmsg" hidden></p><button class="btn big" id="tsend" ${n ? '' : 'disabled'}>${n ? `Send offer (${sel.give.size} for ${sel.get.size})` : 'Pick pets to trade'}</button></div>`;
     $('#tback').onclick = () => tradesView();
-    $$('[data-uid]', tbody()).forEach(b => b.onclick = () => { const s = sel[b.dataset.side]; s.has(b.dataset.uid) ? s.delete(b.dataset.uid) : s.add(b.dataset.uid); TRADE_VIEW(); });
+    $$('[data-uid]', tbody()).forEach(b => b.onclick = () => { const s = sel[b.dataset.side]; s.has(b.dataset.uid) ? s.delete(b.dataset.uid) : s.add(b.dataset.uid); tradeMsg(''); foot(); });
+    sheet.scrollTop = top;
     $('#tsend').onclick = async e => {
-      e.target.disabled = true; e.target.textContent = 'Sending…';
+      if (sending) return; sending = true; const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Sending…';
       const obj = s => s.size ? Object.fromEntries([...s].map(u => [u, true])) : undefined;
-      try {
-        await tradeWrite('trades', 'POST', { from: syncKey(ME), to: syncKey(PARTNER), give: obj(sel.give), get: obj(sel.get), t: new Date().toISOString(), status: 'open' });
-        await pullTrades(); tradesView(); tradeMsg(`Offer sent! ${player(PARTNER)?.name} will see it next time they open the site.`, false);
-      } catch (err) { TRADE_VIEW(); tradeMsg(tradeErr(err)); }
+      const body = { from: syncKey(ME), to: syncKey(PARTNER), give: obj(sel.give), get: obj(sel.get), t: new Date().toISOString(), status: 'open' };
+      const id = `m${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;   // our own id, so we can tell if it arrived when the reply gets lost
+      let err = null;
+      try { await tradeWrite(`trades/${id}`, 'PUT', body); } catch (x) { err = x; }
+      await pullTrades(); if (TRADES[id]) err = null; else if (!err) TRADES = { ...TRADES, [id]: body };
+      sending = false; updateTradeBadge(); PETS_DIRTY = true;
+      if (!btn.isConnected) return;   // they closed the screen while it was sending
+      if (err) { sig = null; TRADE_VIEW?.(); return tradeMsg(tradeErr(err)); }
+      tradesView(); tradeMsg(`Offer sent! ${player(PARTNER)?.name} will see it next time they open the site.`, false);
     };
   });
 }
@@ -1411,7 +1434,7 @@ function tradeDone(t) {   // celebrate the pets you received
   const sent = tagOfKey(t.from) === ME, got = sideOf(t, sent ? 'get' : 'give'), gave = sideOf(t, sent ? 'give' : 'get');
   TRADE_VIEW = null;
   openModal(`<div class="tdone"><div class="tburst">🔁</div><h2>Trade complete!</h2>
-    ${got.length ? `<p>You got</p><div class="tpets big">${got.map(tpet).join('')}</div>` : `<p>Your gift went to ${esc(player(PARTNER)?.name)}.</p>`}
+    ${got.length ? `<p>You got</p><div class="tpets big">${got.map(u => tpet(u, false)).join('')}</div>` : `<p>Your gift went to ${esc(player(PARTNER)?.name)}.</p>`}
     ${gave.length && got.length ? `<p class="note">You gave ${gave.map(u => esc(petName(eggByUid(u)?.egg.pet || {}))).join(', ')}.</p>` : ''}
     <div class="tbtns"><button class="btn" id="tdtr">Trades</button><button class="btn big" id="tdpets">See my pets</button></div></div>`, m => {
     $$('.tpets.big .tpet', m).forEach((e, i) => e.animate([{ transform: 'scale(.2) rotate(-12deg)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 600, delay: 150 + i * 120, easing: 'ease-out', fill: 'backwards' }));
@@ -1419,13 +1442,14 @@ function tradeDone(t) {   // celebrate the pets you received
     $('#tdpets').onclick = () => { closeModal(); PV.owner = ME; PV.filter = 'all'; go('pets'); };
   });
 }
-function tradeNews() {   // the other player accepted one of my offers while I was away: show it once
-  if (!$('#modal').hidden || RP.running) return;
-  const seen = LS.get('tradeSeen_' + ME, {}), { skipped } = ownership();
-  const hit = Object.entries(TRADES).find(([id, t]) => t.status === 'accepted' && tagOfKey(t.from) === ME && !seen[id] && !skipped.has(id));
-  if (!hit) return;
-  LS.set('tradeSeen_' + ME, { ...seen, [hit[0]]: 1 });
-  tradeDone(hit[1]);
+function tradeNews() {   // the other player accepted one of my offers while I was away: show the newest, once
+  if (!$('#modal').hidden || RP.running || !SYNC.tradesOk) return;
+  const key = 'tradeSeen_' + ME, had = LS.get(key, null), { skipped } = ownership();
+  const fresh = Object.entries(TRADES).filter(([id, t]) => t.status === 'accepted' && tagOfKey(t.from) === ME && !had?.[id] && !skipped.has(id)).sort(([, a], [, b]) => String(b.doneAt).localeCompare(String(a.doneAt)));
+  if (had && !fresh.length) return;
+  LS.set(key, { ...had, ...Object.fromEntries(fresh.map(([id]) => [id, 1])) });
+  if (!had || Date.now() - Date.parse(fresh[0][1].doneAt) > 3 * 864e5) return;   // a new phone or app has "seen" nothing: old trades aren't news (they're under Trades > History)
+  tradeDone(fresh[0][1]);
 }
 
 // ---------------------------------------------------------------- history view

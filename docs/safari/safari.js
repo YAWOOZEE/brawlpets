@@ -353,7 +353,7 @@ function wire() {
 }
 let wl = null; async function lock() { try { wl = await navigator.wakeLock?.request('screen'); } catch { } }   // keep the screen on while you explore
 async function boot() {
-  try { window.BP_HEADLESS = true; await import('../app.js?v=69'); BP = await window.BP_HEAD; } catch (e) { console.warn(e); }
+  try { window.BP_HEADLESS = true; await import('../app.js?v=70'); BP = await window.BP_HEAD; } catch (e) { console.warn(e); }
   if (!BP) return fail("Couldn't load Brawl Pets. Check your connection and try again."); if (!BP.CFG.safari) return fail('Pet Safari isn\'t switched on yet.');
   if (!BP.ME) return fail('Open Brawl Pets first and pick who you are, then come back.');
   if (!window.maplibregl) return fail('The map couldn\'t load. Check your connection and try again.');
