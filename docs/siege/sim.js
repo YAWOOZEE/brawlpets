@@ -165,7 +165,7 @@ export const ROLES = {
   Farm:            { cost: 400, range: 1.5, dmg: 18, rate: 0.5, kind: 'farm', icon: '🌾' },
   // Olympians shoot hard single-target peas, and every `bolt.cd` s call a lightning strike from the sky on the biggest crowd
   // within `bolt.range`: `bolt.dmg` to every pest (flyers too) within `bolt.r` tiles. The strike lands `bolt.delay` s after the call.
-  Olympian:        { cost: 1000, range: 3.7, dmg: 8.5, rate: 0.85, kind: 'single', bolt: { dmg: 34, cd: 10 / 0.85, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
+  Olympian:        { cost: 1000, range: 3.7, dmg: 12.75, rate: 0.85, kind: 'single', bolt: { dmg: 25.5, cd: 10 / 0.85, range: 5.8, r: 1, delay: 0.35 }, icon: '⚡' },
   // Gem Fossils rake a cone in front of them with fast claw swipes (every pest in the cone that's in range, aimed at the target).
   // Every `crystal.cd` s a crystal of their gem bursts out of the ground under a pest within `crystal.reach` x range: `pop` damage
   // and a knockback (not bosses) to ground pests within `r`. The crystal then stays on the path like a walker that doesn't move:
