@@ -107,7 +107,7 @@ function syncMarkers() {
   const add = (o, cls, html, sig) => {
     seen.add(o.key); let m = MK.get(o.key);
     if (!m) { const e = document.createElement('button'); e.className = 'mk'; e.onclick = ev => { ev.stopPropagation(); const cur = MK.get(o.key); if (cur) tapped(cur.o); }; m = { mk: new maplibregl.Marker({ element: e, anchor: 'bottom' }).setLngLat([o.ll[1], o.ll[0]]).addTo(MAP), sig: '' }; MK.set(o.key, m); }
-    m.o = o; const e = m.mk.getElement(); e.classList.toggle('near', o.d <= rch); if (m.sig !== sig) { m.sig = sig; for (const c of [...e.classList]) if (/^(wild|giant|stand|rival|dim|special|used|sniffed)$/.test(c)) e.classList.remove(c); cls.split(' ').forEach(c => c && e.classList.add(c)); e.innerHTML = html; }
+    m.o = o; const e = m.mk.getElement(); e.classList.toggle('near', o.d <= rch + (o.giant ? C.giantReach - C.reach : 0)); if (m.sig !== sig) { m.sig = sig; for (const c of [...e.classList]) if (/^(wild|giant|stand|rival|dim|special|used|sniffed)$/.test(c)) e.classList.remove(c); cls.split(' ').forEach(c => c && e.classList.add(c)); e.innerHTML = html; }
   };
   for (const w of NEAR.wild) {
     const far = w.d > 150, sp = w.pet.finish || w.pet.size || !['brawler', 'artist'].includes(w.pet.kind);
@@ -193,7 +193,7 @@ function useFind() {
 // ---------- tapping things on the map ----------
 async function tapped(o) {
   if (busy) return; sfx('tap'); o.d = W.dist(POS.ll, o.ll);
-  const far = reach();   // giants too: you have to walk up to them
+  const far = reach() + (o.giant ? C.giantReach - C.reach : 0);   // giants can be battled from further away
   if (o.key[0] === 's') return standTap(o);
   if (o.rival) return battleSheet();
   if (o.d > far) return toast(o.d > 150 ? `Something's rustling ${fmt(o.d)} m away…` : `${o.giant ? 'Giant ' : ''}${BP.petName(o.pet)} is ${fmt(o.d)} m away. Get within ${far} m${o.giant ? ' to battle it' : ''}.`);
