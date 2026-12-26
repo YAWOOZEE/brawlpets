@@ -196,7 +196,7 @@ async function tapped(o) {
   const far = reach() + (o.giant ? C.giantReach - C.reach : 0);   // giants can be battled from further away
   if (o.key[0] === 's') return standTap(o);
   if (o.rival) return battleSheet();
-  if (o.d > far) return toast(o.d > 150 ? `Something's rustling ${fmt(o.d)} m away…` : `${o.giant ? 'Giant ' : ''}${BP.petName(o.pet)} is ${fmt(o.d)} m away. Get within ${far} m${o.giant ? ' to battle it' : ''}.`);
+  if (o.d > far) return toast(o.d > 150 && !o.giant ? `Something's rustling ${fmt(o.d)} m away…` : `${o.giant ? 'Giant ' : ''}${BP.petName(o.pet)} is ${fmt(o.d)} m away. Get within ${far} m${o.giant ? ' to battle it' : ''}.`);
   if (riding) return toast('Catching is off while you\'re moving fast.');
   if (o.giant) { if (ST.beaten !== o.key) return giantSheet(o); if (ST.bag.length < C.bag) return encounter(o, o.pet, o.hab, true); }   // already beaten: straight to the treats
   if (ST.bag.length >= C.bag) { toast('Your bag is full. Choose your keeper or let some go.'); return bagSheet(); }
