@@ -19,7 +19,8 @@ self.addEventListener('fetch', e => {
     })());
   } else if (mine && !/\.(glb|mp3)$/.test(u.pathname)) {
     const key = u.origin + u.pathname;
-    e.respondWith(fetch(r).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(V).then(c => c.put(key, copy)).catch(() => { })); } return res; })
+    const ask = u.searchParams.has('v') ? fetch(r) : fetch(r, { cache: 'no-cache' });   // GitHub lets phones reuse a page for 10 minutes: always ask if it changed
+    e.respondWith(ask.then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(V).then(c => c.put(key, copy)).catch(() => { })); } return res; })
       .catch(async err => (await caches.match(key)) || Promise.reject(err)));
   }
 });
