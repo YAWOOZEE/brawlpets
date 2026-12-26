@@ -300,7 +300,7 @@
     "_multHelp": "Wild finishes and sizes are this share of the egg odds: you see a lot of pets and keep the best ones.",
     "bag": 12, "keeps": 2, "_keepsHelp": "Wild pets each player can keep a day.", "letGo": { "win": 6, "cap": 10 }, "_letGoHelp": "Paw Coins for each pet you let go when you make the day's last keep, and the most that count in a day.", "keepTier": 1,
     "walk": { "find": 400, "store": 3, "findLuck": 2.2, "walkSpeed": 2.5, "maxSpeed": 7, "maxGap": 1500 },
-    "_walkHelp": "Every find metres walked your buddy sniffs out a pet next to you (up to store waiting). maxGap = most metres counted for one trip with the page closed. Above maxSpeed (m/s) you're riding: no catching.",
+    "_walkHelp": "Every find metres walked your buddy sniffs out a pet next to you (up to store waiting). maxGap = most metres counted for one trip with the page closed. Above maxSpeed (m/s) you're riding: distance doesn't count (catching still works).",
     "coins": { "team": { "win": 80, "cap": 1 }, "giant": { "win": 30, "cap": 2 }, "live": { "win": 40, "cap": 2 }, "raid": { "win": 80, "cap": 1 } },
     "_coinsHelp": "Paw Coins for winning a battle, and how many wins a day pay. Amounts are looked up here when balances are worked out, so changing them changes past days too: add a new kind instead."
   },

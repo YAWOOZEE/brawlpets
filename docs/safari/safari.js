@@ -134,7 +134,7 @@ function onPos(p) {
   if (first) { firstFix(); return; }
   glide(at.ll); refresh();
 }
-function ridingNow() { riding = now() < rideUntil; $('ride').hidden = !riding; }
+function ridingNow() { const was = riding; riding = now() < rideUntil; if (riding && !was && !busy) toast('🚗 Riding doesn\'t count as walking. Only play if you\'re not the one driving.', 4500); }   // only the walking distance stops
 function walked(m, away) {
   const k = ST.walk; k.m += m; k.total += m; let got = 0;
   while (k.m >= C.walk.find) { k.m -= C.walk.find; if (k.finds < C.walk.store) { k.finds++; got++; } }
@@ -197,7 +197,6 @@ async function tapped(o) {
   if (o.key[0] === 's') return standTap(o);
   if (o.rival) return battleSheet();
   if (o.d > far) return toast(o.d > 150 && !o.giant ? `Something's rustling ${fmt(o.d)} m away…` : `${o.giant ? 'Giant ' : ''}${BP.petName(o.pet)} is ${fmt(o.d)} m away. Get within ${far} m${o.giant ? ' to battle it' : ''}.`);
-  if (riding) return toast('Catching is off while you\'re moving fast.');
   if (o.giant) { if (ST.beaten !== o.key) return giantSheet(o); if (ST.bag.length < C.bag) return encounter(o, o.pet, o.hab, true); }   // already beaten: straight to the treats
   if (ST.bag.length >= C.bag) { toast('Your bag is full. Choose your keeper or let some go.'); return bagSheet(); }
   await encounter(o, o.pet, o.hab, false);
