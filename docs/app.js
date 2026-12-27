@@ -1122,6 +1122,14 @@ function casinoStats(tag) {   // every game's totals for a player, unsaved round
   if (tag === ME) for (const e of LEDGER.waiting(syncKey(tag), valleyEvents(tag))) VS.casinoAdd(out, e);
   return out;
 }
+function casinoDays(tag) {   // the same, day by day (your own clock): { '2026-12-26': { in, out, n } }
+  const out = {}, put = (e, at) => { if (!Number.isFinite(+at)) return; const k = dayOf(at), d = (out[k] ||= { in: 0, out: 0, n: 0 }); d.in += e.in; d.out += e.out; d.n += e.n; };
+  const saved = valleyEvents(tag) || {};
+  for (const [id, e] of Object.entries(saved)) if (e.a === 'casino' && [e.in, e.out, e.n].every(x => Number.isInteger(x) && x >= 0)) put(e, new Date(+id.slice(1, -2)));
+  if (tag === ME) for (const e of LEDGER.waiting(syncKey(tag), saved)) put(e, new Date(e.t || Date.now()));
+  return out;
+}
+const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function valleyTown(tag, now = Date.now()) {   // replayed town; the coin totals only change with new events
   if (!CFG.valley || !valleyFounded(tag)) return null;
   ownership();
@@ -1576,7 +1584,7 @@ async function headless() {
     // Pet Valley (valley.js)
     valleyEvents, valleyCtx, valleyFounded, refreshCoins,
     setValley,
-    casino: { add: (g, d) => LEDGER.add(syncKey(ME), g, d), flush: casinoFlush, stats: casinoStats },
+    casino: { add: (g, d) => LEDGER.add(syncKey(ME), g, d), flush: casinoFlush, stats: casinoStats, days: casinoDays, today: () => dayOf(new Date()) },
     equippedNow: tag => equippedNow(tag), petRate, ownerAt: (u, t) => (ownership(), ownerAt(u, t)), eggByUid,
     rollPet, SHOP_TIER, unopenedSiege: () => myEggs().filter(e => e.src === 'siege' && !opened(ME)[e.id] && !soldEgg(ME, e.id)).length,
   };

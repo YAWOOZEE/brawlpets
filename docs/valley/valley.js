@@ -6,6 +6,7 @@ import * as S from './sim.js?v=9';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=2';
 import { casinoRoom, CASINO_ROOM } from './casino-room.js?v=1';
 import { openCasino, casinoOpen, GAME_LIST } from './casino.js?v=1';
+import { Live } from './live.js?v=1';
 import { BIGW } from './casino-rules.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -43,7 +44,7 @@ function refreshPets() {
 async function boot() {
   try {
     window.BP_HEADLESS = true;
-    await import('../app.js?v=72');
+    await import('../app.js?v=73');
     BP = await window.BP_HEAD;
   } catch (e) { console.warn(e); }
   const fail = html => { $('loading').innerHTML = `<div class="lmsg">${html}<p><a class="btn" href="./">‹ Brawl Pets</a></p></div>`; };
@@ -72,7 +73,7 @@ async function boot() {
   if (VISIT) visitIntro();
   else if (!town.founded) foundFlow();
   else awayFlow();
-  syncWorld(true);
+  syncWorld(true); startLive();
   setInterval(tick, 1000); tick();
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) { if (!VISIT) LSV.set('seen_' + KEY, now()); return; }
@@ -192,7 +193,7 @@ function tick() {
   $('r-mats').textContent = fmt(town.mats);
   $('r-bld').innerHTML = `👷 <b>${S.busy(town)}/${S.builders(V, town)}</b>`;
   $('r-charm').innerHTML = `⭐ <b>${S.charm(V, town)}</b>`;
-  updateLabels();
+  updateLabels(); paintFriend();
   if (!$('sheet').hidden && sheetFor && !sheetFor.picker) renderSheet(true);
   renderBuildbar();
 }
@@ -351,7 +352,7 @@ function visitMenuHTML() {
       ${otherValleys().map(p => `<a class="btn" href="valley.html?visit=${encodeURIComponent(p.tag.replace(/^#/, ''))}">👋 Visit ${esc(p.name)}’s valley</a>`).join('')}
       <a class="btn gold" href="valley.html">🏠 Back to my valley</a>
     </div>
-    <p class="note">Visiting is look-only: you can ride, swim, sit, play and explore, but building, collecting and rewards only happen in your own valley.</p></div>`;
+    <p class="note">When you’re both in the same valley you see each other live. Visiting is look-only: you can ride, swim, sit, play and explore, but building, collecting and rewards only happen in your own valley.</p></div>`;
 }
 const otherValleys = () => BP.CFG.players.filter(p => p.tag !== BP.ME && p.tag !== HOST && BP.valleyFounded(p.tag));
 function visitIntro() {
@@ -754,10 +755,11 @@ function syncPets() {
   // which pets to draw: your avatar, then pets in town by power (phones draw fewer)
   const inTown = Object.keys(town.jobs).filter(u => BYUID[u]).sort((a, b) => BP.petRate(BYUID[b].pet) - BP.petRate(BYUID[a].pet) || (a < b ? -1 : 1));
   const av = VISIT ? ME_AV?.uid : town.avatar && BYUID[town.avatar] ? town.avatar : (inTown[0] || MYPETS.slice().sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet))[0]?.uid);
-  const draw = inTown.filter(u => u !== av).slice(0, DRAW_MAX);
+  const fu = friendHere() ? FR.s.uid : null;   // the pet they walk as isn't strolling around too
+  const draw = inTown.filter(u => u !== av && u !== fu).slice(0, DRAW_MAX);
   // the rest of your collection visits the city too (no job, no pay): a different few every day
   const day = todayKey(), seenIds = new Set(draw.map(u => BYUID[u].pet.id));
-  const visitors = MYPETS.filter(x => x.uid !== av && !town.jobs[x.uid]).sort((a, b) => hash(a.uid + day) - hash(b.uid + day))
+  const visitors = MYPETS.filter(x => x.uid !== av && x.uid !== fu && !town.jobs[x.uid]).sort((a, b) => hash(a.uid + day) - hash(b.uid + day))
     .filter(x => { if (seenIds.has(x.pet.id)) return false; seenIds.add(x.pet.id); return true; }).slice(0, Math.max(0, DRAW_MAX - draw.length)).map(x => x.uid);
   draw.push(...visitors);
   const sig = JSON.stringify([av, draw.map(u => [u, town.jobs[u]]), areaSig, S.list(town).map(b => [b.id, b.x, b.y])]);
@@ -1127,6 +1129,7 @@ async function tap(e) {
     const bub = r.intersectObjects([...bObjs.values()].map(o => o.bubble).filter(Boolean), false)[0];
     if (bub) { const id = bub.object.userData.collect; if (id === 'gift') { await save({ a: 'collect', id: 'gift' }); toast('🎁 Gifts collected!'); } else { const b = town.b[id], pre = b.type === 'bank' ? town.coinsIn : town.mats; if (await save({ a: 'collect', id })) toast(`+${fmt((b.type === 'bank' ? town.coinsIn : town.mats) - pre)} ${b.type === 'bank' ? '🪙' : MAT().icon}`); } return; }
   }
+  if (FR?.p?.obj.visible && friendSeen() && r.intersectObject(FR.p.obj, true)[0]) return say(0);   // tap them to wave
   const ps = inside ? [...pets.values(), ...inside.pets] : [...pets.values()];
   const hit = r.intersectObjects(ps.filter(p => p.obj.visible).map(p => p.obj).concat(inside ? [] : [...bObjs.values()].map(o => o.obj)), true)[0];
   if (hit?.object.userData.uid) { const u = hit.object.userData.uid, p = ps.find(x => x.obj.userData.uid === u && x.obj.visible); if (p && p !== avatar?.p) { emote(p, '❤️'); p.hop = 1; } return openSheet({ pet: u }); }
@@ -1183,6 +1186,82 @@ function cancelPlace() {
   placing = null; ghost?.removeFromParent(); ghost = null; ghostCell = null; renderPlaceBar(); bbSig = ''; renderBuildbar();
 }
 
+// ---------- the other player, live (live.js) ----------
+// They walk around here when you're both in the same valley (and the same room). Everything else in town (other pets, the
+// ball) runs on each phone by itself.
+const SAYS = ['👋', '❤️', '😂', '🔥', '😭', '🎉', 'Follow me!', 'Casino?', 'Over here!', 'GG', 'Yes!', 'Nope'];
+let LIVE = null, FR = null, frSay = '', frWin = '', mySay = '', myWin = '', sayN = 0, frSync = 0, noteT = 0, tableNow = '';   // FR: { s: state, p: their pet, key }
+const friendP = () => BP.CFG.players.find(p => p.tag === BP.PARTNER), friendName = () => friendP()?.name || 'Your partner';
+const roomId = () => inside?.b.id || '', revOf = () => Object.keys(events() || {}).length;
+const friendHere = () => !!FR && FR.s.valley === KEY, friendSeen = () => friendHere() && FR.s.room === roomId();
+function startLive() {
+  if (!BP.PARTNER || !friendP()) return; LIVE = new Live(BP.dbUrl(), BP.syncKey(BP.ME), BP.syncKey(BP.PARTNER), { state: myState, onFriend: onFriend });
+  LIVE.start(); $('saybar').innerHTML = `<button class="hb" id="say-b" aria-label="Say something">💬</button><div class="says" id="says" hidden>${SAYS.map((e, i) => `<button data-say="${i}">${e}</button>`).join('')}</div>`;
+  $('say-b').onclick = () => { $('says').hidden = !$('says').hidden; }; $('says').onclick = e => { const b = e.target.closest('[data-say]'); if (b) { say(+b.dataset.say); $('says').hidden = true; } };
+  $('friend').onclick = e => { if (e.target.closest('button')) goToFriend(); };
+  document.addEventListener('visibilitychange', () => document.hidden ? LIVE.stop() : LIVE.start()); addEventListener('pagehide', () => LIVE.stop(true)); addEventListener('pageshow', () => { if (!document.hidden) LIVE.start(); });
+}
+function myState() {
+  if (!avatar || !town?.founded) return null; const a = avatar.act, p = avatar.p, o = p.obj.position, pet = BYUID[avatar.uid]?.pet; if (!pet) return null; const r = n => Math.round(n * 100) / 100;
+  let act = a?.type || ''; if (casinoOpen()) act = 'game:' + tableNow; else if (act === 'ride') act = `ride:${a.b.id}:${(RIDES.find(x => x.b.id === a.b.id)?.seats || []).indexOf(a.seat)}`; else if (GAME) act = 'arcade';
+  return { valley: KEY, room: roomId(), x: r(o.x), z: r(o.z), rot: r(Math.atan2(Math.sin(p.obj.rotation.y), Math.cos(p.obj.rotation.y))), y: a ? r(p.body.position.y) : 0, act, prop: p.propKind || '', uid: avatar.uid, pet: pet.id, finish: pet.finish, size: pet.size, say: mySay, win: myWin, rev: revOf() };
+}
+function say(i) { mySay = `${++sayN}:${i}`; if (avatar) speak(avatar.p, SAYS[i]); }
+function speak(p, text) {   // one emoji, or a few words in a bubble
+  if (text.length <= 3) { emote(p, text, 3); p.hop = 1; return; } clearEmote(p); const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 40px Nunito, system-ui'; c.width = Math.ceil(x.measureText(text).width) + 56; c.height = 84;
+  x.font = '800 40px Nunito, system-ui'; x.fillStyle = 'rgba(255,255,255,.96)'; x.beginPath(); x.roundRect(2, 2, c.width - 4, 64, 28); x.fill(); x.beginPath(); x.moveTo(c.width / 2 - 10, 64); x.lineTo(c.width / 2, 82); x.lineTo(c.width / 2 + 10, 64); x.fill(); x.fillStyle = '#1b1240'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, 36);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); s.scale.set(c.width / c.height * .75, .75, 1); s.renderOrder = 13; s.position.y = p.h * 1.1 + .6; p.obj.add(s); p.emo = s; p.emoT = 3.5; p.hop = 1;
+}
+function note(text) { const e = $('frnote'); e.textContent = text; e.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { e.hidden = true; }, 3800); }   // shows over the Casino tables too
+const gameOf = s => s.act.startsWith('game:') ? GAME_LIST().find(g => g.id === s.act.slice(5)) : null;
+function onFriend(s) {
+  const was = friendHere(), old = FR?.s;
+  if (!s || !BYID[s.pet]) { if (FR) { dropFriendPet(); FR = null; if (was) note(`${friendName()} left`); petSig = ''; syncPets(); } paintFriend(); return; }
+  if (!FR) { FR = { s, p: null, key: '' }; frSay = s.say; frWin = s.win; } FR.s = s;
+  if (friendHere() && !was) note(`👋 ${friendName()} is here!`); else if (was && !friendHere()) note(`${friendName()} went to another valley`);
+  if (was !== friendHere() || old?.uid !== s.uid) { petSig = ''; syncPets(); }   // their pet shouldn't also be strolling around as a townsperson
+  if (friendHere()) {
+    if (s.say !== frSay) { const t = SAYS[+s.say.split(':')[1]]; if (t) { if (FR.p && friendSeen()) speak(FR.p, t); if (!friendSeen() || casinoOpen()) note(`${friendName()}: ${t}`); } }
+    if (s.win !== frWin && s.win) { const [, g, n] = s.win.split(':'), G = GAME_LIST().find(x => x.id === g); if (G && +n > 0) { note(`🎉 ${friendName()} won 🪙 ${fmt(+n)} on ${G.name}!`); if (FR.p && friendSeen()) { emote(FR.p, '🎉', 3); FR.p.hop = 1; } } }
+    if (s.rev > revOf() && now() - frSync > 5000) { frSync = now(); BP.sync().then(() => { refreshPets(); refreshTown(); syncWorld(); tick(); }).catch(() => { }); }   // something was built or collected
+  }
+  frSay = s.say; frWin = s.win; paintFriend();
+}
+let frSig = '';
+function paintFriend() {   // the little chip under the top bar
+  const e = $('friend'), here = friendHere(); $('saybar').hidden = !here; if (!here) $('says').hidden = true; let h = '';
+  if (FR) {
+    const s = FR.s, n = `<i></i><b>${esc(friendName())}</b>`, G = gameOf(s), at = s.room && town?.b[s.room];
+    if (here) h = `<button>${n} ${G ? `is playing ${esc(G.name)}` : friendSeen() ? 'is here' : at ? `is in the ${esc(bname(at))}` : 'is outside'} · Go</button>`;
+    else { const mine = s.valley === BP.syncKey(BP.ME), P = BP.CFG.players.find(p => BP.syncKey(p.tag) === s.valley); if (P) h = `<a href="valley.html${mine ? '' : '?visit=' + encodeURIComponent(P.tag.replace(/^#/, ''))}">${n} is in ${mine ? 'your' : P.tag === BP.PARTNER ? 'their' : esc(P.name) + '’s'} valley · Join</a>`; }
+  }
+  if (h !== frSig) { frSig = h; e.innerHTML = h; } e.hidden = !h;
+}
+function dropFriendPet() { if (!FR?.p) return; clearEmote(FR.p); if (FR.seat?.user === 'friend') FR.seat.user = null; FR.p.obj.removeFromParent(); FR.p = null; FR.key = ''; }
+function goToFriend() {   // hop over to wherever they are
+  if (!friendHere() || !avatar) return; const s = FR.s; if (mode === 'build') setMode('walk'); if (FISHING) endFishing(); endAvatarAct(); endTour(); if (avatar.act) return; closeSheet();
+  if (s.room !== roomId()) { if (inside) leaveBuilding(); if (s.room) { const b = town.b[s.room]; if (!b || !ROOMS.has(b.type) || b.lvl < 1) return toast('Can’t get in there right now.'); enterBuilding(b); } }
+  const nav = avatar.p.nav || OUT, [x, z] = freeNear(s.x + 1, s.z + .3, 0, nav); avatar.obj.position.set(x, 0, z); walkTo = null; nearSig = ''; paintFriend();
+}
+function friendTick(dt, t) {
+  if (!FR) return; const s = FR.s, seen = friendSeen(), key = [s.pet, s.finish, s.size].join();
+  if (FR.p && FR.key !== key) dropFriendPet();
+  if (!FR.p) { if (!seen) return; const P = friendP(), pet = { ...BYID[s.pet], finish: s.finish || null, size: s.size || null }, p = FR.p = makePet('@friend', pet); FR.key = key; p.obj.position.set(s.x, 0, s.z); p.obj.rotation.y = s.rot; FR.at = '';
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.42 * p.h, .52 * p.h, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(P.color || '#ff7ad9'), transparent: true, opacity: .9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; p.obj.add(ring); world.add(p.obj); }
+  const p = FR.p, o = p.obj.position, G = gameOf(s), tag = G ? `${G.icon} ${G.name}` : s.act === 'arcade' ? '🕹️ Arcade' : ''; p.obj.visible = seen; if (!seen) { FR.at = ''; return; }
+  if (FR.tag !== tag || !p.name) { FR.tag = tag; p.name?.removeFromParent(); p.name = labelSprite(friendName(), tag); p.name.scale.multiplyScalar(.62); p.name.position.set(0, p.h * 1.1 + .35, 0); p.name.renderOrder = 11; p.obj.add(p.name); } p.name.visible = !p.emo;
+  if ((p.propKind || '') !== s.prop) setProp(p, s.prop || null);
+  const [kind, bid, i] = s.act.split(':'), seat = kind === 'ride' ? RIDES.find(r => r.b.id === bid)?.seats?.[+i] : null;
+  if (FR.seat !== seat) { if (FR.seat?.user === 'friend') FR.seat.user = null; FR.seat = seat; if (seat && !seat.user) seat.user = 'friend'; }
+  if (seat) { seat.obj.getWorldPosition(tmpV); o.set(tmpV.x, 0, tmpV.z); p.body.position.y = tmpV.y; p.obj.rotation.y = seat.face() + (seat.rot || 0); FR.at = ''; return; }
+  const dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz), place = s.valley + s.room; p.body.rotation.x = kind === 'swim' ? .9 : 0;
+  if (FR.at !== place || d > 9) { o.set(s.x, 0, s.z); p.obj.rotation.y = s.rot; FR.at = place; }
+  else if (d > .02) { const k = Math.min(1, dt / .22); o.x += dx * k; o.z += dz * k; }
+  const busyAct = s.act && !G && !['arcade', 'fish', 'hammer', 'water', 'stage'].includes(kind), moving = d > .12 && !busyAct;
+  turnTo(p, moving ? Math.atan2(dx, dz) : s.rot, dt);
+  if (busyAct) { p.body.position.y += (s.y - p.body.position.y) * Math.min(1, dt * 7); p.body.rotation.z *= .8; } else { if ((kind === 'stage' || kind === 'hammer') && p.hop <= 0) p.hop = 1; walkAnim(p, moving, t, dt); }
+}
+
 // ---------- every frame ----------
 let lastT = 0;
 const tmpV = new THREE.Vector3();
@@ -1191,16 +1270,16 @@ function frame(tms) {
   const t = tms / 1000, dt = Math.min(0.1, t - (lastT || t)); lastT = t;
   if (casinoOpen()) return;   // a Casino table covers the whole screen: save the battery
   if (town?.founded) {
-    moveAvatar(dt, t);
+    moveAvatar(dt, t); friendTick(dt, t);
     for (const p of pets.values()) if (p.mode !== 'avatar') petAI(p, dt, t);
     if (inside) { for (const p of inside.pets) petAI(p, dt, t); inside.tick(t, dt); }
     const ao = avatar?.obj.position;
-    for (const p of inside ? [...pets.values(), ...inside.pets] : pets.values()) {
+    for (const p of [...pets.values(), ...(inside ? inside.pets : []), ...(FR?.p ? [FR.p] : [])]) {
       if (p.obj.userData.billboard) p.obj.userData.billboard.rotation.y = Math.atan2(camera.position.x - p.obj.position.x, camera.position.z - p.obj.position.z) - p.obj.rotation.y - p.body.rotation.y;
       if (p.obj.userData.shimmer) p.obj.userData.shimmer.material.color.setHSL(0.13, 1, 0.55 + 0.2 * Math.sin(t * 3 + p.phase));
       if (p.obj.userData.sinRing) p.obj.userData.sinRing.material.color.setHSL(0.94, 0.85, 0.35 + 0.15 * Math.sin(t * 2 + p.phase));
       emoteTick(p, dt, t);
-      if (ao && p !== avatar.p && p.obj.visible && (p.greetT || 0) < t && Math.abs(p.obj.position.x - ao.x) < 1.8 && Math.abs(p.obj.position.z - ao.z) < 1.8) { p.greetT = t + 25; if (!p.emo) emote(p, pickOne(['👋', '😊', '❤️', '🐾'])); }
+      if (ao && p !== avatar.p && p !== FR?.p && p.obj.visible && (p.greetT || 0) < t && Math.abs(p.obj.position.x - ao.x) < 1.8 && Math.abs(p.obj.position.z - ao.z) < 1.8) { p.greetT = t + 25; if (!p.emo) emote(p, pickOne(['👋', '😊', '❤️', '🐾'])); }
     }
     for (const o of bObjs.values()) {
       const g = o.obj.userData.inner;
@@ -1350,7 +1429,7 @@ const PROPS = {
   book: p => { const g = new THREE.Group(); g.add(box(0.3, 0.04, 0.22, M(pickOne([0xd9534f, 0x3f7fd9, 0x2eaa6a])), 0, 0, 0)); g.position.set(0, 0.55 * p.h, 0.28); g.rotation.x = -0.6; return g; },
   hammer: p => { const g = new THREE.Group(); g.add(box(0.06, 0.5, 0.06, M(0x8a5a2b), 0, 0, 0), box(0.24, 0.12, 0.12, M(0x777788, { metalness: .6 }), 0, 0.25, 0)); g.position.set(0.3 * p.h, 0.5 * p.h, 0.15); g.rotation.z = -0.5; return g; },
 };
-function setProp(p, kind) { if (p.prop) { p.prop.removeFromParent(); p.prop = null; } if (kind && PROPS[kind]) { p.prop = PROPS[kind](p); p.body.add(p.prop); } }
+function setProp(p, kind) { p.propKind = kind || ''; if (p.prop) { p.prop.removeFromParent(); p.prop = null; } if (kind && PROPS[kind]) { p.prop = PROPS[kind](p); p.body.add(p.prop); } }
 
 // spots in the places: a spot is free when nobody has reserved it
 const freeSpot = list => { const f = list.filter(s => (s.busy || 0) < tnow()); return f.length ? pickOne(f) : null; };
@@ -2494,7 +2573,7 @@ const CITY_ROOM = {
   casino(o) {
     const dealers = casinoRoom(o, { THREE, box, cyl, M, flat, textPlane, canvasTex, BIGW, play: playCasino, records: () => openSheet({ html: rollersHTML }) }), { room, X, Z } = o;
     // your pets deal the cards; a few more play the machines
-    const used = new Set(pets.keys()), staff = MYPETS.filter(x => !used.has(x.uid) && !['kaiju'].includes(x.pet.kind)).sort((a, b) => hash(a.uid + 'deal' + todayKey()) - hash(b.uid + 'deal' + todayKey())).slice(0, dealers.length);
+    const used = new Set([...pets.keys(), friendHere() ? FR.s.uid : '']), staff = MYPETS.filter(x => !used.has(x.uid) && !['kaiju'].includes(x.pet.kind)).sort((a, b) => hash(a.uid + 'deal' + todayKey()) - hash(b.uid + 'deal' + todayKey())).slice(0, dealers.length);
     staff.forEach((x, i) => { const q = dealers[i], p = makePet(x.uid, x.pet); p.nav = room.nav; p.mode = 'room'; p.obj.position.set(X + q.x, 0, Z + q.z); p.body.position.y = .5; p.planner = () => [{ do: rnd(5, 10), anim: 'sit', y: .5, face: 0, emos: q.emos, at: [X + q.x, Z + q.z] }]; room.g.add(p.obj); room.pets.push(p); used.add(x.uid); });
     roomVisitors(room, TOUCH ? 3 : 6, null, used);
   },
@@ -2505,13 +2584,19 @@ function playCasino(id) {
   if (!BP.valleyFounded(BP.ME)) return toast('Found your own Pet Valley first: that’s where your Casino coins are kept.', 4000);
   const mine = BP.myPets(BP.ME).sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet)), seen = new Set(), best = mine.filter(x => !seen.has(x.pet.id) && seen.add(x.pet.id)).map(x => ({ id: x.pet.id, name: petName(x.pet) }));
   const ids = [...new Set(BP.teamPets())].filter(k => BYID[k]), all = ids.length >= 6 ? ids : Object.keys(BYID), rest = Object.keys(BYID).filter(k => !seen.has(k)).map(k => ({ id: k, name: BYID[k].name }));
-  keys.clear(); joyVec = null; walkTo = null; $('near').hidden = true; nearSig = '';
-  openCasino(id, { coins: () => BP.coins(), add: BP.casino.add, flush: BP.casino.flush, key: BP.syncKey(BP.ME), max: betLimit(inside?.b.lvl || 1), me: { id: ME_AV?.pet.id || avatar && BYUID[avatar.uid]?.pet.id || best[0]?.id }, racers: all.map(k => ({ id: k, name: BYID[k].name })), slotPets: best.concat(rest).slice(0, 3),
+  keys.clear(); joyVec = null; walkTo = null; $('near').hidden = true; nearSig = ''; tableNow = id;
+  const add = (g, d) => { BP.casino.add(g, d); if (d.w >= 100) { const w = `${++sayN}:${g}:${d.w}`; setTimeout(() => { myWin = w; }, 4000); } };   // a big win is news for whoever is here (after the reels stop)
+  openCasino(id, { coins: () => BP.coins(), add, flush: BP.casino.flush, key: BP.syncKey(BP.ME), max: betLimit(inside?.b.lvl || 1), me: { id: ME_AV?.pet.id || avatar && BYUID[avatar.uid]?.pet.id || best[0]?.id }, racers: all.map(k => ({ id: k, name: BYID[k].name })), slotPets: best.concat(rest).slice(0, 3),
     onClose: left => { if (left > 0) toast(`Your last round paid 🪙 ${fmt(left)}`, 3500); if (avatar) emote(avatar.p, pickOne(['🎰', '😎', '🐾'])); refreshTown(); tick(); } });
 }
 function rollersHTML() {
   const G = Object.fromEntries(GAME_LIST().map(g => [g.id, g])), sgn = n => `<b style="color:var(--${n < 0 ? 'loss' : 'win'})">${n < 0 ? '−' : '+'}🪙 ${fmt(Math.abs(n))}</b>`;
   let h = head('🏆 High Rollers', 'Everything played in the Casinos so far') + '<div class="sbody">';
+  // day by day, both players side by side
+  const P = BP.CFG.players, by = P.map(p => BP.casino.days(p.tag)), today = BP.casino.today(), net = d => d?.n ? sgn(d.out - d.in) : '<span class="nil">–</span>';
+  const days = [...new Set([today, ...by.flatMap(Object.keys)])].filter(k => k <= today).sort().reverse().slice(0, 7);
+  const dname = k => { if (k === today) return 'Today'; const [y, m, d] = k.split('-').map(Number), t = new Date(y, m - 1, d); return t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+  h += `<h3 style="margin:4px 0 6px">Day by day</h3><table class="castab casdays"><tr><th></th>${P.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${days.map(k => `<tr${k === today ? ' class="now"' : ''}><td>${dname(k)}</td>${by.map(d => `<td>${net(d[k])}</td>`).join('')}</tr>`).join('')}</table><h3 style="margin:18px 0 0">All time</h3>`;
   for (const p of BP.CFG.players) {
     const st = Object.entries(BP.casino.stats(p.tag)).filter(([, g]) => g.n > 0), sum = k => st.reduce((n, [, g]) => n + g[k], 0), top = st.slice().sort((a, b) => b[1].w - a[1].w)[0], fav = st.slice().sort((a, b) => b[1].n - a[1].n)[0];
     h += `<h3 style="margin:14px 0 6px">${esc(p.name)}</h3>`;

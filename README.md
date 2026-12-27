@@ -157,6 +157,13 @@ Changing `safari.coins` changes coins already won, so add to it rather than edit
 
 The site can be installed: on iPhone open it in Safari, Share, Add to Home Screen; on Android, menu, Install app.
 
+## Together in the valley
+
+When you're both in the same Pet Valley you see each other walk around, go into the same rooms and play in the same Casino (`docs/valley/live.js`, and the `LIVE` part of `valley.js`).
+
+- Both phones share one small note a day in the database under `siegelobby` (map `lounge`), which the published rules already allow. Each phone only writes where it is and what it's doing; coins and buildings never go through it.
+- Moves are sent up to 4 times a second while you're both in the same valley, otherwise about every 12 seconds. Someone who vanishes without saying so is dropped after 40 seconds.
+
 ## The Casino
 
 A Pet Valley building (Town Hall 4) you walk into: slots, blackjack, roulette, video poker, baccarat, craps, a big wheel, pet races, plinko, a rocket, bone dig and higher or lower, all for Paw Coins. Higher levels raise the bet limit (`valley.buildings.casino.bets`).
