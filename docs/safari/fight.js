@@ -78,7 +78,7 @@ export function fight(scene, { BP, mine, theirs, name, giant = false, skill = .6
       if ('beat' in b.dataset) beat(); else if ('stop' in b.dataset) stop(); else if ('shield' in b.dataset) { send('shield'); b.disabled = true; b.textContent = '🛡️ Shield up!'; }
       else if (b.dataset.s && !b.disabled) send('s' + b.dataset.s); else if (b.dataset.w && !b.disabled) { send('swap' + b.dataset.w); sfx('tap'); }
     };
-    scene.onclick = e => { const b = e.target.closest('[data-leave]'); if (b && confirm(net ? 'Leave the battle? It won\'t count for either of you.' : 'Leave the battle? It won\'t count.')) { net?.leave(); end(null); } };
+    scene.onclick = e => { const b = e.target.closest('[data-leave]'); if (b && confirm(net ? 'Leave the battle? It won\'t count for either of you.' : giant ? 'Leave the battle? This is your only try at this giant.' : 'Leave the battle? It won\'t count.')) { net?.leave(); end(null); } };
     addEventListener('keydown', function k(e) { if (over) { removeEventListener('keydown', k); return; } if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (needle && !needle.done) stop(); else beat(); } else if (e.key === '1' || e.key === '2') { if (B.canSpecial(G, me, e.key - 1)) send('s' + (e.key - 1)); } });
     let snapAt = 0;
     function one() {   // one tick; false = waiting for the other phone

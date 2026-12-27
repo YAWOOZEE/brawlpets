@@ -1,12 +1,12 @@
 // Pet Safari: a walking game. The real map around you, wild pets on it, your buddy pet as you.
 // world.js = what lives where, catch.js = catching, battle.js + fight.js = battles, rules.js = what is saved.
 // Your location stays on this phone: it is never put in the database (only map pictures are asked for, by area).
-import * as R from './rules.js?v=2';
+import * as R from './rules.js?v=3';
 import * as W from './world.js?v=1';
 import * as B from './battle.js?v=1';
 import { mapStyle } from './mapstyle.js?v=1';
 import { catchPet, perkOf } from './catch.js?v=1';
-import { fight } from './fight.js?v=1';
+import { fight } from './fight.js?v=2';
 import { raid } from './raidfight.js?v=1';
 import { sfx, buzz, soundOn, toggleSound, burst } from './fx.js?v=1';
 import { Lobby, Lockstep, encodeLoadout, decodeLoadout } from '../siege/net.js?v=4';
@@ -18,7 +18,7 @@ const now = () => Date.now();
 let BP, C, KEY, PETS = [], MINE = [], BYUID = {}, ME = null, POS = null, MAP = null, avatar = null, NEAR = { wild: [], giants: [], stands: [], hab: null }, riding = false, busy = false, rideUntil = 0;
 
 // ---------- what this phone remembers ----------
-const FRESH = { bag: [], done: {}, stands: {}, treats: [2, 2, 2, 2, 2], walk: { last: null, m: 0, total: 0, finds: 0 }, buddy: null, team: null, dex: {}, caught: 0, rival: null, feedSeen: null, intro: false };
+const FRESH = { bag: [], done: {}, fought: {}, won: {}, stands: {}, treats: [2, 2, 2, 2, 2], walk: { last: null, m: 0, total: 0, finds: 0 }, buddy: null, team: null, dex: {}, caught: 0, rival: null, feedSeen: null, intro: false };
 let ST = structuredClone(FRESH);
 const loadST = () => { try { ST = { ...structuredClone(FRESH), ...JSON.parse(localStorage.getItem('bps_' + KEY) || '{}') }; } catch { } };
 const save = () => { try { localStorage.setItem('bps_' + KEY, JSON.stringify(ST)); } catch { } };
@@ -44,7 +44,8 @@ async function put(ev) {
 }
 const why = e => e.message === 'rules' ? "Pet Safari isn't switched on in the database yet (it needs the new database rules)." : "Couldn't reach the database. Check your signal and try again.";
 // Battle results wait on the phone until there's signal
-async function saveBattle(vs, won) { ST.queue = [...(ST.queue || []), { a: 'battle', ...(vs === 'raid' ? { vs: 'giant', n: 2 } : { vs }), won, day: today() }]; save(); await flushQueue(); }
+async function queue(ev) { ST.queue = [...(ST.queue || []), { a: 'battle', ...ev, day: today() }]; save(); await flushQueue(); }
+const saveBattle = (vs, won) => queue({ ...(vs === 'raid' ? { vs: 'giant', n: 2 } : { vs }), won });
 let flushing = false;
 async function flushQueue() {
   if (flushing || !online()) return; flushing = true;
@@ -113,7 +114,7 @@ function syncMarkers() {
     const far = w.d > 150, sp = w.pet.finish || w.pet.size || !['brawler', 'artist'].includes(w.pet.kind);
     add(w, `wild ${far ? 'dim' : ''} ${sp ? 'special' : ''} ${w.find ? 'sniffed' : ''}`, `<span class="shd"></span><img src="${thumb(w.pet.id)}" alt="${far ? 'A wild pet, too far to tell' : esc(BP.petName(w.pet))}">${sp ? '<i class="spk">✦</i>' : ''}`, `${far}${w.pet.id}`);
   }
-  for (const g of NEAR.giants) add(g, 'giant', `<span class="shd"></span><img src="${thumb(g.pet.id)}" alt="Giant ${esc(BP.petName(g.pet))}"><b>⚔️ GIANT</b>`, 'g');
+  for (const g of NEAR.giants) add(g, ST.won[g.key] ? 'giant' : fought(g) ? 'giant used' : 'giant', `<span class="shd"></span><img src="${thumb(g.pet.id)}" alt="Giant ${esc(BP.petName(g.pet))}"><b>${ST.won[g.key] ? '🥜 BEFRIEND' : fought(g) ? 'FOUGHT' : '⚔️ GIANT'}</b>`, 'g' + (ST.won[g.key] ? 'w' : fought(g) ? 'f' : ''));
   for (const s of NEAR.stands) { const u = (ST.stands[s.key] || 0) > now(); add(s, `stand ${u ? 'used' : ''}`, `<span class="cartb">${s.name === 'Snack cart' ? '🛒' : '🎪'}</span>`, 's' + u); }
   if (ST.rival?.day === today() && !rivalDone()) { const o = { key: 'rival', rival: true, ll: ST.rival.ll, d: W.dist(POS.ll, ST.rival.ll) }, t = rivalTeam(); if (o.d < C.view && t.length) add(o, 'rival', `<span class="shd"></span><img src="${thumb(t[0].id)}" alt=""><b style="background:${partner().color}">${esc(partnerName())}</b>`, t[0].id); }
   for (const [k, m] of MK) if (!seen.has(k)) { m.mk.remove(); MK.delete(k); }
@@ -154,7 +155,14 @@ async function firstFix() {
   if (ST.rival?.day !== today()) { const r = W.makeRng(W.hash(today() + KEY)), a = r() * 6.283, d = 30 + r() * 20; ST.rival = { day: today(), ll: [POS.ll[0] + Math.cos(a) * d / 111195, POS.ll[1] + Math.sin(a) * d / 111195 / Math.cos(POS.ll[0] * Math.PI / 180)] }; save(); }
   
   if (!ST.findFix) { ST.findFix = 1; if (ST.walk.total >= C.walk.find && !ST.find) ST.walk.finds = Math.min(C.walk.store, ST.walk.finds + 1); save(); }   // sniffed-out pets could not be tapped at first: one find back
-  refresh(); hud(); news();
+  if (ST.beaten) { const g = NEAR.giants.find(x => x.key === ST.beaten); ST.won[ST.beaten] = g?.until || now() + C.giantHours * 36e5; delete ST.beaten; save(); }
+  giveBack(); refresh(); hud(); news();
+}
+// The bag used to empty itself after the day's last keep. These went that way and are put back, once.
+function giveBack() {
+  const lost = { '2QL9URJRV': [['freddy-plush', 'Toxic', null], ['plague-doctor-plush', null, 'Mini'], ['tumbleweed-hermes', 'Toxic', null], ['boom-balloon-flower-selene', 'Shadow', 'Huge']] }[KEY]; if (!lost || ST.gaveBack) return;
+  for (const [id, finish, size] of lost) { const p = PETS.find(x => x.id === id); if (p) ST.bag.push({ k: 'back' + id, pet: { kind: p.kind, id, finish, size }, hab: 'park', giant: size === 'Huge', t: now() }); }
+  ST.gaveBack = 1; save(); toast('🎒 4 pets you lost are back in your bag!', 6000);
 }
 function startGPS() {
   if (!navigator.geolocation) return fail('This browser can\'t share your location, and Pet Safari needs it.');
@@ -168,7 +176,7 @@ function startGPS() {
 // ---------- the world around you ----------
 function refresh() {
   if (!POS || !MAP) return; const t = now(), evk = BP.liveEvent()?.key || null;
-  for (const o of [ST.done, ST.stands]) for (const k in o) if (o[k] < t) delete o[k];
+  for (const o of [ST.done, ST.stands, ST.fought, ST.won]) for (const k in o) if (o[k] < t) delete o[k];
   const a = W.around(C, PETS, C.seed, POS.ll, t, C.view, getTile, evk);
   a.wild = a.wild.filter(w => !ST.done[w.key]).sort((x, y) => x.d - y.d).slice(0, 26); a.giants = a.giants.filter(g => !ST.done[g.key]); a.stands = a.stands.sort((x, y) => x.d - y.d).slice(0, 18);
   if (ST.find) { const f = ST.find; if (f.until < t) ST.find = null; else a.wild.push({ ...f, find: true, d: W.dist(POS.ll, f.ll) }); }
@@ -197,8 +205,9 @@ async function tapped(o) {
   if (o.key[0] === 's') return standTap(o);
   if (o.rival) return battleSheet();
   if (o.d > far) return toast(o.d > 150 && !o.giant ? `Something's rustling ${fmt(o.d)} m away…` : `${o.giant ? 'Giant ' : ''}${BP.petName(o.pet)} is ${fmt(o.d)} m away. Get within ${far} m${o.giant ? ' to battle it' : ''}.`);
-  if (o.giant) { if (ST.beaten !== o.key) return giantSheet(o); if (ST.bag.length < C.bag) return encounter(o, o.pet, o.hab, true); }   // already beaten: straight to the treats
-  if (ST.bag.length >= C.bag) { toast('Your bag is full. Choose your keeper or let some go.'); return bagSheet(); }
+  if (o.giant && !ST.won[o.key]) return fought(o) ? toast(`You already fought this giant. It leaves in ${Math.ceil((o.until - now()) / 6e4)} min.`) : giantSheet(o);
+  if (o.giant && ST.bag.length < C.bag) return encounter(o, o.pet, o.hab, true);   // beaten: straight to the treats
+  if (ST.bag.length >= C.bag) { toast('Your bag is full. Keep or sell some first.'); return bagSheet(); }
   await encounter(o, o.pet, o.hab, false);
 }
 async function encounter(o, pet, hab, giant) {
@@ -223,26 +232,37 @@ function standTap(s) {
 function sheet(html, wire) { $('sbox').innerHTML = `<button class="x" data-x aria-label="Close">✕</button>${html}`; $('sheet').hidden = false; $('sbox').scrollTop = 0; wire?.($('sbox')); }
 const closeSheet = () => { $('sheet').hidden = true; $('sbox').innerHTML = ''; };
 const card = (p, attr = '', extra = '') => `<button class="pc ${p.finish ? 'f-' + p.finish : ''}" ${attr}>${typeTag(p)}<img src="${thumb(p.id)}" alt="" loading="lazy"><b>${esc(BP.petName(p))}</b><small>${esc(line(p)) || '&nbsp;'}</small>${extra}</button>`;
+let picking = null;   // the catches ticked for selling, while choosing
+const sellFor = n => R.sellPay(C, mineSt(), n + queued(), today()) - R.sellPay(C, mineSt(), queued(), today()), queued = () => (ST.queue || []).reduce((n, e) => n + (e.vs === 'live' && e.n && e.day === today() ? e.n : 0), 0);
+function sell(ks) {
+  const l = ST.bag.filter(b => ks.includes(b.k)), n = l.length; if (!n) return; const pay = sellFor(n);
+  ST.bag = ST.bag.filter(b => !ks.includes(b.k)); picking = null; queue({ vs: 'live', won: false, n }).then(hud); save(); hud(); sfx('stand'); toast(`${n === 1 ? esc(BP.petName(l[0].pet)) + ' went home' : n + ' pets went home'}.${pay ? ` 🪙 +${pay}` : ''}`); bagSheet();
+}
 function bagSheet() {
-  const left = keepsLeft(), kept = !left, n = ST.bag.length;
-  sheet(`<h2>🎒 Today's bag <small>${n}/${C.bag}</small></h2><p class="note">${kept ? "You've made today's keeps. Catches from now on wait for tomorrow." : n ? `Pick <b>${left}</b>${left < C.keeps ? ' more' : ''} to keep forever. After your last pick the rest go home and leave you coins.` : `Catch wild pets and they wait here. Each day you keep ${C.keeps}.`}</p>
-    <div class="grid">${ST.bag.map((b, i) => card(b.pet, `data-i="${i}"`, `<small class="co">🪙 ${fmt(BP.petRate(b.pet))}/day${MINE.some(x => x.pet.id === b.pet.id) ? '' : ' · <b>NEW</b>'}</small>`)).join('')}</div>
-    <div class="trow">${B.TYPES.map((t, i) => `<span title="${t.treatName}">${t.treat} ${ST.treats[i]}</span>`).join('')}</div>`, m => m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => keepSheet(+b.dataset.i)));
+  const left = keepsLeft(), kept = !left, n = ST.bag.length; if (!n) picking = null; if (picking) picking = picking.filter(k => ST.bag.some(b => b.k === k)); const sp = picking && sellFor(picking.length), each = C.letGo.win, more = Math.floor(sellFor(1e3) / each);
+  sheet(`<h2>🎒 Your bag <small>${n}/${C.bag}</small></h2><p class="note">${picking ? 'Tap the ones you want to sell.' : !n ? `Catch wild pets and they wait here. Each day you can keep ${C.keeps}.` : `${kept ? "You've made today's keeps." : `You can keep <b>${left}</b>${left < C.keeps ? ' more' : ''} today.`} The rest stay in your bag until you keep or sell them.`}</p>
+    <div class="grid">${ST.bag.map((b, i) => card(b.pet, `data-i="${i}" ${picking?.includes(b.k) ? 'aria-pressed="true" style="outline:3px solid var(--gold,#ffd84d)"' : ''}`, `<small class="co">🪙 ${fmt(BP.petRate(b.pet))}/day${MINE.some(x => x.pet.id === b.pet.id) ? '' : ' · <b>NEW</b>'}</small>`)).join('')}</div>
+    ${!n ? '' : picking ? `<div class="row"><button class="btn" id="s-no">Cancel</button><button class="btn big" id="s-go" ${picking.length ? '' : 'disabled'}>${picking.length ? `Sell ${picking.length}${sp ? ` · 🪙 ${sp}` : ''}` : 'Sell'}</button></div>` : '<button class="btn wide" id="s-on">🪙 Sell some</button>'}
+    ${n ? `<p class="note">${more ? `🪙 ${each} each for the next ${more} you sell today.` : `Selling pays for ${C.letGo.cap} pets a day, and you've sold them. More tomorrow.`}</p>` : ''}
+    <div class="trow">${B.TYPES.map((t, i) => `<span title="${t.treatName}">${t.treat} ${ST.treats[i]}</span>`).join('')}</div>`, m => {
+    m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (!picking) return keepSheet(+b.dataset.i); const k = ST.bag[+b.dataset.i].k, y = $('sbox').scrollTop; picking = picking.includes(k) ? picking.filter(x => x !== k) : [...picking, k]; bagSheet(); $('sbox').scrollTop = y; });
+    const on = m.querySelector('#s-on'), no = m.querySelector('#s-no'), go = m.querySelector('#s-go'); if (on) on.onclick = () => { picking = []; bagSheet(); }; if (no) no.onclick = () => { picking = null; bagSheet(); }; if (go) go.onclick = () => sell(picking);
+  });
 }
 function keepSheet(i) {
-  const b = ST.bag[i]; if (!b) return bagSheet(); const left = keepsLeft(), kept = !left, last = left === 1, n = ST.bag.length - 1, pay = R.letGoPay(C, n), H = W.HABITATS[b.hab] || W.HABITATS.street;
+  const b = ST.bag[i]; if (!b) return bagSheet(); const left = keepsLeft(), kept = !left, pay = sellFor(1), H = W.HABITATS[b.hab] || W.HABITATS.street;
   sheet(`<div class="mid">${BP.petStage(b.pet, { tier: 1, size: 'lg', tilt: true })}<h2>${esc(BP.petName(b.pet))}</h2><div class="tags">${BP.tagHTML(b.pet)}</div><p class="note">${H.icon} Found ${{ water: 'by the water', forest: 'in the woods', park: 'in a park', play: 'near a play area', campus: 'on campus', city: 'downtown', street: 'in the neighborhood' }[b.hab] || 'outside'} · 🪙 ${fmt(BP.petRate(b.pet))}/day</p>
     <p id="kmsg" class="tmsg bad" hidden></p>
-    ${kept ? '<p class="note">You can keep more tomorrow.</p>' : `<button class="btn big" id="keep">Keep this one</button><p class="note">${!last ? `You can keep ${left - 1} more after this.` : n ? `That's your last keep today. The other ${n} go home for 🪙 ${pay}.` : 'That\'s your last keep today. Sure you don\'t want to look around first?'}</p>`}
-    <p><button class="btn" id="back">‹ Bag</button> <button class="btn" id="letgo">Let it go</button></p></div>`, m => {
-    m.querySelector('#back').onclick = bagSheet; m.querySelector('#letgo').onclick = () => { ST.bag = ST.bag.filter(x => x.k !== b.k); save(); hud(); bagSheet(); };
+    ${kept ? '<p class="note">You\'ve made today\'s keeps. It stays in your bag, so you can keep it tomorrow.</p>' : `<button class="btn big" id="keep">Keep this one</button><p class="note">${left > 1 ? `You can keep ${left - 1} more after this.` : 'That\'s your last keep today. The rest stay in your bag.'}</p>`}
+    <p><button class="btn" id="back">‹ Bag</button> <button class="btn" id="letgo">Sell${pay ? ` · 🪙 ${pay}` : ''}</button></p></div>`, m => {
+    m.querySelector('#back').onclick = bagSheet; m.querySelector('#letgo').onclick = e => { const q = e.currentTarget; if ((b.pet.finish || b.pet.size) && !q.dataset.sure) { q.dataset.sure = '1'; q.textContent = 'Really sell it?'; return; } sell([b.k]); };
     const k = m.querySelector('#keep'); if (k) k.onclick = async () => {
       if (!online()) { toast('No connection to the shared database.'); return; } k.disabled = true; k.textContent = 'Saving…';
       try {
         await BP.sync(); if (keepsLeft() !== left) throw new Error('kept');   // kept one on another device
-        await put({ a: 'keep', day: today(), id: b.pet.id, kind: b.pet.kind, finish: b.pet.finish, size: b.pet.size, n: last ? n : 0 });
-        ST.bag = last ? [] : ST.bag.filter(x => x.k !== b.k); save(); refreshPets(); hud(); const got = last ? R.letGoPay(C, n) : 0;
-        sfx('caught'); buzz([30, 40, 80]); sheet(`<div class="mid">${BP.petStage(b.pet, { tier: 1, size: 'lg', tilt: true })}<h2>${esc(BP.petName(b.pet))} is yours!</h2><p class="note">It's in your Pets, ready for Siege, Valley, trades and fusing.${got ? `<br>🪙 +${got} Paw Coins for the ones you let go.` : ''}${last ? '' : `<br>You can keep ${left - 1} more today.`}</p><button class="btn big" data-x>Nice!</button></div>`);
+        await put({ a: 'keep', day: today(), id: b.pet.id, kind: b.pet.kind, finish: b.pet.finish, size: b.pet.size, n: 0 });
+        ST.bag = ST.bag.filter(x => x.k !== b.k); save(); refreshPets(); hud();
+        sfx('caught'); buzz([30, 40, 80]); sheet(`<div class="mid">${BP.petStage(b.pet, { tier: 1, size: 'lg', tilt: true })}<h2>${esc(BP.petName(b.pet))} is yours!</h2><p class="note">It's in your Pets, ready for Siege, Valley, trades and fusing.<br>${left > 1 ? `You can keep ${left - 1} more today.` : ST.bag.length ? `The other ${ST.bag.length} stay in your bag for another day.` : 'You can keep more tomorrow.'}</p><button class="btn big" data-x>Nice!</button></div>`);
         const r = $('sbox').getBoundingClientRect(); burst(document.body, r.left + r.width / 2, r.top + 160, ['🎉', '💛', '✨'], 26, 200);
       } catch (e) { const q = m.querySelector('#kmsg'); if (q) { q.hidden = false; q.textContent = e.message === 'kept' ? "You kept a pet on another device just now. Go back to your bag and look again." : why(e); k.disabled = false; k.textContent = 'Keep this one'; } }
     };
@@ -279,10 +299,14 @@ function battleSheet() {
     m.querySelector('#b-live').onclick = () => hostLive(); wireMega(m); pollInvite();
   });
 }
+// Every giant can be fought once, alone or together, win or lose. Leaving counts too.
+const giantLook = o => `${o.pet.id}|${o.pet.finish || ''}`;   // the other phone can't know which giant on the map it was, only what it looks like
+const fought = o => !!(ST.fought[o.key] || ST.won[o.key] || ST.done[o.key] || ST.raidWin?.key === o.key || !o.daily && ST.fought[giantLook(o)]);
+function markFought(o) { ST.fought[o.key] = o.until; if (!o.daily) ST.fought[giantLook(o)] = Math.min(o.until, now() + C.giantHours * 36e5); save(); syncMarkers(); }
 function giantSheet(o) {
   if (!team().length) return toast('You need a pet of your own to take on a giant.'); const t = B.TYPES[B.typeOf(o.pet)], c = B.TYPES[(B.typeOf(o.pet) + 4) % 5], pay = R.nextPay(C, mineSt(), 'giant', today());
   sheet(`<div class="mid">${BP.petStage(o.pet, { tier: 1, size: 'lg' })}<h2>Giant ${esc(BP.petName(o.pet))}</h2><div class="tags">${BP.tagHTML(o.pet)}<span class="tag ty" style="--c:${t.color}">${t.icon} ${t.name}</span></div>
-    <p class="note">Beat it and you get a shot at befriending it, <b>Huge</b> size and all.${pay ? ` 🪙 ${pay} for the win.` : ''}<br>${c.icon} ${c.name} pets hit it hardest. Leaves in ${Math.ceil((o.until - now()) / 6e4)} min.</p>${teamRow(team())}
+    <p class="note">Beat it and you get a shot at befriending it, <b>Huge</b> size and all.${pay ? ` 🪙 ${pay} for the win.` : ''}<br>${c.icon} ${c.name} pets hit it hardest. Leaves in ${Math.ceil((o.until - now()) / 6e4)} min.</p><p class="note"><b>You get one try</b>, alone or together, so bring your best team.</p>${teamRow(team())}
     <div class="row"><button class="btn" id="g-team">Change team</button><button class="btn big" id="g-go">Fight!</button></div><button class="btn wide" id="g-duo">🤝 Team up with ${esc(partnerName())}</button><p class="note">Together it's a Mega Giant: a lot tougher${raidPay() ? `, 🪙 ${raidPay()} each` : ''}, and you both get a shot at befriending it.</p></div>`, m => {
     m.querySelector('#g-duo').onclick = () => hostLive({ pet: o.pet, hab: o.hab, key: o.key, until: o.until });
     m.querySelector('#g-team').onclick = () => { picker('Your team', `It's ${t.icon} ${t.name}, so bring ${c.icon} ${c.name}.`, ST.team, l => { ST.team = [...l]; save(); }, { multi: 3 }); const b = document.createElement('button'); b.className = 'btn big wide stick'; b.textContent = 'Done'; b.onclick = () => giantSheet(o); $('sbox').appendChild(b); };
@@ -290,11 +314,12 @@ function giantSheet(o) {
   });
 }
 async function runBattle(vs, theirs, name, skill, o = null) {
+  if (o) { if (fought(o)) return toast('You already fought this giant.'); markFought(o); }
   closeSheet(); busy = true; const pay = R.nextPay(C, mineSt(), vs, today());
   const { won } = await fight($('scene'), { BP, mine: team(), theirs, name, giant: vs === 'giant', skill, seed: Math.floor(Math.random() * 1e9), esc, hab: o?.hab || NEAR.hab || 'street' }); busy = false;
-  if (won === null) return; saveBattle(vs, won).then(() => { hud(); syncMarkers(); });
-  if (won && vs === 'giant') { ST.beaten = o.key; save(); if (pay) toast(`🪙 +${pay}`); if (ST.bag.length >= C.bag) { toast('Your bag is full: make room, then tap the giant again.', 4500); return; } await encounter(o, o.pet, o.hab, true); return; }
-  sheet(`<div class="mid"><div class="trophy">${won ? '🏆' : '💫'}</div><h2>${won ? 'You won!' : 'So close!'}</h2><p class="note">${won ? (pay ? `🪙 +${pay} Paw Coins.` : 'No coins this time, just glory.') + (vs === 'team' ? ` ${esc(partnerName())} will see it.` : '') : vs === 'giant' ? 'It\'s still there. Try a team it\'s weak against.' : 'Nothing lost. Try a different order or save a shield for the big one.'}</p><div class="row"><button class="btn" data-x>Done</button><button class="btn big" id="again">${won ? 'Again' : 'Rematch'}</button></div></div>`, m => m.querySelector('#again').onclick = () => vs === 'giant' ? giantSheet(o) : runBattle(vs, theirs, name, skill, o));
+  if (won === null) { if (o) toast('You left. That was your try at this giant.'); return; } saveBattle(vs, won).then(() => { hud(); syncMarkers(); });
+  if (won && vs === 'giant') { ST.won[o.key] = o.until; save(); syncMarkers(); if (pay) toast(`🪙 +${pay}`); if (ST.bag.length >= C.bag) { toast('Your bag is full: make room, then tap the giant again.', 4500); return; } await encounter(o, o.pet, o.hab, true); return; }
+  sheet(`<div class="mid"><div class="trophy">${won ? '🏆' : '💫'}</div><h2>${won ? 'You won!' : 'So close!'}</h2><p class="note">${won ? (pay ? `🪙 +${pay} Paw Coins.` : 'No coins this time, just glory.') + (vs === 'team' ? ` ${esc(partnerName())} will see it.` : '') : vs === 'giant' ? 'That was your try at this one. There are more giants around, and new ones every few hours.' : 'Nothing lost. Try a different order or save a shield for the big one.'}</p>${vs === 'giant' ? '<button class="btn big" data-x>Done</button>' : `<div class="row"><button class="btn" data-x>Done</button><button class="btn big" id="again">${won ? 'Again' : 'Rematch'}</button></div>`}</div>`, m => { const a = m.querySelector('#again'); if (a) a.onclick = () => runBattle(vs, theirs, name, skill, o); });
 }
 
 // ---------- live battles (Pet Siege's lobbies, with map "battle") ----------
@@ -307,19 +332,19 @@ function mega(day = today()) {   // today's Mega Giant: the same for both, fough
   return { key: 'r' + day, hab, until: Date.parse(day + 'T12:00:00') + 1.5 * 864e5, daily: true, pet: { ...W.rollWild(C, PETS, r, { hab, luck: C.giantLuck }), size: 'Huge' } };
 }
 function megaHTML() {
-  const w = ST.raidWin && ST.raidWin.until > now() && !ST.done[ST.raidWin.key] ? ST.raidWin : null, o = mega(), beat = ST.done[o.key] || w?.key === o.key, t = B.TYPES[B.typeOf(o.pet)], c = B.TYPES[(B.typeOf(o.pet) + 4) % 5], pay = raidPay();
+  const w = ST.raidWin && ST.raidWin.until > now() && !ST.done[ST.raidWin.key] ? ST.raidWin : null, o = mega(), over = fought(o), t = B.TYPES[B.typeOf(o.pet)], c = B.TYPES[(B.typeOf(o.pet) + 4) % 5], pay = raidPay();
   return `${w ? `<button class="btn big wide" id="m-treat">🥜 Befriend the giant you beat: ${esc(BP.petName(w.pet))}</button>` : ''}<div class="megab"><img src="${thumb(o.pet.id)}" alt=""><div><b>Mega ${esc(BP.petName(o.pet))}</b> ${typeTag(o.pet)}<p>Today's Mega Giant. Fight it together from anywhere. ${c.icon} ${c.name} pets hit it hardest.</p></div></div>
-    <button class="btn wide" id="m-go">🤝 Team up${pay ? ` · Win 🪙 ${pay} each` : ''}</button><p class="note">${beat ? 'You beat it today. Fight it again for fun!' : 'Beat it and you each get a shot at befriending it.'} You both need Pet Safari open.</p>`;
+    ${over ? '<p class="note">You fought today\'s Mega Giant. A new one comes tomorrow.</p>' : `<button class="btn wide" id="m-go">🤝 Team up${pay ? ` · Win 🪙 ${pay} each` : ''}</button><p class="note">Beat it and you each get a shot at befriending it. You get one try a day, and you both need Pet Safari open.</p>`}`;
 }
-function wireMega(m) { m.querySelector('#m-go').onclick = () => hostLive(mega()); const t = m.querySelector('#m-treat'); if (t) t.onclick = () => raidTreat(); }
-async function raidTreat() { const w = ST.raidWin; if (!w) return; if (ST.bag.length >= C.bag) { toast('Your bag is full. Choose your keeper or let some go, then find it under ⚔️ Battle.', 4500); return bagSheet(); } closeSheet(); await encounter(w, w.pet, w.hab, true); if (ST.done[w.key]) { ST.raidWin = null; save(); } }
+function wireMega(m) { const g = m.querySelector('#m-go'); if (g) g.onclick = () => hostLive(mega()); const t = m.querySelector('#m-treat'); if (t) t.onclick = () => raidTreat(); }
+async function raidTreat() { const w = ST.raidWin; if (!w) return; if (ST.bag.length >= C.bag) { toast('Your bag is full. Keep or sell some, then find it under ⚔️ Battle.', 4500); return bagSheet(); } closeSheet(); await encounter(w, w.pet, w.hab, true); if (ST.done[w.key]) { ST.raidWin = null; save(); } }
 const packBoss = o => [o.daily ? o.key.slice(1) : '', o.hab, o.pet.id, o.pet.finish || '', o.pet.size || ''].join('~');
 function readBoss(d, id) { const [day, hab, pet, finish, size] = String(d.ready?.[d.host] || '').split(';')[1]?.split('~') || [], p = PETS.find(x => x.id === pet); if (!p) return null; return { ...(day ? mega(day) : { key: 'x' + id, until: now() + 6 * 36e5 }), hab: W.HABITATS[hab] ? hab : 'street', pet: { id: p.id, kind: p.kind, finish: finish || null, size: size || null } }; }
 const inviteText = l => l.map === 'raid' ? `🤝 ${esc(partnerName())} wants to team up on a Mega Giant. Join!` : `🔥 ${esc(partnerName())} is waiting for a live battle. Join!`;
 // Newest open lobby of the other player. Reads only the ids first, so nothing big is loaded while nobody is waiting.
 async function openInvite() {
   const q = p => fetch(`${BP.dbUrl()}/siegelobby${p}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null), ids = Object.keys(await q('.json?shallow=true') || {}).filter(id => now() - (+id.match(/^b(\d+)-/)?.[1] || 0) < 10 * 6e4).sort().reverse();
-  for (const id of ids.slice(0, 3)) { const l = await q(`/${id}.json`); if (l && ['battle', 'raid'].includes(l.map) && l.host === pk() && !l.guest && !l.go) return { ...l, id }; } return null;
+  for (const id of ids.slice(0, 3)) { const l = await q(`/${id}.json`); if (l && ['battle', 'raid'].includes(l.map) && l.host === pk() && !l.guest && !l.go) { if (l.map === 'raid') { const o = readBoss(l, id); if (!o || fought(o)) continue; } return { ...l, id }; } } return null;
 }
 let called = null;
 async function pollCall() {   // a banner on the map when they're waiting for you
@@ -335,7 +360,7 @@ async function joinLive(id, map) { const lb = new Lobby(BP.dbUrl(), id, KEY); tr
 async function enterLive(lb, host, duo = false, boss = null) {
   LIVE = { lb, host, on: false, going: false }; const L = LIVE;
   const quit = async (msg) => { if (LIVE !== L) return; LIVE = null; lb.close(); closeSheet(); if (msg) toast(msg); if (host) await lb.remove().catch(() => { }); else await lb.put(`left/${KEY}`, 0).catch(() => { }); };
-  sheet(`<div class="mid"><div class="trophy">${duo ? '🤝' : '📡'}</div><h2>${duo ? 'Team up' : 'Live battle'}</h2><p class="note">${host ? `Waiting for ${esc(partnerName())}. When they open Pet Safari, they get a button to join.` : 'Getting ready…'}</p>${teamRow(team())}<button class="btn" id="quit">Cancel</button></div>`, m => m.querySelector('#quit').onclick = () => quit());
+  sheet(`<div class="mid"><div class="trophy">${duo ? '🤝' : '📡'}</div><h2>${duo ? 'Team up' : 'Live battle'}</h2><p class="note">${host ? `Waiting for ${esc(partnerName())}. When they open Pet Safari, they get a button to join.${duo ? ' If they already fought this giant, they can\'t.' : ''}` : 'Getting ready…'}</p>${teamRow(team())}<button class="btn" id="quit">Cancel</button></div>`, m => m.querySelector('#quit').onclick = () => quit());
   L.quit = quit;
   lb.onChange = d => {
     if (LIVE !== L) return; if (L.on) { L.net?.onData?.(d); return; }
@@ -347,12 +372,13 @@ async function enterLive(lb, host, duo = false, boss = null) {
 }
 async function playRaid(L, d, own) {
   const by = Object.fromEntries(PETS.map(p => [p.id, p])), dec = k => decodeLoadout(String(d.ready[k]).split(';')[0]).filter(x => by[x.pet]).map(x => ({ id: x.pet, kind: by[x.pet].kind, finish: x.finish || null, size: x.size || null })), o = own || readBoss(d, L.lb.id);
+  if (o) markFought(o);
   if (!o) { L.on = false; return L.quit('Could not read that giant. Update the app on both phones.'); }
   const net = L.net = new Lockstep(L.lb, KEY, pk(), { tps: B.TPS, isHost: L.host }); net.update(d); closeSheet(); busy = true; const pay = raidPay();
   const { won, share } = await raid($('scene'), { BP, teams: [dec(d.host), dec(d.guest)], boss: o.pet, name: partnerName(), seed: d.go.seed, hp: C.raidHp, net, keys: [d.host, d.guest], esc, hab: o.hab }); busy = false;
   await net.leave().catch(() => { }); L.lb.close(); LIVE = null; if (L.host) setTimeout(() => L.lb.remove().catch(() => { }), 20000);
-  if (won === null) return toast('You left that one. No harm done.'); saveBattle('raid', won).then(hud); const fresh = won && !ST.done[o.key]; if (fresh) { ST.raidWin = { key: o.key, pet: o.pet, hab: o.hab, until: o.until }; save(); }
-  sheet(`<div class="mid"><div class="trophy">${won ? '🏆' : '💫'}</div><h2>${won ? `You and ${esc(partnerName())} did it!` : 'So close!'}</h2><p class="note">You did ${Math.round(share * 100)}% of the damage.<br>${won ? (pay ? `🪙 +${pay} Paw Coins each.` : 'Today\'s team-up coins are won already.') : 'Nothing lost. Bring pets it\'s weak against, save shields for beams, and land specials together.'}</p><div class="row"><button class="btn" data-x>Done</button>${fresh ? '<button class="btn big" id="r-treat">🥜 Befriend it!</button>' : won ? '' : '<button class="btn big" id="r-again">Try again</button>'}</div></div>`, m => { const t = m.querySelector('#r-treat'), a = m.querySelector('#r-again'); if (t) t.onclick = () => raidTreat(); if (a) a.onclick = battleSheet; });
+  if (won === null) return toast('You left or lost signal. That was your try at this one.'); saveBattle('raid', won).then(hud); const fresh = won && !ST.done[o.key]; if (fresh) { ST.raidWin = { key: o.key, pet: o.pet, hab: o.hab, until: o.until }; save(); }
+  sheet(`<div class="mid"><div class="trophy">${won ? '🏆' : '💫'}</div><h2>${won ? `You and ${esc(partnerName())} did it!` : 'So close!'}</h2><p class="note">You did ${Math.round(share * 100)}% of the damage.<br>${won ? (pay ? `🪙 +${pay} Paw Coins each.` : 'Today\'s team-up coins are won already.') : 'That was your try at this one. Next time, bring pets it\'s weak against, save shields for beams, and land specials together.'}</p><div class="row"><button class="btn" data-x>Done</button>${fresh ? '<button class="btn big" id="r-treat">🥜 Befriend it!</button>' : ''}</div></div>`, m => { const t = m.querySelector('#r-treat'); if (t) t.onclick = () => raidTreat(); });
 }
 async function playLive(L, d) {
   const by = Object.fromEntries(PETS.map(p => [p.id, p])), dec = k => decodeLoadout(d.ready[k]).filter(x => by[x.pet]).map(x => ({ id: x.pet, kind: by[x.pet].kind, finish: x.finish || null, size: x.size || null }));
@@ -376,7 +402,7 @@ const feedText = e => { const o = BP.CFG.players.find(p => p.tag !== e.who.tag)?
 function feedSheet() { const l = feed().slice(0, 40); sheet(`<h2>📰 What's new</h2><div class="feed">${l.map(e => `<div>${e.a === 'keep' ? `<img src="${thumb(e.pet.id)}" alt="">` : `<i>${e.won ? '🏆' : '💫'}</i>`}<span>${feedText(e)}<small>${ago(e.t)}</small></span></div>`).join('') || '<p class="note">Nothing yet. Go catch something!</p>'}</div>`); }
 function news() { const l = feed().filter(e => e.who.tag !== BP.ME && e.t > (ST.feedSeen || '')), hit = l.find(e => e.a === 'keep') || l.find(e => e.vs === 'team' && e.won); ST.feedSeen = new Date().toISOString(); save(); if (hit) { const d = document.createElement('div'); d.innerHTML = feedText(hit); setTimeout(() => toast('📰 ' + d.textContent, 4500), 1200); } }
 function helpSheet(first) {
-  sheet(`<h2>🧭 Pet Safari</h2><div class="help"><div><i>🚶</i><span><b>Walk around for real.</b> Wild pets live on your actual map, and the place decides who shows up: fruit in parks, swimmers by water, plushies at night.</span></div><div><i>🥜</i><span><b>Win them over with treats.</b> Flick one up when the ring glows. Each type has a favorite snack. Snack stands at landmarks give you more.</span></div><div><i>🎒</i><span><b>Keep ${C.keeps} a day.</b> Everything you catch waits in your bag. Your picks are yours for good, the rest leave you coins.</span></div><div><i>⚔️</i><span><b>Battle giants, ${esc(partnerName())}, or team up.</b> There's a new Mega Giant to fight together every day. Both of you see the same wild pets when you're together.</span></div><div><i>👣</i><span><b>Pocket your phone.</b> Your buddy still counts the distance, and sniffs out a pet every ${C.walk.find} m.</span></div></div><p class="note">Look up while you walk, stay off roads and private property, and go with someone after dark. You can always catch from ${C.reach} m away.</p><button class="btn big wide" data-x>${first === true ? "Let's go" : 'Got it'}</button>`);
+  sheet(`<h2>🧭 Pet Safari</h2><div class="help"><div><i>🚶</i><span><b>Walk around for real.</b> Wild pets live on your actual map, and the place decides who shows up: fruit in parks, swimmers by water, plushies at night.</span></div><div><i>🥜</i><span><b>Win them over with treats.</b> Flick one up when the ring glows. Each type has a favorite snack. Snack stands at landmarks give you more.</span></div><div><i>🎒</i><span><b>Keep ${C.keeps} a day.</b> Everything you catch waits in your bag. Your picks are yours for good. The rest stay in the bag for another day, or sell them for coins.</span></div><div><i>⚔️</i><span><b>Battle giants, ${esc(partnerName())}, or team up.</b> You get one try at each giant. There's a new Mega Giant to fight together every day. Both of you see the same wild pets when you're together.</span></div><div><i>👣</i><span><b>Pocket your phone.</b> Your buddy still counts the distance, and sniffs out a pet every ${C.walk.find} m.</span></div></div><p class="note">Look up while you walk, stay off roads and private property, and go with someone after dark. You can always catch from ${C.reach} m away.</p><button class="btn big wide" data-x>${first === true ? "Let's go" : 'Got it'}</button>`);
   if (first === true) { const x = $('sheet'); x.dataset.first = '1'; }
 }
 
@@ -392,7 +418,7 @@ function wire() {
 }
 let wl = null; async function lock() { try { wl = await navigator.wakeLock?.request('screen'); } catch { } }   // keep the screen on while you explore
 async function boot() {
-  try { window.BP_HEADLESS = true; await import('../app.js?v=73'); BP = await window.BP_HEAD; } catch (e) { console.warn(e); }
+  try { window.BP_HEADLESS = true; await import('../app.js?v=74'); BP = await window.BP_HEAD; } catch (e) { console.warn(e); }
   if (!BP) return fail("Couldn't load Brawl Pets. Check your connection and try again."); if (!BP.CFG.safari) return fail('Pet Safari isn\'t switched on yet.');
   if (!BP.ME) return fail('Open Brawl Pets first and pick who you are, then come back.');
   if (!window.maplibregl) return fail('The map couldn\'t load. Check your connection and try again.');

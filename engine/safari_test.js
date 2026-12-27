@@ -45,6 +45,8 @@ const D = path.join(__dirname, '..', 'docs');
     const { g, t0, log } = go(.6, 9, rng); let i = 0; while (t0.phase !== 'over') { while (log[i]?.[0] === t0.tick) A.apply(t0, log[i++][1]); A.step(t0); t0.events.length = 0; } assert.equal(A.stateHash(t0), A.stateHash(g));   // same commands, same fight
     console.log('team-up vs mega giant, skill .3/.6/.9:', [.3, .6, .9].map(s => { let w = 0; for (let i = 0; i < 500; i++) w += go(s, i, rng).g.win; return (w / 5).toFixed(0) + '%'; }).join(', ')); }
   { const q = R.replay(C, { 'b1-10': e('battle', '10:00', { vs: 'giant', n: 2, won: true }), 'b2-10': e('battle', '11:00', { vs: 'giant', n: 2, won: true }), 'b3-10': e('battle', '12:00', { vs: 'giant', won: true }) }); assert.equal(q.coins, C.coins.raid.win + C.coins.giant.win); }
+  { const q = R.replay(C, { 'b1-10': e('battle', '10:00', { vs: 'live', n: 4, won: false }), 'b2-10': e('battle', '11:00', { vs: 'live', n: 9, won: false }), 'b3-10': e('battle', '12:00', { vs: 'live', won: false }) });   // sold from the bag: paid up to the day's cap, and not a battle
+    assert.equal(q.coins, 60); assert.deepEqual(q.record.live, { won: 0, lost: 1 }); assert.equal(q.feed.length, 1); assert.equal(R.sellPay(C, q, 3, '2026-12-26'), 0); assert.equal(R.sellPay(C, q, 3, '2026-12-27'), 18); }
   // ---- real map tiles, if given
   if (process.argv[2]) for (const f of fs.readdirSync(process.argv[2])) {
     const t0 = Date.now(), t = W.readTile(fs.readFileSync(path.join(process.argv[2], f))), [x, y] = f.split(/[-.]/).map(Number), ll = W.toLatLng(x + .5, y + .5, 14), c = {};

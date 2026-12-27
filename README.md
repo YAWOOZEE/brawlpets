@@ -144,7 +144,7 @@ meshy.ai website are usually millions of triangles (70+ MB). Remesh them there t
 
 A walking game for phones (`docs/safari.html`, 🧭 tab). The real map around you has wild pets on it; the place decides who shows up.
 
-- **Catching**: flick treats when the pet's ring glows. No luck involved. Everything caught waits in your bag; you keep **two a day**, the rest go home for 6 coins each.
+- **Catching**: flick treats when the pet's ring glows. No luck involved. Everything caught waits in your bag; you keep **two a day**. The rest stay in the bag for another day until you keep or sell them (6 coins each, the first 10 sold a day pay).
 - **Giants** appear for 3 hours at a time. Get within 180 m of one (catching needs 60) and beat it (3v1) for a chance to befriend it.
 - **Battles**: 3v3 against the other player's team, or live over the same lobbies Pet Siege uses.
 - **Team-ups**: both players fight one Mega Giant together, live, from anywhere (`raid.js` + `raidfight.js`). A new one every day, or team up on a giant you're standing at. If someone drops, their pets fight on. Saved as a giant battle with `n: 2`.
