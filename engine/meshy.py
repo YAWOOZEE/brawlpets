@@ -139,7 +139,7 @@ def triangles(js):
 
 def shrink_glb(data):
     """Re-encode every embedded texture at TEX_SIZE (JPEG unless the material needs transparency) and repack the
-    binary chunk. Uses macOS `sips`, so no extra installs."""
+    binary chunk. Uses macOS `sips`, or Pillow where there is no `sips`."""
     js, binc = read_glb(data)
     views = js.get("bufferViews", [])
     see_through = set()   # images used by transparent materials keep PNG (JPEG has no alpha)
@@ -159,10 +159,17 @@ def shrink_glb(data):
             open(src, "wb").write(raw)
             png = i in see_through
             dst = os.path.join(d, f"out{i}." + ("png" if png else "jpg"))
-            cmd = ["sips", "-Z", str(TEX_SIZE), "-s", "format", "png" if png else "jpeg"]
-            if not png:
+            if not shutil.which("sips"):
+                from PIL import Image
+                im = Image.open(src); im = im.convert("RGBA" if png else "RGB"); im.thumbnail((TEX_SIZE, TEX_SIZE), Image.LANCZOS)
+                im.save(dst, **({} if png else {"quality": 82, "optimize": True}))
+                cmd = None
+            else:
+                cmd = ["sips", "-Z", str(TEX_SIZE), "-s", "format", "png" if png else "jpeg"]
+            if cmd and not png:
                 cmd += ["-s", "formatOptions", "82"]
-            subprocess.run(cmd + [src, "--out", dst], check=True, capture_output=True)
+            if cmd:
+                subprocess.run(cmd + [src, "--out", dst], check=True, capture_output=True)
             small = open(dst, "rb").read()
             if len(small) < len(raw):
                 new_bytes[img["bufferView"]] = small
