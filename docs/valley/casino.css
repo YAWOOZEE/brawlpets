@@ -56,3 +56,10 @@
 @media (max-width: 380px) { .cas-chips .t { padding: 0 6px; font-size: 12px; } .cas-chip { width: 38px; height: 38px; } }
 @media (max-height: 640px) { .cas-foot { gap: 6px; } .cas-go { padding: 10px; } }
 @media (prefers-reduced-motion: reduce) { .cas-res.big, .cas-sym.hit, .cas [data-b].hit { animation: none; } }
+
+/* two at a time (casino-live.js) */
+.cas-mate { display: flex; align-items: center; gap: 8px; margin: 0 10px 4px; padding: 5px 6px 5px 12px; min-height: 38px; border-radius: 12px; background: #12352a; box-shadow: inset 0 0 0 1px #3f8f63; font-size: 13.5px; } .cas-mate > i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #5fe39a; box-shadow: 0 0 8px #5fe39a; } .cas-mate span { flex: 1; min-width: 0; } .cas-mate .t { min-height: 32px; background: #2eaa6a; color: #06301a; font-weight: 900; box-shadow: none; }
+.cas-on.fr { right: auto; left: -3px; background: #ff7ad9; box-shadow: 0 0 0 2px #fff, 0 2px 5px #000a; } .cas-chips.off { opacity: .45; } .cas-go small { display: block; font: 800 12px/1.2 Nunito, system-ui; opacity: .75; } .cas-go.wait { background: linear-gradient(#ffd0ef, #ff7ad9); box-shadow: 0 4px 0 #a03a80; }
+.cas.watching .cas-stage { pointer-events: none; } .cas-res > small:first-child { margin: 0 0 2px; }
+.cas-hands.fr:empty { display: none; } .cas-hands.fr { position: relative; margin-bottom: 8px; padding-top: 20px; } .cas-hands.fr .cas-seat { padding: 2px; } .cas-hands.fr .cas-cards { min-height: 0; } .cas-hands.fr .cas-pc { width: 46px; height: 64px; } .cas-hands.fr .cas-pc b { font-size: 16px; left: 4px; top: 1px; } .cas-hands.fr .cas-pc i { font-size: 11px; left: 4px; top: 18px; } .cas-hands.fr .cas-pc u { font-size: 26px; } .cas-hands.fr .cas-tot { margin-top: 3px; font-size: 12.5px; } .cas-fn { position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 400 14px "Lilita One", system-ui; color: #ffb0e8; }
+.cas-mate:not([hidden]) ~ .cas-res:not(.big) { top: calc(108px + env(safe-area-inset-top)); } @media (max-width: 759px) { .cas-mate:not([hidden]) + .cas-stage .cas-cv.rou { width: min(190px, 19vh); } }

@@ -5,9 +5,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as S from './sim.js?v=9';
 import { makeCity, COLLIDERS, ROOMS } from './city.js?v=2';
 import { casinoRoom, CASINO_ROOM } from './casino-room.js?v=1';
-import { openCasino, casinoOpen, GAME_LIST } from './casino.js?v=1';
-import { Live } from './live.js?v=1';
-import { BIGW } from './casino-rules.js?v=1';
+import { openCasino, casinoOpen, GAME_LIST } from './casino.js?v=2';
+import { Live } from './live.js?v=2';
+import { BIGW } from './casino-rules.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1190,7 +1190,7 @@ function cancelPlace() {
 // They walk around here when you're both in the same valley (and the same room). Everything else in town (other pets, the
 // ball) runs on each phone by itself.
 const SAYS = ['👋', '❤️', '😂', '🔥', '😭', '🎉', 'Follow me!', 'Casino?', 'Over here!', 'GG', 'Yes!', 'Nope'];
-let LIVE = null, FR = null, frSay = '', frWin = '', mySay = '', myWin = '', sayN = 0, frSync = 0, noteT = 0, tableNow = '';   // FR: { s: state, p: their pet, key }
+let LIVE = null, FR = null, frSay = '', frWin = '', mySay = '', myWin = '', sayN = 0, frSync = 0, noteT = 0, tableNow = '', myTable = null;   // FR: { s: state, p: their pet, key }
 const friendP = () => BP.CFG.players.find(p => p.tag === BP.PARTNER), friendName = () => friendP()?.name || 'Your partner';
 const roomId = () => inside?.b.id || '', revOf = () => Object.keys(events() || {}).length;
 const friendHere = () => !!FR && FR.s.valley === KEY, friendSeen = () => friendHere() && FR.s.room === roomId();
@@ -1204,8 +1204,12 @@ function startLive() {
 function myState() {
   if (!avatar || !town?.founded) return null; const a = avatar.act, p = avatar.p, o = p.obj.position, pet = BYUID[avatar.uid]?.pet; if (!pet) return null; const r = n => Math.round(n * 100) / 100;
   let act = a?.type || ''; if (casinoOpen()) act = 'game:' + tableNow; else if (act === 'ride') act = `ride:${a.b.id}:${(RIDES.find(x => x.b.id === a.b.id)?.seats || []).indexOf(a.seat)}`; else if (GAME) act = 'arcade';
-  return { valley: KEY, room: roomId(), x: r(o.x), z: r(o.z), rot: r(Math.atan2(Math.sin(p.obj.rotation.y), Math.cos(p.obj.rotation.y))), y: a ? r(p.body.position.y) : 0, act, prop: p.propKind || '', uid: avatar.uid, pet: pet.id, finish: pet.finish, size: pet.size, say: mySay, win: myWin, rev: revOf() };
+  return { valley: KEY, room: roomId(), x: r(o.x), z: r(o.z), rot: r(Math.atan2(Math.sin(p.obj.rotation.y), Math.cos(p.obj.rotation.y))), y: a ? r(p.body.position.y) : 0, act, prop: p.propKind || '', uid: avatar.uid, pet: pet.id, finish: pet.finish, size: pet.size, say: mySay, win: myWin, rev: revOf(), tbl: myTable && casinoOpen() ? tableText(myTable) : '' };
 }
+// what I'm doing at a Casino table, for the other phone (casino-live.js); huge bets lists are cut to their total
+function tableText(m) { let s = JSON.stringify(m); if (s.length > 335) { const { b, ...r } = m; s = JSON.stringify(b ? { ...r, b: { all: Object.values(b).reduce((n, x) => n + x, 0) } } : r); } if (s.length > 335) { const { p, ...r } = JSON.parse(s); s = JSON.stringify(r); } return s; }
+const tableOf = s => { try { const m = JSON.parse(s.tbl); return m && typeof m === 'object' && typeof m.g === 'string' ? m : null; } catch { return null; } };
+function tableMate() { return LIVE && { key: BP.syncKey(BP.ME), friendKey: BP.syncKey(BP.PARTNER), name: friendName(), get: () => friendSeen() ? FR.table : null, set: m => { myTable = m; }, open: (id, watch) => playCasino(id, watch) }; }
 function say(i) { mySay = `${++sayN}:${i}`; if (avatar) speak(avatar.p, SAYS[i]); }
 function speak(p, text) {   // one emoji, or a few words in a bubble
   if (text.length <= 3) { emote(p, text, 3); p.hop = 1; return; } clearEmote(p); const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 40px Nunito, system-ui'; c.width = Math.ceil(x.measureText(text).width) + 56; c.height = 84;
@@ -1217,12 +1221,12 @@ const gameOf = s => s.act.startsWith('game:') ? GAME_LIST().find(g => g.id === s
 function onFriend(s) {
   const was = friendHere(), old = FR?.s;
   if (!s || !BYID[s.pet]) { if (FR) { dropFriendPet(); FR = null; if (was) note(`${friendName()} left`); petSig = ''; syncPets(); } paintFriend(); return; }
-  if (!FR) { FR = { s, p: null, key: '' }; frSay = s.say; frWin = s.win; } FR.s = s;
+  if (!FR) { FR = { s, p: null, key: '' }; frSay = s.say; frWin = s.win; } FR.s = s; FR.table = tableOf(s);
   if (friendHere() && !was) note(`👋 ${friendName()} is here!`); else if (was && !friendHere()) note(`${friendName()} went to another valley`);
   if (was !== friendHere() || old?.uid !== s.uid) { petSig = ''; syncPets(); }   // their pet shouldn't also be strolling around as a townsperson
   if (friendHere()) {
     if (s.say !== frSay) { const t = SAYS[+s.say.split(':')[1]]; if (t) { if (FR.p && friendSeen()) speak(FR.p, t); if (!friendSeen() || casinoOpen()) note(`${friendName()}: ${t}`); } }
-    if (s.win !== frWin && s.win) { const [, g, n] = s.win.split(':'), G = GAME_LIST().find(x => x.id === g); if (G && +n > 0) { note(`🎉 ${friendName()} won 🪙 ${fmt(+n)} on ${G.name}!`); if (FR.p && friendSeen()) { emote(FR.p, '🎉', 3); FR.p.hop = 1; } } }
+    if (s.win !== frWin && s.win) { const [, g, n] = s.win.split(':'), G = GAME_LIST().find(x => x.id === g); if (G && +n > 0) { if (!casinoOpen() || FR.table?.g !== tableNow) note(`🎉 ${friendName()} won 🪙 ${fmt(+n)} on ${G.name}!`); if (FR.p && friendSeen()) { emote(FR.p, '🎉', 3); FR.p.hop = 1; } } }
     if (s.rev > revOf() && now() - frSync > 5000) { frSync = now(); BP.sync().then(() => { refreshPets(); refreshTown(); syncWorld(); tick(); }).catch(() => { }); }   // something was built or collected
   }
   frSay = s.say; frWin = s.win; paintFriend();
@@ -1232,7 +1236,7 @@ function paintFriend() {   // the little chip under the top bar
   const e = $('friend'), here = friendHere(); $('saybar').hidden = !here; if (!here) $('says').hidden = true; let h = '';
   if (FR) {
     const s = FR.s, n = `<i></i><b>${esc(friendName())}</b>`, G = gameOf(s), at = s.room && town?.b[s.room];
-    if (here) h = `<button>${n} ${G ? `is playing ${esc(G.name)}` : friendSeen() ? 'is here' : at ? `is in the ${esc(bname(at))}` : 'is outside'} · Go</button>`;
+    if (here) h = `<button>${n} ${G ? `is playing ${esc(G.name)}` : friendSeen() ? 'is here' : at ? `is in the ${esc(bname(at))}` : 'is outside'} · ${G && friendSeen() ? G.shared ? 'Join' : 'Watch' : 'Go'}</button>`;
     else { const mine = s.valley === BP.syncKey(BP.ME), P = BP.CFG.players.find(p => BP.syncKey(p.tag) === s.valley); if (P) h = `<a href="valley.html${mine ? '' : '?visit=' + encodeURIComponent(P.tag.replace(/^#/, ''))}">${n} is in ${mine ? 'your' : P.tag === BP.PARTNER ? 'their' : esc(P.name) + '’s'} valley · Join</a>`; }
   }
   if (h !== frSig) { frSig = h; e.innerHTML = h; } e.hidden = !h;
@@ -1241,7 +1245,7 @@ function dropFriendPet() { if (!FR?.p) return; clearEmote(FR.p); if (FR.seat?.us
 function goToFriend() {   // hop over to wherever they are
   if (!friendHere() || !avatar) return; const s = FR.s; if (mode === 'build') setMode('walk'); if (FISHING) endFishing(); endAvatarAct(); endTour(); if (avatar.act) return; closeSheet();
   if (s.room !== roomId()) { if (inside) leaveBuilding(); if (s.room) { const b = town.b[s.room]; if (!b || !ROOMS.has(b.type) || b.lvl < 1) return toast('Can’t get in there right now.'); enterBuilding(b); } }
-  const nav = avatar.p.nav || OUT, [x, z] = freeNear(s.x + 1, s.z + .3, 0, nav); avatar.obj.position.set(x, 0, z); walkTo = null; nearSig = ''; paintFriend();
+  const near = friendSeen(), nav = avatar.p.nav || OUT, [x, z] = freeNear(s.x + 1, s.z + .3, 0, nav); avatar.obj.position.set(x, 0, z); walkTo = null; nearSig = ''; const G = gameOf(s); if (G && near && inside?.b.type === 'casino') playCasino(G.id, !G.shared); paintFriend();
 }
 function friendTick(dt, t) {
   if (!FR) return; const s = FR.s, seen = friendSeen(), key = [s.pet, s.finish, s.size].join();
@@ -2580,13 +2584,13 @@ const CITY_ROOM = {
 };
 // ---------- the Casino: opening a table, and the High Rollers board ----------
 const betLimit = lvl => { const a = V.buildings.casino.bets; return a[Math.max(0, Math.min(a.length, lvl) - 1)]; };
-function playCasino(id) {
+function playCasino(id, watch = false) {   // watch: look on at the other player's game
   if (!BP.valleyFounded(BP.ME)) return toast('Found your own Pet Valley first: that’s where your Casino coins are kept.', 4000);
-  const mine = BP.myPets(BP.ME).sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet)), seen = new Set(), best = mine.filter(x => !seen.has(x.pet.id) && seen.add(x.pet.id)).map(x => ({ id: x.pet.id, name: petName(x.pet) }));
+  const mine = BP.myPets(watch ? BP.PARTNER : BP.ME).sort((a, b) => BP.petRate(b.pet) - BP.petRate(a.pet)), seen = new Set(), best = mine.filter(x => !seen.has(x.pet.id) && seen.add(x.pet.id)).map(x => ({ id: x.pet.id, name: petName(x.pet) }));
   const ids = [...new Set(BP.teamPets())].filter(k => BYID[k]), all = ids.length >= 6 ? ids : Object.keys(BYID), rest = Object.keys(BYID).filter(k => !seen.has(k)).map(k => ({ id: k, name: BYID[k].name }));
   keys.clear(); joyVec = null; walkTo = null; $('near').hidden = true; nearSig = ''; tableNow = id;
   const add = (g, d) => { BP.casino.add(g, d); if (d.w >= 100) { const w = `${++sayN}:${g}:${d.w}`; setTimeout(() => { myWin = w; }, 4000); } };   // a big win is news for whoever is here (after the reels stop)
-  openCasino(id, { coins: () => BP.coins(), add, flush: BP.casino.flush, key: BP.syncKey(BP.ME), max: betLimit(inside?.b.lvl || 1), me: { id: ME_AV?.pet.id || avatar && BYUID[avatar.uid]?.pet.id || best[0]?.id }, racers: all.map(k => ({ id: k, name: BYID[k].name })), slotPets: best.concat(rest).slice(0, 3),
+  openCasino(id, { watch, mate: tableMate(), allPets: () => Object.values(BYID).map(p => ({ id: p.id, name: p.name })), coins: () => BP.coins(), add, flush: BP.casino.flush, key: BP.syncKey(BP.ME), max: betLimit(inside?.b.lvl || 1), me: { id: ME_AV?.pet.id || avatar && BYUID[avatar.uid]?.pet.id || best[0]?.id }, racers: all.map(k => ({ id: k, name: BYID[k].name })), slotPets: best.concat(rest).slice(0, 3),
     onClose: left => { if (left > 0) toast(`Your last round paid 🪙 ${fmt(left)}`, 3500); if (avatar) emote(avatar.p, pickOne(['🎰', '😎', '🐾'])); refreshTown(); tick(); } });
 }
 function rollersHTML() {

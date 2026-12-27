@@ -7,11 +7,11 @@
 import { Lobby } from '../siege/net.js?v=4';
 
 // valley = whose valley, room = building id or '', act = what they're busy with ('ride:<building>:<seat>', 'game:<id>', 'swim'...)
-const FIELDS = ['valley', 'room', 'x', 'z', 'rot', 'y', 'act', 'prop', 'uid', 'pet', 'finish', 'size', 'say', 'win', 'rev', 't'], NUM = new Set(['x', 'z', 'rot', 'y', 'rev', 't']);
-export const pack = s => FIELDS.map(k => String(s[k] ?? '').replace(/[~\n]/g, '').slice(0, 60)).join('~').slice(0, 590);
+const FIELDS = ['valley', 'room', 'x', 'z', 'rot', 'y', 'act', 'prop', 'uid', 'pet', 'finish', 'size', 'say', 'win', 'rev', 't', 'tbl'], NUM = new Set(['x', 'z', 'rot', 'y', 'rev', 't']);
+export const pack = s => FIELDS.map(k => String(s[k] ?? '').replace(/[~\n]/g, '').slice(0, k === 'tbl' ? 340 : 60)).join('~');   // tbl: their Casino table (casino-live.js)
 export function unpack(str) {
-  const a = String(str || '').split('~'); if (a.length !== FIELDS.length) return null;
-  const s = Object.fromEntries(FIELDS.map((k, i) => [k, NUM.has(k) ? +a[i] : a[i]])); return [...NUM].every(k => Number.isFinite(s[k])) ? s : null;
+  const a = String(str || '').split('~'); if (a.length < FIELDS.length - 1) return null;
+  const s = Object.fromEntries(FIELDS.map((k, i) => [k, NUM.has(k) ? +a[i] : a[i] ?? ''])); return [...NUM].every(k => Number.isFinite(s[k])) ? s : null;
 }
 const DEAD = 40000, dayId = () => `b${Math.floor(Date.now() / 864e5) * 864e5 + 1}-5`;
 export class Live {

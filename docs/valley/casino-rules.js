@@ -19,6 +19,14 @@ export const MIN_BET = 10;
 export const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export function deck(n = 1) { const d = []; for (let k = 0; k < n; k++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s }); return shuffle(d); }
 
+// the same shuffled shoe on two phones, from a random seed (sfc32)
+export const newSeed = () => Array.from({ length: 4 }, () => int(4294967296).toString(36)).join('.');
+export function deckFrom(seed, n = 6) {
+  let [a, b, c, d] = seed.split('.').map(x => parseInt(x, 36) | 0); const next = () => { const t = (a + b | 0) + d | 0; d = d + 1 | 0; a = b ^ b >>> 9; b = c + (c << 3) | 0; c = (c << 21 | c >>> 11) + t | 0; return (t >>> 0) / 4294967296; };
+  for (let i = 0; i < 15; i++) next(); const l = []; for (let k = 0; k < n; k++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) l.push({ r, s });
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l;
+}
+
 // ---------- Paw Slots: 5 reels, 3 rows, 10 lines ----------
 // w = how often it lands on each spot, pay = × the line's share of the bet (a tenth) for 3, 4 or 5 from the left.
 export const SLOT = {
@@ -50,9 +58,11 @@ export function slotResult(grid) {   // { x: total × the whole bet, wins: [{ li
 // ---------- Blackjack: 6 decks, dealer stands on every 17, blackjack pays 2.5×, double on any two, split once ----------
 export function bjTotal(cards) { let t = 0, a = 0; for (const c of cards) { t += Math.min(10, c.r); if (c.r === 1) a++; } const soft = a > 0 && t + 10 <= 21; return { t: soft ? t + 10 : t, soft }; }
 export const isBJ = cards => cards.length === 2 && bjTotal(cards).t === 21;
-export function bjStart(bet) {
-  const shoe = deck(6).slice(0, 60), hand = [shoe.pop(), shoe.pop()], dealer = [shoe.pop(), shoe.pop()];
-  const R = { shoe, dealer, hands: [{ cards: hand, bet, done: false }], at: 0, split: false, over: false };
+// A shared table is dealt from one shuffled shoe: seat 0, seat 1 and the dealer each take cards from their own part of it, so
+// your hand never depends on how the other player plays theirs.
+export function bjStart(bet, cards = deck(6), seat = 0) {
+  const shoe = cards.slice(seat * 40, seat * 40 + 40), dshoe = cards.slice(80, 110), hand = [shoe.pop(), shoe.pop()], dealer = [dshoe.pop(), dshoe.pop()];
+  const R = { shoe, dshoe, dealer, hands: [{ cards: hand, bet, done: false }], at: 0, split: false, over: false };
   if (isBJ(hand) || isBJ(dealer)) { R.hands[0].done = true; R.over = true; }
   return R;
 }
@@ -61,7 +71,7 @@ function bjNext(R) {
   while (R.at < R.hands.length && R.hands[R.at].done) R.at++;
   if (R.at < R.hands.length) return;
   R.over = true;
-  if (R.hands.some(h => bjTotal(h.cards).t <= 21)) while (bjTotal(R.dealer).t < 17) R.dealer.push(R.shoe.pop());
+  if (R.hands.some(h => bjTotal(h.cards).t <= 21)) while (bjTotal(R.dealer).t < 17) R.dealer.push((R.dshoe || R.shoe).pop());
 }
 export function bjAct(R, a) {   // hit, stand, double (the bet was doubled by the caller), split (the second bet was paid)
   const h = R.hands[R.at];
@@ -112,6 +122,9 @@ export function bacDeal() {
     const b = bacTotal(B);
     if (t === null ? b <= 5 : b <= 2 || (b === 3 && t !== 8) || (b === 4 && t >= 2 && t <= 7) || (b === 5 && t >= 4 && t <= 7) || (b === 6 && (t === 6 || t === 7))) B.push(d.pop());
   }
+  return bacScore(P, B);
+}
+export function bacScore(P, B) {
   const p = bacTotal(P), b = bacTotal(B); return { P, B, p, b, win: p > b ? 'player' : b > p ? 'banker' : 'tie' };
 }
 export const bacX = (k, D) => D.win === 'tie' ? (k === 'tie' ? 10 : 1) : k !== D.win ? 0 : k === 'banker' && D.b === 6 ? 1.5 : 2;
@@ -139,10 +152,13 @@ export const BIGW = (() => {   // spread the spaces evenly round the wheel
 
 // ---------- Pet Races: six runners ----------
 export function raceField() {   // chances (they add up to 1) and the odds from them: win, and place (first or second)
-  const s = shuffle([9, 6.5, 5, 3.6, 2.4, 1.4]).map(x => x * (0.8 + src() * 0.4)), sum = s.reduce((a, b) => a + b, 0), p = s.map(x => x / sum);
+  const s = shuffle([9, 6.5, 5, 3.6, 2.4, 1.4]).map(x => x * (0.8 + src() * 0.4)), sum = s.reduce((a, b) => a + b, 0); return raceOdds(s.map(x => Math.round(x / sum * 1e4)));
+}
+export function raceOdds(k) {   // k: chances in ten-thousandths
+  const all = k.reduce((a, b) => a + b, 0), p = k.map(x => x / all);
   const top2 = p.map((x, i) => x + p.reduce((n, y, j) => j === i ? n : n + y * x / (1 - y), 0));
   const odds = q => Math.max(1.1, Math.floor(0.975 / q * 10) / 10);
-  return { p, top2, win: p.map(odds), place: top2.map(odds) };
+  return { k, p, top2, win: p.map(odds), place: top2.map(odds) };
 }
 export function raceOrder(p) { const left = p.map((x, i) => i), out = []; while (left.length) out.push(left.splice(weighted(left.map(i => p[i])), 1)[0]); return out; }
 
